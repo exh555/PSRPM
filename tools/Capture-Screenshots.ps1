@@ -3,16 +3,15 @@
 # Generates crisp native-DPI screenshots of PSRPM in Clean Light Mode
 # Strict 7-bit ASCII, 100% in-memory WPF RenderTargetBitmap, zero csc.exe.
 
+param([string]$OutputDirectory)
+
 $ErrorActionPreference = 'Stop'
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot  = Split-Path -Parent $scriptDir
-$docsOut   = Join-Path $repoRoot "docs\screenshots"
+$docsOut   = if ($OutputDirectory) { $OutputDirectory } else { Join-Path $repoRoot "docs\screenshots" }
 
 if (-not (Test-Path $docsOut)) { [void](New-Item -ItemType Directory -Path $docsOut) }
-
-# Clean old screenshots to ensure only fresh Light Mode assets exist
-Get-ChildItem -Path $docsOut -Filter "*.png" | Remove-Item -Force -ErrorAction SilentlyContinue
 
 Write-Host "================================================================" -ForegroundColor Cyan
 Write-Host " PSRPM Light Mode Screenshot Generator" -ForegroundColor Cyan
@@ -462,12 +461,44 @@ $tab3 = [HostTabItemViewModel]::new("tab_3", "SRV-APP-03", "SRV-APP-03.contoso.c
 $tab3.UpdateVisualState($false, $false, $false, "Connected", $false, 9)
 $hostTabs.Add($tab3)
 
+$processIcons = @{}
+function Get-ScreenshotProcessIcon([string]$path, [int]$size = 16) {
+    if (-not $path.EndsWith('.exe', [StringComparison]::OrdinalIgnoreCase)) { return }
+    $key = "$size|$path"
+    if (-not $processIcons.ContainsKey($key)) {
+        $bitmap = $null
+        if ([IO.File]::Exists($path)) {
+            $icon = $null
+            try {
+                $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($path)
+                if ($icon) {
+                    $bitmap = [System.Windows.Interop.Imaging]::CreateBitmapSourceFromHIcon(
+                        $icon.Handle,
+                        [System.Windows.Int32Rect]::Empty,
+                        [System.Windows.Media.Imaging.BitmapSizeOptions]::FromWidthAndHeight($size, $size)
+                    )
+                    $bitmap.Freeze()
+                }
+            } catch {
+                Write-Warning "Could not extract the screenshot icon for $path."
+            } finally {
+                if ($icon) { $icon.Dispose() }
+            }
+        }
+        $processIcons[$key] = $bitmap
+    }
+    return $processIcons[$key]
+}
+
+$powershellIcon = Get-ScreenshotProcessIcon (Join-Path $PSHOME 'powershell.exe') 32
+
 # Helper: Build Process Map & ViewModels (Light Theme Only)
 function Build-ProcessMapLight {
     $pMap = [System.Collections.Generic.Dictionary[int, Object]]::new()
     foreach ($raw in $procsRaw) {
         $vm = [ProcessItemViewModel]::new()
         $vm.SetStaticMetadata($raw, $false)
+        $vm.SetIcon((Get-ScreenshotProcessIcon $vm.Path))
         $vm.UpdateDynamic(
             [double]$raw['cpu'],
             [long]$raw['ws'],
@@ -755,7 +786,7 @@ $winProp.FindName("PropUser").Text         = "CONTOSO\svc-monitor (S-1-5-21-3482
 $winProp.FindName("PropStartTime").Text    = "2026-11-07 14:22:18 (Uptime: 04:31:52)"
 $winProp.FindName("PropArch").Text         = "64-bit (x64)"
 $winProp.FindName("PropSignature").Text    = "Verified: Microsoft Windows (Authenticode Valid)"
-$winProp.FindName("PropIcon").Source       = $iconFrame
+$winProp.FindName("PropIcon").Source       = $powershellIcon
 
 $frame5 = New-ModernWindowFrame $winProp.Content "powershell.exe:12260 Properties [SRV-PROD-01.contoso.corp]" 980 680
 Export-ElementToPng $frame5 "05_process_properties_image.png" 980 680 96.0
@@ -773,7 +804,7 @@ $winPropPerf.FindName("PropHeaderName").Text  = "powershell.exe"
 $winPropPerf.FindName("PropHeaderPid").Text   = "PID: 12260"
 $winPropPerf.FindName("PropDescription").Text = "Windows PowerShell Remote Target Engine"
 $winPropPerf.FindName("PropCompany").Text     = "Microsoft Corporation"
-$winPropPerf.FindName("PropIcon").Source      = $iconFrame
+$winPropPerf.FindName("PropIcon").Source      = $powershellIcon
 
 # Switch to Performance Tab (Index 1)
 $tcPropPerf = $winPropPerf.FindName("PropTabControl")
@@ -857,7 +888,7 @@ $winProp2.FindName("PropHeaderName").Text  = "powershell.exe"
 $winProp2.FindName("PropHeaderPid").Text   = "PID: 12260"
 $winProp2.FindName("PropDescription").Text = "Windows PowerShell Remote Target Engine"
 $winProp2.FindName("PropCompany").Text     = "Microsoft Corporation"
-$winProp2.FindName("PropIcon").Source      = $iconFrame
+$winProp2.FindName("PropIcon").Source      = $powershellIcon
 
 # Switch to DLLs Tab (Index 2)
 $tcProp2 = $winProp2.FindName("PropTabControl")
