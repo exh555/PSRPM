@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-11-28
+
+### Fixed
+- **Dump Manager Atomic Staging & Cancellation/Error Isolation (`PSRPM/PSRPM.psm1`, `PSRPM/UI/DumpManagerWindow.xaml`)**:
+  - **B01**: Remote memory dump downloads now write to a unique same-directory `.part` staging file (`FileMode.CreateNew`) and atomically commit via `[File]::Replace` / `[File]::Move` only after SHA-256 verification; failed or cancelled transfers only clean up the staging file and never delete a pre-existing destination file.
+  - **B02**: Re-checks user cancellation after remote `HashDump` completes and again before invoking `DeleteDump`, preventing remote dump deletion if cancelled during checksum verification.
+  - **B03**: Isolated `DeleteDump` in its own `try/catch` after local commit and separated `DownloadVerified` / `LocalCommitted` from remote deletion outcomes so terminating WinRM delete errors surface as explicit warnings while preserving the verified local dump.
+  - **B15**: Wrapped Dump Manager transfer runspace creation, `Open()`, and `BeginInvoke()` in `try/catch` cleanup so startup failures cleanly dispose resources and reset `IsTransferring`.
+  - **U02**: Renamed the `LastWriteUtc` column header in `DumpManagerWindow.xaml` from `Created (UTC)` to `Modified (UTC)`.
+- **Deep Process Lifetime Tree Traversal (`PSRPM/Private/ProcessLifetime.ps1`)**:
+  - **B06**: Removed the hard `depth -lt 20` DFS truncation in `Get-PSRPMLifetimeRows`, added a cycle-safe `$visitedDfs` guard, and decoupled logical tree depth from bounded visual indent (`<= 20`) so trees deeper than 20 levels preserve all descendant rows.
+- **Bounded Telemetry GZIP Decompression (`PSRPM/Private/RunspaceEngine.ps1`)**:
+  - **B12**: Replaced unbounded `StreamReader.ReadToEnd()` on incoming GZIP telemetry payloads with chunked decompression enforcing a `4 MB` compressed cap and `10 MB` expanded cap inside a deterministic `try/finally` disposal block.
+
 ## [2.0.0] - 2026-11-28
 
 ### Added

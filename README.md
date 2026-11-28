@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2.0.0-0284c7.svg" alt="Version: 2.0.0" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2.0.1-0284c7.svg" alt="Version: 2.0.0" /></a>
   <a href="PSRPM/PSRPM.psd1"><img src="https://img.shields.io/badge/PowerShell-5.1%20Desktop-5391FE.svg" alt="Windows PowerShell 5.1" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT" /></a>
 </p>
@@ -58,7 +58,7 @@ Remote Windows triage usually forces an awkward compromise between heavy monitor
 
 **PSRPM solves all four at once** by running `ntdll!NtQuerySystemInformation`, native Service/IP Helper APIs, and opt-in Kernel ETW entirely in memory via `.NET Reflection.Emit` over your existing WinRM session—at **`< 0.25%` remote CPU** and **`~1.1 - 1.8 KB/s`** steady-state wire traffic.
 
-| Metric / Capability | Standard Task Manager | PowerShell (`Get-CimInstance` / `.NET Process`) | Sysinternals over SMB / RPC | **PSRPM (`v2.0.0`)** |
+| Metric / Capability | Standard Task Manager | PowerShell (`Get-CimInstance` / `.NET Process`) | Sysinternals over SMB / RPC | **PSRPM (`v2.0.1`)** |
 | :--- | :--- | :--- | :--- | :--- |
 | **Remote Collector Engine** | N/A (Local UI) | WMI / DCOM RPC (`WmiPrvSE.exe`) | Remote binary + service / RPC | **Single `ntdll!NtQuerySystemInformation(5)` syscall** |
 | **Remote CPU Overhead** | N/A | `12% - 25%` RPC spikes | Low once running | **`< 0.25%` CPU (`2 - 10 ms` per tick)** |
@@ -294,7 +294,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Tests\Test-ReleaseReadines
 - **[`Tests/`](Tests/)** — 12-suite engine verification (`Test-PSRPMEngine.ps1`), 44-check extended QA (`Test-PSRPMExtendedQA.ps1`, `QA_Report.md`), GZIP benchmark (`Test-GzipPerformance.ps1`), and release readiness checker (`Test-ReleaseReadiness.ps1`).
 - **[`docs/`](docs/)** — **[Comprehensive Operator User Guide](docs/USER_GUIDE.md)**, **[Telemetry & Wire Protocol](docs/TELEMETRY_AND_PROTOCOL.md)**, **[Engineering Playbook](docs/ENGINEERING_PLAYBOOK.md)**, **[Visual Design System](DESIGN.md)**, **[Product Spec](PRODUCT.md)**, and **[Screenshot Tour](docs/screenshots/README.md)**.
 - **[`tools/`](tools/)** — Screenshot automation (`Capture-Screenshots.ps1`), theme sandbox (`Theme-Sandbox.ps1`, sample JSON palettes), workload simulator (`Simulate-Workload.ps1`), and release helper (`Set-ReleaseVersion.ps1`).
-- **[`CHANGELOG.md`](CHANGELOG.md)** — Full version history following Keep a Changelog & SemVer (`2.0.0`).
+- **[`CHANGELOG.md`](CHANGELOG.md)** — Full version history following Keep a Changelog & SemVer (`2.0.1`).
 - **[`LICENSE`](LICENSE)** — MIT License.
 
 ---

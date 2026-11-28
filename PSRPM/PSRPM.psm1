@@ -132,7 +132,7 @@ if (-not ([System.Management.Automation.PSTypeName]'PSRPM.Shell32Native').Type) 
 }
 
 # Resolve dynamic module version from single source of truth (PSRPM.psd1)
-$script:AppVersion = "2.0.0"
+$script:AppVersion = "2.0.1"
 try {
     $manifestPath = Join-Path $PSScriptRoot "PSRPM.psd1"
     if (Test-Path $manifestPath) {
@@ -5076,6 +5076,10 @@ function Start-PSRPM {
         $fsOut   = $null
         $shaLoc  = $null
         $okDone  = $false
+        $downloadVerified = $false
+        $localCommitted   = $false
+        $stagePath        = ""
+        $stageCreated     = $false
         $errMsg  = ""
         $delMsg  = ""
         $verifiedHash = ""
@@ -5097,8 +5101,13 @@ function Start-PSRPM {
                 $script:PSRPMDumpAct = [scriptblock]::Create($code)
             } -ArgumentList @($actCode) -ErrorAction Stop
 
+            $destDir = [System.IO.Path]::GetDirectoryName($outPath)
+            if ([string]::IsNullOrWhiteSpace($destDir)) { $destDir = [System.IO.Path]::GetTempPath() }
+            $stagePath = Join-Path $destDir (".psrpm_dl_" + [guid]::NewGuid().ToString("N") + ".part")
+
             $shaLoc = [System.Security.Cryptography.SHA256]::Create()
-            $fsOut  = [System.IO.FileStream]::new($outPath, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None, 65536)
+            $fsOut  = [System.IO.FileStream]::new($stagePath, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None, 65536)
+            $stageCreated = $true
 
             $offset = 0L
             $fileTot = 0L
@@ -5167,21 +5176,41 @@ function Start-PSRPM {
             }
             $remHash = ([string]$hObj['Sha256']).ToUpperInvariant()
             if ($remHash -ne $locHash) {
-                throw "SHA-256 mismatch (Local=$locHash, Remote=$remHash). Deleted partial file."
+                throw "SHA-256 mismatch (Local=$locHash, Remote=$remHash). Discarded partial staging file."
             }
-            $verifiedHash = $locHash
-            $okDone = $true
+            if ($cancelTok.Cancelled) { throw "Download cancelled by user." }
+
+            $verifiedHash     = $locHash
+            $downloadVerified = $true
+
+            # Atomically commit verified staging file to final destination (preserves pre-existing file on any prior failure)
+            if ([System.IO.File]::Exists($outPath)) {
+                [System.IO.File]::Replace($stagePath, $outPath, $null, $true)
+            } else {
+                [System.IO.File]::Move($stagePath, $outPath)
+            }
+            $localCommitted = $true
+            $stageCreated   = $false
+            $okDone         = $true
 
             if ($wantDelete) {
-                $delJson = Invoke-Command -Session $isoSess -ScriptBlock {
-                    param($fn)
-                    & $script:PSRPMDumpAct "DeleteDump" 0 "" "" "" $fn "Mini" 0 "" ""
-                } -ArgumentList @($fName) -ErrorAction Stop
-                $delObj = $jssL.DeserializeObject([string]$delJson)
-                if ($delObj -and $delObj['Success']) {
-                    $delMsg = " Remote dump deleted."
+                if ($cancelTok.Cancelled) {
+                    $delMsg = " Remote dump retained (cancelled before delete)."
                 } else {
-                    $delMsg = " Warning: remote delete failed ($(if ($delObj) { $delObj['Message'] } else { 'unknown' }))."
+                    try {
+                        $delJson = Invoke-Command -Session $isoSess -ScriptBlock {
+                            param($fn)
+                            & $script:PSRPMDumpAct "DeleteDump" 0 "" "" "" $fn "Mini" 0 "" ""
+                        } -ArgumentList @($fName) -ErrorAction Stop
+                        $delObj = $jssL.DeserializeObject([string]$delJson)
+                        if ($delObj -and $delObj['Success']) {
+                            $delMsg = " Remote dump deleted."
+                        } else {
+                            $delMsg = " Warning: remote delete failed ($(if ($delObj) { $delObj['Message'] } else { 'unknown' }))."
+                        }
+                    } catch {
+                        $delMsg = " Warning: remote delete failed ($($_.Exception.Message))."
+                    }
                 }
             }
         } catch {
@@ -5189,8 +5218,8 @@ function Start-PSRPM {
         } finally {
             if ($fsOut)  { try { $fsOut.Dispose() } catch {} }
             if ($shaLoc) { try { $shaLoc.Dispose() } catch {} }
-            if (-not $okDone -and $outPath -and [System.IO.File]::Exists($outPath)) {
-                try { [System.IO.File]::Delete($outPath) } catch {}
+            if ($stageCreated -and -not $localCommitted -and $stagePath -and [System.IO.File]::Exists($stagePath)) {
+                try { [System.IO.File]::Delete($stagePath) } catch {}
             }
             if ($isoSess) {
                 try { Remove-PSSession -Session $isoSess -ErrorAction SilentlyContinue } catch {}
@@ -5198,11 +5227,13 @@ function Start-PSRPM {
             $swDl.Stop()
         }
         return @{
-            Success      = $okDone
-            Error        = $errMsg
-            DeleteMsg    = $delMsg
-            VerifiedHash = $verifiedHash
-            ElapsedSec   = [Math]::Round($swDl.Elapsed.TotalSeconds, 1)
+            Success          = $okDone
+            DownloadVerified = $downloadVerified
+            LocalCommitted   = $localCommitted
+            Error            = $errMsg
+            DeleteMsg        = $delMsg
+            VerifiedHash     = $verifiedHash
+            ElapsedSec       = [Math]::Round($swDl.Elapsed.TotalSeconds, 1)
         }
     }
 
@@ -5322,15 +5353,28 @@ function Start-PSRPM {
             }
             $cfg = $cfgRes.Config
             $progState = [hashtable]::Synchronized(@{ Pct = 0.0; Status = "" })
-            $rs = [runspacefactory]::CreateRunspace()
-            $rs.ApartmentState = "MTA"
-            $rs.Open()
-            $ps = [powershell]::Create()
-            $ps.Runspace = $rs
-            [void]$ps.AddScript($localWorkerSb).AddArgument($cfg).AddArgument($localActCode).AddArgument($localFile).AddArgument($localDest).AddArgument($localDelAfter).AddArgument($localCancel).AddArgument($progState)
-            $hnd = $ps.BeginInvoke()
+            $rs = $null
+            $ps = $null
+            try {
+                $rs = [runspacefactory]::CreateRunspace()
+                $rs.ApartmentState = "MTA"
+                $rs.Open()
+                $ps = [powershell]::Create()
+                $ps.Runspace = $rs
+                [void]$ps.AddScript($localWorkerSb).AddArgument($cfg).AddArgument($localActCode).AddArgument($localFile).AddArgument($localDest).AddArgument($localDelAfter).AddArgument($localCancel).AddArgument($progState)
+                $hnd = $ps.BeginInvoke()
 
-            & $localAttachPoll $ps $rs $hnd $progState $localDisp $localCtrls $localState $localSyncB $localRefreshD $localLog $localFile $localDest $localDelAfter
+                & $localAttachPoll $ps $rs $hnd $progState $localDisp $localCtrls $localState $localSyncB $localRefreshD $localLog $localFile $localDest $localDelAfter
+            } catch {
+                if ($ps) { try { $ps.Dispose() } catch {} }
+                if ($rs) { try { $rs.Close(); $rs.Dispose() } catch {} }
+                $localState.IsTransferring = $false
+                $localState.CancelFlag     = $null
+                $startErr = $_.Exception.Message
+                if ($localCtrls['TxtDumpStatus']) { $localCtrls['TxtDumpStatus'].Text = "Transfer failed to start: $startErr" }
+                & $localLog "WARN" "Dump transfer '$localFile' failed to start: $startErr"
+                & $localSyncB
+            }
         }.GetNewClosure())
     }
 

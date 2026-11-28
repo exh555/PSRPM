@@ -3755,13 +3755,32 @@ function Start-PSRPMEngine {
                     $b64 = $payloadText.Substring(5)
                     $compBytes = [Convert]::FromBase64String($b64)
                     $wireBytes = $compBytes.Length
-                    $msIn = [System.IO.MemoryStream]::new($compBytes, $false)
-                    $gsIn = [System.IO.Compression.GZipStream]::new($msIn, [System.IO.Compression.CompressionMode]::Decompress)
-                    $sr   = [System.IO.StreamReader]::new($gsIn, [System.Text.Encoding]::UTF8)
-                    $payloadText = $sr.ReadToEnd()
-                    $sr.Close()
-                    $gsIn.Close()
-                    $msIn.Close()
+                    if ($wireBytes -gt 4194304) {
+                        throw "Compressed telemetry payload exceeds 4 MB safety cap ($wireBytes bytes)."
+                    }
+                    $maxExpandedBytes = 10485760
+                    $msIn  = $null
+                    $gsIn  = $null
+                    $msExp = $null
+                    try {
+                        $msIn  = [System.IO.MemoryStream]::new($compBytes, $false)
+                        $gsIn  = [System.IO.Compression.GZipStream]::new($msIn, [System.IO.Compression.CompressionMode]::Decompress)
+                        $msExp = [System.IO.MemoryStream]::new()
+                        $buf   = [byte[]]::new(16384)
+                        $totEx = 0
+                        while (($nRead = $gsIn.Read($buf, 0, $buf.Length)) -gt 0) {
+                            $totEx += $nRead
+                            if ($totEx -gt $maxExpandedBytes) {
+                                throw "Decompressed telemetry payload exceeds 10 MB safety cap."
+                            }
+                            $msExp.Write($buf, 0, $nRead)
+                        }
+                        $payloadText = [System.Text.Encoding]::UTF8.GetString($msExp.ToArray())
+                    } finally {
+                        if ($msExp) { try { $msExp.Dispose() } catch {} }
+                        if ($gsIn)  { try { $gsIn.Dispose() } catch {} }
+                        if ($msIn)  { try { $msIn.Dispose() } catch {} }
+                    }
                 }
                 $rawBytes = [System.Text.Encoding]::UTF8.GetByteCount($payloadText)
                 $data = $jss.DeserializeObject($payloadText)

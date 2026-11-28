@@ -111,7 +111,7 @@
             <DataGrid.Columns>
                 <DataGridTextColumn Header="File Name" Binding="{Binding FileName}" Width="*" MinWidth="240"/>
                 <DataGridTextColumn Header="Size" Binding="{Binding SizeFormatted}" SortMemberPath="SizeBytes" Width="95"/>
-                <DataGridTextColumn Header="Created (UTC)" Binding="{Binding LastWriteUtc}" Width="165"/>
+                <DataGridTextColumn Header="Modified (UTC)" Binding="{Binding LastWriteUtc}" Width="165"/>
             </DataGrid.Columns>
         </DataGrid>
 

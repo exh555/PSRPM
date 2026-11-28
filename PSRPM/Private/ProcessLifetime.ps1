@@ -777,11 +777,13 @@ function Get-PSRPMLifetimeRows {
         }
     }
 
+    $visitedDfs = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
     while ($dfsNodeStack.Count -gt 0) {
         $node    = $dfsNodeStack.Pop()
         $depth   = $dfsDepthStack.Pop()
         $ancMask = $dfsMaskStack.Pop()
         $isLast  = $dfsLastStack.Pop()
+        if (-not $visitedDfs.Add($node.Key)) { continue }
 
         $isRun = $node.IsRunning
         if ($isRun) { $dispRunning++ } else { $dispExited++ }
@@ -897,9 +899,10 @@ function Get-PSRPMLifetimeRows {
         }
         $badgeVis = if ($badgeText.Length -eq 0) { "Collapsed" } else { "Visible" }
 
+        $visualDepth = if ($depth -gt 20) { 20 } else { $depth }
         $guideGeom = $null
-        if ($depth -gt 0 -and $hasGuideCache) {
-            $guideGeom = [PSRPMTreeGuideCache]::GetGuideGeometry($depth, $ancMask, $isLast, $IsCompactRows, $PixelsPerDip)
+        if ($visualDepth -gt 0 -and $hasGuideCache) {
+            $guideGeom = [PSRPMTreeGuideCache]::GetGuideGeometry($visualDepth, $ancMask, $isLast, $IsCompactRows, $PixelsPerDip)
         }
 
         $peakPriv = $node.PeakPrivateBytes
@@ -929,7 +932,7 @@ function Get-PSRPMLifetimeRows {
         $node.EndClock             = $endClock
         $node.DurationFormatted    = $durDisp
         $node.Level                = $depth
-        $node.IndentWidth          = [double](($depth + 1) * $treeStep)
+        $node.IndentWidth          = [double](($visualDepth + 1) * $treeStep)
         $node.TreeGuideGeometry    = $guideGeom
         $node.RowOpacity           = if ($hasSearch -and -not $directMatches.Contains($node.Key)) { 0.58 } else { 1.0 }
         $node.BarKind              = $barKind
@@ -940,52 +943,50 @@ function Get-PSRPMLifetimeRows {
 
         $rowsOut.Add($node)
 
-        if ($depth -lt 20) {
-            $kidListRef = $null
-            if ($visKids.TryGetValue($node.Key, [ref]$kidListRef)) {
-                $kCount = $kidListRef.Count
-                $nextDepth = $depth + 1
-                if ($kCount -eq 1) {
-                    $dfsNodeStack.Push($kidListRef[0])
-                    $dfsDepthStack.Push($nextDepth)
-                    $dfsMaskStack.Push($ancMask)
-                    $dfsLastStack.Push($true)
-                } elseif ($kCount -gt 1) {
-                    $kidArr  = $kidListRef.ToArray()
-                    $kidKeys = [long[]]::new($kCount)
-                    for ($i = 0; $i -lt $kCount; $i++) {
-                        $kn = $kidArr[$i]
-                        $kidKeys[$i] = if ($kn.CreateTime -gt 0L) { [long]$kn.CreateTime } else { [long]$kn.EffectiveStartFt }
-                    }
-                    [Array]::Sort([Array]$kidKeys, [Array]$kidArr)
-                    $kIdx = 0
-                    while ($kIdx -lt ($kCount - 1)) {
-                        $kEnd = $kIdx + 1
-                        while ($kEnd -lt $kCount -and $kidKeys[$kEnd] -eq $kidKeys[$kIdx]) { $kEnd++ }
-                        $kLen = $kEnd - $kIdx
-                        if ($kLen -gt 1) {
-                            $subItems = [Object[]]::new($kLen)
-                            $subPids  = [int[]]::new($kLen)
-                            for ($s = 0; $s -lt $kLen; $s++) {
-                                $subItems[$s] = $kidArr[$kIdx + $s]
-                                $subPids[$s]  = [int]$subItems[$s].PID
-                            }
-                            [Array]::Sort([Array]$subPids, [Array]$subItems)
-                            for ($s = 0; $s -lt $kLen; $s++) {
-                                $kidArr[$kIdx + $s] = $subItems[$s]
-                            }
+        $kidListRef = $null
+        if ($visKids.TryGetValue($node.Key, [ref]$kidListRef)) {
+            $kCount = $kidListRef.Count
+            $nextDepth = $depth + 1
+            if ($kCount -eq 1) {
+                $dfsNodeStack.Push($kidListRef[0])
+                $dfsDepthStack.Push($nextDepth)
+                $dfsMaskStack.Push($ancMask)
+                $dfsLastStack.Push($true)
+            } elseif ($kCount -gt 1) {
+                $kidArr  = $kidListRef.ToArray()
+                $kidKeys = [long[]]::new($kCount)
+                for ($i = 0; $i -lt $kCount; $i++) {
+                    $kn = $kidArr[$i]
+                    $kidKeys[$i] = if ($kn.CreateTime -gt 0L) { [long]$kn.CreateTime } else { [long]$kn.EffectiveStartFt }
+                }
+                [Array]::Sort([Array]$kidKeys, [Array]$kidArr)
+                $kIdx = 0
+                while ($kIdx -lt ($kCount - 1)) {
+                    $kEnd = $kIdx + 1
+                    while ($kEnd -lt $kCount -and $kidKeys[$kEnd] -eq $kidKeys[$kIdx]) { $kEnd++ }
+                    $kLen = $kEnd - $kIdx
+                    if ($kLen -gt 1) {
+                        $subItems = [Object[]]::new($kLen)
+                        $subPids  = [int[]]::new($kLen)
+                        for ($s = 0; $s -lt $kLen; $s++) {
+                            $subItems[$s] = $kidArr[$kIdx + $s]
+                            $subPids[$s]  = [int]$subItems[$s].PID
                         }
-                        $kIdx = $kEnd
+                        [Array]::Sort([Array]$subPids, [Array]$subItems)
+                        for ($s = 0; $s -lt $kLen; $s++) {
+                            $kidArr[$kIdx + $s] = $subItems[$s]
+                        }
                     }
-                    $maskWithLine = $ancMask -bor (1 -shl $depth)
-                    for ($ki = $kCount - 1; $ki -ge 0; $ki--) {
-                        $hasNext = ($ki -lt ($kCount - 1))
-                        $childMask = if ($hasNext) { $maskWithLine } else { $ancMask }
-                        $dfsNodeStack.Push($kidArr[$ki])
-                        $dfsDepthStack.Push($nextDepth)
-                        $dfsMaskStack.Push($childMask)
-                        $dfsLastStack.Push((-not $hasNext))
-                    }
+                    $kIdx = $kEnd
+                }
+                $maskWithLine = if ($depth -lt 20) { $ancMask -bor (1 -shl $depth) } else { $ancMask }
+                for ($ki = $kCount - 1; $ki -ge 0; $ki--) {
+                    $hasNext = ($ki -lt ($kCount - 1))
+                    $childMask = if ($hasNext) { $maskWithLine } else { $ancMask }
+                    $dfsNodeStack.Push($kidArr[$ki])
+                    $dfsDepthStack.Push($nextDepth)
+                    $dfsMaskStack.Push($childMask)
+                    $dfsLastStack.Push((-not $hasNext))
                 }
             }
         }

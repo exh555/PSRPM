@@ -4715,6 +4715,51 @@ if ($psmSrc12ad -notmatch '&\$registerChildWindow \$dumpWin') {
 }
 Write-Host "  [PASS] 12AD: Verified all Pre-2.0 Code Review fixes." -ForegroundColor Green
 
+Write-Host "[TEST 12AE] Verifying v2.0.1 Data-Integrity & Reliability Fixes (B01-B03, B06, B12, B15, U02)..." -ForegroundColor Yellow
+# 12AE.1 (B01/B02/B03/B15): Dump Manager uses same-dir .part staging, atomic Replace/Move, never deletes $outPath on failure, re-checks cancel after HashDump & before DeleteDump, isolates DeleteDump errors, and wraps startup in try/catch
+if ($psmSrc12ad -notmatch 'FileMode\]::CreateNew' -or $psmSrc12ad -notmatch 'File\]::Replace\(\$stagePath,\s*\$outPath' -or $psmSrc12ad -match '\[System\.IO\.File\]::Delete\(\$outPath\)') {
+    throw "12AE.1 (B01) Dump Manager must stage into a unique CreateNew .part file, atomically Replace/Move on verified commit, and never delete `$outPath on failure."
+}
+if ($psmSrc12ad -notmatch 'Remote dump retained \(cancelled before delete\)' -or $psmSrc12ad -notmatch 'DownloadVerified\s*=\s*\$downloadVerified') {
+    throw "12AE.1 (B02/B03) Dump Manager must check cancellation after HashDump / before DeleteDump and separate DownloadVerified/LocalCommitted from remote DeleteDump exceptions."
+}
+if ($psmSrc12ad -notmatch 'Transfer failed to start:') {
+    throw "12AE.1 (B15) Dump Manager transfer startup must catch Runspace Open/BeginInvoke errors and reset IsTransferring."
+}
+
+# 12AE.2 (B06): Deep 35-level Process Lifetime Tree preserves all 35 nodes with bounded visual indent
+$deepNowFt = [DateTime]::UtcNow.ToFileTimeUtc()
+$deepStore = [ProcessLifetimeStore]::new("tab_deep", 1000)
+$deepStore.TouchSeen($deepNowFt - 100000000L, 1000)
+$deepStore.TouchSeen($deepNowFt, 1000)
+$deepMap = [System.Collections.Generic.Dictionary[int, Object]]::new()
+for ($dLvl = 0; $dLvl -lt 35; $dLvl++) {
+    $dVm = [ProcessItemViewModel]::new()
+    $dPid = 1000 + $dLvl
+    $dPpid = if ($dLvl -eq 0) { 0 } else { 1000 + $dLvl - 1 }
+    $dVm.SetStaticMetadata(@{ id = $dPid; p = $dPpid; ct = ($deepNowFt - 50000000L + ($dLvl * 10000L)); n = "lvl$dLvl.exe"; u = "TEST\u"; arch = "x64"; path = "C:\lvl$dLvl.exe"; cmd = "lvl$dLvl.exe"; desc = ""; comp = ""; prio = 8; cat = "Own" }, $false)
+    $deepMap[$dPid] = $dVm
+}
+$deepRes = Get-PSRPMLifetimeRows -ProcessMap $deepMap -Store $deepStore -HostNowFt $deepNowFt -IsCompactRows $false -PixelsPerDip 1.0
+if ($deepRes.Rows.Count -ne 35) {
+    throw "12AE.2 (B06) Deep 35-level lifetime tree expected 35 rows, got $($deepRes.Rows.Count)."
+}
+if ([int]$deepRes.Rows[34].Level -ne 34 -or [double]$deepRes.Rows[34].IndentWidth -gt 336.0) {
+    throw "12AE.2 (B06) Deep node 34 expected Level=34 and bounded IndentWidth<=336, got Level=$($deepRes.Rows[34].Level) Indent=$($deepRes.Rows[34].IndentWidth)."
+}
+
+# 12AE.3 (B12): RunspaceEngine GZIP decode enforces compressed & expanded byte caps with deterministic try/finally disposal
+if ($rsSrc12ad -notmatch 'Compressed telemetry payload exceeds 4 MB safety cap' -or $rsSrc12ad -notmatch 'Decompressed telemetry payload exceeds 10 MB safety cap') {
+    throw "12AE.3 (B12) RunspaceEngine GZIP decompression must enforce compressed and expanded size caps."
+}
+
+# 12AE.4 (U02): DumpManagerWindow labels LastWriteUtc accurately as Modified (UTC)
+$dumpXaml12ae = Get-Content -Path (Join-Path $repoRoot "PSRPM\UI\DumpManagerWindow.xaml") -Raw
+if ($dumpXaml12ae -notmatch 'Header="Modified \(UTC\)"\s+Binding="\{Binding LastWriteUtc\}"') {
+    throw "12AE.4 (U02) DumpManagerWindow.xaml must label LastWriteUtc column as 'Modified (UTC)'."
+}
+Write-Host "  [PASS] 12AE: Verified all v2.0.1 data-integrity & reliability fixes (B01-B03, B06, B12, B15, U02)." -ForegroundColor Green
+
 # 12E: Strict 7-bit ASCII Audit Across All .ps1 / .psm1 Files
 $nonAsciiHits = [System.Collections.Generic.List[string]]::new()
 foreach ($psFile in (Get-ChildItem -Path (Join-Path $repoRoot "PSRPM"), (Join-Path $repoRoot "Tests") -Include *.ps1,*.psm1 -Recurse)) {

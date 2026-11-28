@@ -3,7 +3,7 @@
     RootModule        = 'PSRPM.psm1'
 
     # Version number of this module.
-    ModuleVersion     = '2.0.0'
+    ModuleVersion     = '2.0.1'
 
     # Supported PSEditions
     CompatiblePSEditions = @('Desktop')
@@ -82,12 +82,11 @@
             LicenseUri   = 'https://github.com/exh555/psrpm/blob/main/LICENSE'
             IconUri      = 'https://raw.githubusercontent.com/exh555/psrpm/main/PSRPM/Assets/psrpm_256.png'
             ReleaseNotes = @'
-v2.0.0 - Process Lifetime Tree, Full Service Admin, Resource Throttling, Dump Streaming, Fleet Productivity & Brand Refresh:
-- Added modeless View > Process Lifetime Tree (Ctrl+Shift+L) with poll-derived per-host ProcessLifetimeStore (10,000-record FIFO cap, Dead/PidReuse/ResyncPruned exit tracking, gap detection), Focus Subtree / Show All (Esc), ProcMon-style forensic detail strip, Select in Main Grid / Properties actions, CSV/JSON export, and opt-in inline Process Timeline column.
-- Added per-process zero-WMI Disk I/O & Page Faults/s columns (with Disk I/O preset), advanced search grammar (AND/OR/! exclusions and scoped field prefixes), and Ctrl+Alt+C Markdown Triage Summary (0 WinRM roundtrips).
-- Added full Windows Service Administration (Startup Type including Auto Delayed, lazy-loaded Failure Recovery rules, Stopped Auto / Pending chips, Kill Hung Service Process with co-hosted svchost.exe blast-radius warning) and Process Resource Throttling (interactive CPU Affinity dialog, I/O Priority, Trim Working Set).
-- Added modeless Memory Dump Manager with isolated WinRM chunked GZIP streaming, end-to-end SHA-256 verification, optional delete-after-verify, and Admin UNC copy; plus Recent Hosts, Saved Host Groups (zero stored credentials), async WinRM Preflight Diagnostics, and Fleet Check (Ctrl+F5).
-- Upgraded to 1-physical-pixel DPI-snapped filled tree geometry, whole-pixel grid typography (24px Standard / 16px Compact & Mini), 200% zoom Ideal clarity, off-thread icon extraction, ProcLoadingOverlay, redesigned PSRPM brand logo, comprehensive v2.0 README & Operator User Guide, and 13 crisp 96 DPI screenshots.
+v2.0.1 - Data-Integrity, Cancellation, Deep Tree & GZIP Hardening Patch:
+- Fixed Dump Manager download cleanup (B01) by staging into a unique same-directory .part file (CreateNew) and atomically replacing the final destination only after SHA-256 verification so pre-existing files are never deleted on failed/cancelled transfers.
+- Fixed Dump Manager cancellation race during remote SHA-256 verification (B02), isolated remote DeleteDump exceptions from verified local commit (B03), wrapped transfer runspace startup in try/catch to prevent stuck IsTransferring state (B15), and relabeled LastWriteUtc as Modified (UTC) (U02).
+- Removed the hard depth-20 DFS cutoff in Process Lifetime Tree (B06) with a cycle-safe visited set and bounded visual indent so arbitrarily deep trees preserve all descendants.
+- Bounded telemetry GZIP decompression in RunspaceEngine to 4 MB compressed / 10 MB expanded with deterministic try/finally stream disposal (B12), and added regression suite 12AE.
 '@
         }
     }
