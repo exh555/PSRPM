@@ -11,17 +11,17 @@
         UseLayoutRounding="True" SnapsToDevicePixels="True">
 
     <Window.Resources>
-        <!-- Dynamic Layout Density Metrics (Standard: 18px/11px/14px; Compact &amp; Mini: 14px/10px/11px + Slim Chrome) -->
-        <sys:Double x:Key="GridRowHeight">18</sys:Double>
-        <sys:Double x:Key="GridFontSize">11</sys:Double>
-        <sys:Double x:Key="GridIconSize">14</sys:Double>
-        <sys:Double x:Key="GridFallbackIconSize">11</sys:Double>
+        <!-- Dynamic Layout Density Metrics (Standard: 24px/13px/16px; Compact &amp; Mini: 16px/11px/12px + Slim Chrome) -->
+        <sys:Double x:Key="GridRowHeight">24</sys:Double>
+        <sys:Double x:Key="GridFontSize">13</sys:Double>
+        <sys:Double x:Key="GridIconSize">16</sys:Double>
+        <sys:Double x:Key="GridFallbackIconSize">13</sys:Double>
         <Thickness x:Key="GridIconMargin">0,0,5,0</Thickness>
         <sys:Double x:Key="ExpanderSlotWidth">16</sys:Double>
-        <sys:Double x:Key="ExpanderBoxSize">9</sys:Double>
-        <sys:Double x:Key="GridHeaderFontSize">11</sys:Double>
+        <sys:Double x:Key="ExpanderBoxSize">10</sys:Double>
+        <sys:Double x:Key="GridHeaderFontSize">12</sys:Double>
         <Thickness x:Key="GridHeaderPadding">6,3</Thickness>
-        <sys:Double x:Key="GridBadgeFontSize">10</sys:Double>
+        <sys:Double x:Key="GridBadgeFontSize">10.5</sys:Double>
         <Thickness x:Key="GridBadgePadding">5,1</Thickness>
         <Thickness x:Key="SubToolbarPadding">6,3</Thickness>
         <Thickness x:Key="ChipTogglePadding">8,2</Thickness>
@@ -148,10 +148,18 @@
         <SolidColorBrush x:Key="BrushSvcRunningBg" Color="#15803D"/>
         <SolidColorBrush x:Key="BrushSvcPausedBg" Color="#B45309"/>
         <SolidColorBrush x:Key="BrushSvcStoppedBg" Color="#475569"/>
+        <SolidColorBrush x:Key="BrushLifetimeRunning" Color="#16A34A"/>
+        <SolidColorBrush x:Key="BrushLifetimeExited" Color="#64748B"/>
+        <SolidColorBrush x:Key="BrushLifetimeApprox" Color="#D97706"/>
+        <SolidColorBrush x:Key="BrushLifetimeTrack" Color="#E2E8F0"/>
+        <SolidColorBrush x:Key="BrushLifetimeBorder" Color="#CBD5E1"/>
+        <SolidColorBrush x:Key="BrushTimelineBar" Color="#16A34A"/>
+        <SolidColorBrush x:Key="BrushTimelineTrack" Color="#E2E8F0"/>
 
         <!-- Subtle Column Metric Tints (Process Explorer Classic Column Tints) -->
         <SolidColorBrush x:Key="ColTint_CPU" Color="#2222C55E"/>
         <SolidColorBrush x:Key="ColTint_Net" Color="#1A0284C7"/>
+        <SolidColorBrush x:Key="ColTint_IO" Color="#1A7C3AED"/>
         <SolidColorBrush x:Key="ColTint_PrivateBytes" Color="#28EAB308"/>
         <SolidColorBrush x:Key="ColTint_WorkingSet" Color="#22F97316"/>
 
@@ -162,7 +170,7 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderSubtle}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="{DynamicResource ChipTogglePadding}"/>
-            <Setter Property="Margin" Value="0,0,4,0"/>
+            <Setter Property="Margin" Value="0,1,4,1"/>
             <Setter Property="FontSize" Value="{DynamicResource GridFontSize}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -200,7 +208,7 @@
             <Setter Property="Padding" Value="4,0,6,0"/>
             <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontSize" Value="{DynamicResource GridFontSize}"/>
             <Setter Property="Foreground" Value="{Binding CPUDeltaSolidBrush}"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=DataGridRow}, Path=IsSelected}" Value="True">
@@ -214,7 +222,7 @@
             <Setter Property="Padding" Value="4,0,6,0"/>
             <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontSize" Value="{DynamicResource GridFontSize}"/>
             <Setter Property="Foreground" Value="{Binding PrivateDeltaSolidBrush}"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=DataGridRow}, Path=IsSelected}" Value="True">
@@ -228,7 +236,7 @@
             <Setter Property="Padding" Value="4,0,6,0"/>
             <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontSize" Value="{DynamicResource GridFontSize}"/>
             <Setter Property="Foreground" Value="{Binding MemoryDeltaSolidBrush}"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=DataGridRow}, Path=IsSelected}" Value="True">
@@ -658,6 +666,11 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Ensure TextBox Caret Remains Visible Across All Light, Dark & High-Contrast Themes -->
+        <Style TargetType="TextBox">
+            <Setter Property="CaretBrush" Value="{DynamicResource BrushTextPrimary}"/>
+        </Style>
     </Window.Resources>
 
     <DockPanel x:Name="RootLayoutPanel">
@@ -669,13 +682,19 @@
             <MenuItem x:Name="MenuFile" Header="_File">
                 <MenuItem x:Name="MenuConnectHost" Header="_Connect / Switch Host..." InputGestureText="Ctrl+K" FontWeight="SemiBold"/>
                 <MenuItem x:Name="MenuNewHostTab" Header="New _Host Session Tab..." InputGestureText="Ctrl+Shift+K"/>
-                <MenuItem x:Name="MenuReconnectHost" Header="_Reconnect Active Host" IsEnabled="False" ToolTip="Retry the WinRM connection for the active remote host tab"/>
-                <MenuItem x:Name="MenuSwitchLocal" Header="Switch to _Local Machine"/>
+                <MenuItem x:Name="MenuHostSessions" Header="Host _Sessions">
+                    <MenuItem x:Name="MenuReconnectHost" Header="_Reconnect Active Host" IsEnabled="False" ToolTip="Retry the WinRM connection for the active remote host tab"/>
+                    <MenuItem x:Name="MenuSwitchLocal" Header="Switch to _Local Machine"/>
+                    <Separator/>
+                    <MenuItem x:Name="MenuFleetCheckTabs" Header="_Fleet Check All Tabs" InputGestureText="Ctrl+F5" IsEnabled="False" ToolTip="Run a one-shot lightweight CPU/RAM/Process snapshot across all warm host tabs (preserves 0 KB/s standby)"/>
+                    <MenuItem x:Name="MenuOpenPsConsole" Header="Open PowerShell _Console..." InputGestureText="Ctrl+Shift+P" ToolTip="Launch an external interactive PowerShell console connected to the active host (Enter-PSSession)"/>
+                    <Separator/>
+                    <MenuItem x:Name="MenuNextHostTab" Header="_Next Host Tab" InputGestureText="Ctrl+Tab"/>
+                    <MenuItem x:Name="MenuPrevHostTab" Header="Pre_vious Host Tab" InputGestureText="Ctrl+Shift+Tab"/>
+                    <MenuItem x:Name="MenuCloseHostTab" Header="Close Current Host _Tab" InputGestureText="Ctrl+W"/>
+                </MenuItem>
                 <Separator/>
-                <MenuItem x:Name="MenuNextHostTab" Header="_Next Host Tab" InputGestureText="Ctrl+Tab"/>
-                <MenuItem x:Name="MenuPrevHostTab" Header="Pre_vious Host Tab" InputGestureText="Ctrl+Shift+Tab"/>
-                <MenuItem x:Name="MenuCloseHostTab" Header="Close Current Host _Tab" InputGestureText="Ctrl+W"/>
-                <Separator/>
+                <MenuItem x:Name="MenuCopyTriageSummary" Header="Copy _Triage Summary (Markdown)" InputGestureText="Ctrl+Alt+C" FontWeight="SemiBold" ToolTip="Copy ticket-ready Markdown triage summary (CPU, RAM, Disk, Net, Top Processes, Stopped Auto Services) to clipboard"/>
                 <MenuItem x:Name="MenuExportCsv" Header="_Export Process Snapshot (CSV)..." InputGestureText="Ctrl+S"/>
                 <MenuItem x:Name="MenuExportJson" Header="Export Forensic Snapshot (_JSON)..."/>
                 <Separator/>
@@ -703,20 +722,22 @@
                 <MenuItem x:Name="MenuResetPreferences" Header="_Reset Preferences to Defaults" ToolTip="Delete saved %LOCALAPPDATA%\PSRPM\preferences.json and restore built-in defaults (preferences are never auto-saved on exit)"/>
             </MenuItem>
             <MenuItem x:Name="MenuView" Header="_View">
-                <MenuItem x:Name="MenuRefresh" Header="_Refresh Now" InputGestureText="F5"/>
                 <MenuItem x:Name="MenuSystemInfo" Header="_System Information..." InputGestureText="Ctrl+I" FontWeight="SemiBold"/>
+                <MenuItem x:Name="MenuProcessLifetime" Header="_Process Lifetime Tree..." InputGestureText="Ctrl+Shift+L" FontWeight="SemiBold" ToolTip="Open modeless Process Lifetime Tree window showing live and exited process history (Ctrl+Shift+L)"/>
                 <MenuItem Header="_Update Speed">
                     <MenuItem x:Name="MenuRate500ms" Header="_High (500 ms)" IsCheckable="True" Tag="Radio"/>
                     <MenuItem x:Name="MenuRate1s" Header="_Normal (1 second)" IsCheckable="True" IsChecked="True" Tag="Radio"/>
                     <MenuItem x:Name="MenuRate2s" Header="_Standard (2 seconds)" IsCheckable="True" Tag="Radio"/>
                     <MenuItem x:Name="MenuRate5s" Header="_Low (5 seconds)" IsCheckable="True" Tag="Radio"/>
+                    <MenuItem x:Name="MenuRate10s" Header="_Very Low (10 seconds)" IsCheckable="True" Tag="Radio"/>
                     <Separator/>
                     <MenuItem x:Name="MenuRatePaused" Header="_Paused" InputGestureText="Space" IsCheckable="True"/>
                 </MenuItem>
                 <Separator/>
                 <MenuItem x:Name="MenuViewTree" Header="Show Process _Tree" InputGestureText="Ctrl+T" IsCheckable="True" IsChecked="True" ToolTip="Toggle between Hierarchical Process Tree and Flat List view (Ctrl+T)"/>
-                <MenuItem x:Name="MenuViewTreeLines" Header="Show Tree _Lines" IsCheckable="True" IsChecked="True" ToolTip="Show or hide tree connector lines in Process Tree view"/>
                 <MenuItem x:Name="MenuTreeOptions" Header="Tree _Options">
+                    <MenuItem x:Name="MenuViewTreeLines" Header="Show Tree _Lines" IsCheckable="True" IsChecked="True" ToolTip="Show or hide tree connector lines in Process Tree view"/>
+                    <Separator/>
                     <MenuItem x:Name="MenuTreeOrderNewest" Header="Order: _Newest First (Creation Time)" IsCheckable="True" IsChecked="True" Tag="Radio" ToolTip="Order root processes and sibling children newest-first by creation time"/>
                     <MenuItem x:Name="MenuTreeOrderClassic" Header="Order: _Classic Process Explorer (Oldest First)" IsCheckable="True" Tag="Radio" ToolTip="Order root processes and sibling children in classic Process Explorer order"/>
                     <Separator/>
@@ -729,16 +750,16 @@
                 <MenuItem x:Name="MenuViewClearBaseline" Header="Clear Bas_eline" InputGestureText="Ctrl+Shift+B" IsEnabled="False" ToolTip="Clear the active process baseline snapshot for the current host tab (Ctrl+Shift+B)"/>
                 <Separator/>
                 <MenuItem x:Name="MenuNetEtwGroup" Header="_Network Monitoring (ETW)">
-                    <MenuItem x:Name="MenuViewNetEtw" Header="_Enable Per-Process Network ETW" InputGestureText="Ctrl+Shift+N" IsCheckable="True"/>
+                    <MenuItem x:Name="MenuViewNetEtw" Header="_Enable Per-Process Network ETW" InputGestureText="Ctrl+Shift+N" IsCheckable="True" ToolTip="Toggle opt-in kernel network ETW monitoring (Administrator required; most ETW CPU cost is on the monitored host)"/>
                     <Separator/>
                     <MenuItem x:Name="MenuColTreeNet" Header="Show _Tree Net Column" IsCheckable="True" IsChecked="True" IsEnabled="False"/>
                     <MenuItem x:Name="MenuColNetRxTx" Header="Show Net _Recv / Send Columns" IsCheckable="True" IsEnabled="False"/>
                 </MenuItem>
                 <MenuItem x:Name="MenuViewLog" Header="_Activity &amp; Audit Log Pane" InputGestureText="Ctrl+L" IsCheckable="True"/>
                 <MenuItem x:Name="MenuDisplayDensity" Header="_Display &amp; Scale">
-                    <MenuItem x:Name="MenuLayoutStandard" Header="_Standard" IsCheckable="True" IsChecked="True" Tag="Radio" ToolTip="Standard layout with 18 px rows and full sparkline toolbar"/>
-                    <MenuItem x:Name="MenuLayoutCompact" Header="_Compact Density" InputGestureText="Ctrl+Shift+C" IsCheckable="True" Tag="Radio" ToolTip="Ultra-compact 14 px rows, slim toolbar and headers, and auto-hidden single-host tab strip (Ctrl+Shift+C)"/>
-                    <MenuItem x:Name="MenuLayoutMini" Header="_Mini Monitor" InputGestureText="Ctrl+Shift+M" IsCheckable="True" Tag="Radio" ToolTip="Chromeless Always-On-Top side widget with 14 px rows and focused Process / CPU / Private / PID columns (Ctrl+Shift+M)"/>
+                    <MenuItem x:Name="MenuLayoutStandard" Header="_Standard" IsCheckable="True" IsChecked="True" Tag="Radio" ToolTip="Standard layout with 24 px rows, 13 px text, and full sparkline toolbar"/>
+                    <MenuItem x:Name="MenuLayoutCompact" Header="_Compact Density" InputGestureText="Ctrl+Shift+C" IsCheckable="True" Tag="Radio" ToolTip="Compact 16 px rows, 11 px text, slim toolbar and headers, and auto-hidden single-host tab strip (Ctrl+Shift+C)"/>
+                    <MenuItem x:Name="MenuLayoutMini" Header="_Mini Monitor" InputGestureText="Ctrl+Shift+M" IsCheckable="True" Tag="Radio" ToolTip="Chromeless Always-On-Top side widget with 16 px rows and focused Process / CPU / Private / PID columns (Ctrl+Shift+M)"/>
                     <Separator/>
                     <MenuItem x:Name="MenuUiScale" Header="UI _Zoom">
                         <MenuItem x:Name="MenuScaleZoomIn" Header="Zoom _In" InputGestureText="Ctrl++"/>
@@ -767,13 +788,25 @@
                     <MenuItem x:Name="MenuPrioAbove" Header="_Above Normal"/>
                     <MenuItem x:Name="MenuPrioHigh" Header="_High"/>
                 </MenuItem>
+                <MenuItem x:Name="MenuResources" Header="Reso_urces &amp; Affinity">
+                    <MenuItem x:Name="MenuSetAffinity" Header="Set CPU _Affinity..."/>
+                    <MenuItem x:Name="MenuSetIoPriority" Header="Set _I/O Priority">
+                        <MenuItem x:Name="MenuIoPrioNormal" Header="_Normal"/>
+                        <MenuItem x:Name="MenuIoPrioLow" Header="_Low"/>
+                        <MenuItem x:Name="MenuIoPrioVeryLow" Header="_Very Low"/>
+                    </MenuItem>
+                    <Separator/>
+                    <MenuItem x:Name="MenuTrimWorkingSet" Header="_Trim Working Set"/>
+                </MenuItem>
                 <Separator/>
                 <MenuItem x:Name="MenuEndProcess" Header="_Kill Process" InputGestureText="Del"/>
                 <MenuItem x:Name="MenuEndProcessTree" Header="Kill Process _Tree" InputGestureText="Shift+Del"/>
                 <Separator/>
-                <MenuItem x:Name="MenuCreateDump" Header="Create _Dump">
+                <MenuItem x:Name="MenuCreateDump" Header="Memory _Dump">
                     <MenuItem x:Name="MenuCreateMiniDump" Header="Create _Minidump..." ToolTip="Create lightweight minidump on target host in %SystemRoot%\Temp\PSRPM_Dumps (or %LOCALAPPDATA%\PSRPM\Dumps)"/>
                     <MenuItem x:Name="MenuCreateFullDump" Header="Create _Full Memory Dump..." ToolTip="Create complete memory dump on target host in %SystemRoot%\Temp\PSRPM_Dumps (or %LOCALAPPDATA%\PSRPM\Dumps)"/>
+                    <Separator/>
+                    <MenuItem x:Name="MenuManageDumps" Header="Manage / _Download Dumps..." ToolTip="Open modeless Dump Manager to browse, copy UNC path, stream-download over WinRM, or delete memory dumps on the active host"/>
                 </MenuItem>
                 <MenuItem x:Name="MenuCopySubmenu" Header="_Copy">
                     <MenuItem x:Name="MenuCopyName" Header="Copy Process _Name"/>
@@ -783,7 +816,7 @@
                     <MenuItem x:Name="MenuCopyPath" Header="Copy _Executable Path"/>
                 </MenuItem>
             </MenuItem>
-            <MenuItem x:Name="MenuFind" Header="_Find">
+            <MenuItem x:Name="MenuFind" Header="F_ind">
                 <MenuItem x:Name="MenuFindFilter" Header="_Filter Active Tab..." InputGestureText="Ctrl+F" ToolTip="Focus the search filter box for the active workspace tab (Ctrl+F)"/>
                 <MenuItem x:Name="MenuFindClearFilter" Header="_Clear Active Filter" InputGestureText="Esc" IsEnabled="False" ToolTip="Clear the active search or category filter on the current tab (Esc)"/>
                 <Separator/>
@@ -801,12 +834,17 @@
         <!-- 1B. Multi-Host Tabbed Session Strip -->
         <Border x:Name="HostTabBar" DockPanel.Dock="Top" Background="{DynamicResource BrushHeaderBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="0,0,0,1" Padding="6,4,6,0">
             <DockPanel>
-                <Button x:Name="BtnAddHostTab" DockPanel.Dock="Right" Style="{StaticResource ToolbarButtonStyle}" Padding="6,2" Margin="4,0,2,2" ToolTip="Connect to Another Remote Host or Local (Ctrl+Shift+K)" Cursor="Hand" AutomationProperties.Name="Connect Another Host Session">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="+" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,-2,3,0"/>
-                        <TextBlock Text="Add Host" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Button>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="BtnFleetCheck" Visibility="Collapsed" Style="{StaticResource ToolbarButtonStyle}" Padding="6,2" Margin="4,0,2,2" ToolTip="One-Shot Fleet Check across all warm host tabs (Ctrl+F5) - preserves 0 KB/s standby" Cursor="Hand" AutomationProperties.Name="Fleet Check All Open Host Tabs">
+                        <TextBlock Text="Fleet Check" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushAccent}" VerticalAlignment="Center"/>
+                    </Button>
+                    <Button x:Name="BtnAddHostTab" Style="{StaticResource ToolbarButtonStyle}" Padding="6,2" Margin="2,0,2,2" ToolTip="Connect to Another Remote Host or Local (Ctrl+Shift+K)" Cursor="Hand" AutomationProperties.Name="Connect Another Host Session">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="+" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,-2,3,0"/>
+                            <TextBlock Text="Add Host" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
                 <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Background="Transparent">
                     <ItemsControl x:Name="HostTabsList" Background="Transparent">
                         <ItemsControl.ItemsPanel>
@@ -816,9 +854,20 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border x:Name="TabItemBorder" Background="{Binding TabBackgroundBrush}" BorderBrush="{Binding TabBorderSolidBrush}" BorderThickness="1,1,1,0" CornerRadius="4,4,0,0" Padding="8,3,6,3" Margin="0,0,4,0" Cursor="Hand" ToolTip="{Binding ComputerName}">
+                                <Border x:Name="TabItemBorder" Focusable="True" Background="{Binding TabBackgroundBrush}" BorderThickness="1,1,1,0" CornerRadius="4,4,0,0" Padding="8,3,6,3" Margin="0,0,4,0" Cursor="Hand" ToolTip="{Binding TabToolTip}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding ComputerName}">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="BorderBrush" Value="{Binding TabBorderSolidBrush}"/>
+                                            <Style.Triggers>
+                                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource BrushAccent}"/>
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
                                     <Grid VerticalAlignment="Center">
                                         <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="Auto"/>
@@ -831,7 +880,8 @@
                                             <TextBlock Text="{Binding Transport}" Foreground="{DynamicResource BrushBadgeFg}" FontSize="8.5" FontWeight="Bold"/>
                                         </Border>
                                         <TextBlock Grid.Column="3" Text="{Binding LatencyText}" Foreground="{DynamicResource BrushTextMuted}" FontSize="9.5" Margin="0,0,5,0" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
-                                        <Button Grid.Column="4" x:Name="BtnCloseHostTab" Content="X" Width="14" Height="14" FontSize="9.5" FontWeight="Bold" Padding="0,-2,0,0" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource BrushTextMuted}" Visibility="{Binding CloseVis}" ToolTip="Close Session Tab (Ctrl+W)" Cursor="Hand" AutomationProperties.Name="Close Host Session Tab"/>
+                                        <TextBlock Grid.Column="4" Text="{Binding FleetSummaryText}" Visibility="{Binding FleetSummaryVis}" Foreground="{Binding FleetSummaryBrush}" FontSize="9.5" FontWeight="SemiBold" Margin="0,0,5,0" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+                                        <Button Grid.Column="5" x:Name="BtnCloseHostTab" Content="X" Width="14" Height="14" FontSize="9.5" FontWeight="Bold" Padding="0,-2,0,0" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource BrushTextMuted}" Visibility="{Binding CloseVis}" ToolTip="Close Session Tab (Ctrl+W)" Cursor="Hand" AutomationProperties.Name="Close Host Session Tab"/>
                                     </Grid>
                                 </Border>
                             </DataTemplate>
@@ -898,15 +948,30 @@
                     </StackPanel>
 
                     <!-- Sysinternals Quick Action Vector Toolbar -->
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,1,10,1">
-                        <Button x:Name="BtnToolbarRefresh" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Refresh Now (F5)" AutomationProperties.Name="Refresh Process List">
-                            <Path Data="M12,4V1L8,5l4,4V6c3.31,0,6,2.69,6,6c0,1.01-0.25,1.97-0.7,2.8l1.46,1.46C19.54,15.03,20,13.57,20,12C20,7.58,16.42,4,12,4z M12,18c-3.31,0-6-2.69-6-6c0-1.01,0.25-1.97,0.7-2.8L5.24,7.74C4.46,8.97,4,10.43,4,12c0,4.42,3.58,8,8,8v3l4-4l-4-4V18z" Fill="{DynamicResource BrushAccent}" Width="15" Height="15" Stretch="Uniform"/>
-                        </Button>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,1,8,1">
                         <Button x:Name="BtnToolbarPause" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Pause Polling (Space)" AutomationProperties.Name="Pause or Resume Telemetry Polling">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Path x:Name="IconToolbarPause" Data="M6,19h4V5H6V19z M14,5v14h4V5H14z" Fill="{DynamicResource BrushTextSecondary}" Width="14" Height="14" Stretch="Uniform"/>
                                 <TextBlock x:Name="TxtToolbarPause" Text="" FontSize="11" FontWeight="SemiBold" Margin="4,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                             </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnToolbarSpeed" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Update Speed: 1s (Click to change refresh interval)" AutomationProperties.Name="Change Refresh Interval">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Data="M12,2A10,10 0 1,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 1,1 20,12A8,8 0 0,1 12,20M12.5,7H11V13L16.25,16.15L17,14.92L12.5,12.25V7Z" Fill="{DynamicResource BrushTextSecondary}" Width="13" Height="13" Stretch="Uniform" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtToolbarSpeed" Text="1s" FontSize="11" FontWeight="SemiBold" Margin="4,0,3,0" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+                                <Path Data="M0,0 L4,4 L8,0 Z" Fill="{DynamicResource BrushTextMuted}" Width="7" Height="4" Stretch="Uniform" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <Button.ContextMenu>
+                                <ContextMenu x:Name="CtxToolbarSpeed" Style="{StaticResource ContextMenuStyle}">
+                                    <MenuItem x:Name="CtxSpeed500ms" Header="High (500 ms)" IsCheckable="True" Tag="Radio"/>
+                                    <MenuItem x:Name="CtxSpeed1s" Header="Normal (1 second)" IsCheckable="True" IsChecked="True" Tag="Radio"/>
+                                    <MenuItem x:Name="CtxSpeed2s" Header="Standard (2 seconds)" IsCheckable="True" Tag="Radio"/>
+                                    <MenuItem x:Name="CtxSpeed5s" Header="Low (5 seconds)" IsCheckable="True" Tag="Radio"/>
+                                    <MenuItem x:Name="CtxSpeed10s" Header="Very Low (10 seconds)" IsCheckable="True" Tag="Radio"/>
+                                    <Separator/>
+                                    <MenuItem x:Name="CtxSpeedPaused" Header="Paused" InputGestureText="Space" IsCheckable="True"/>
+                                </ContextMenu>
+                            </Button.ContextMenu>
                         </Button>
                         <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="3,2"/>
                         <Button x:Name="BtnToolbarTree" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Toggle Process Tree / Flat View (Ctrl+T)" AutomationProperties.Name="Toggle Process Tree or Flat View">
@@ -932,7 +997,7 @@
                             <Path Data="M15.5,14L20.5,19L19,20.5L14,15.5V14.71L13.73,14.43C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.43,13.73L14.71,14H15.5M9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14Z" Fill="{DynamicResource BrushAccent}" Width="14" Height="14" Stretch="Uniform"/>
                         </Button>
                         <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="3,2"/>
-                        <Button x:Name="BtnToolbarNetEtw" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Toggle Opt-In Per-Process Kernel Network Monitoring (ETW, Ctrl+Shift+N)" AutomationProperties.Name="Toggle Kernel Network ETW Monitoring">
+                        <Button x:Name="BtnToolbarNetEtw" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Toggle Opt-In Per-Process Kernel Network Monitoring (ETW, Ctrl+Shift+N). Most ETW CPU cost is on the monitored host." AutomationProperties.Name="Toggle Kernel Network ETW Monitoring">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Ellipse x:Name="EllNetEtwDot" Width="7" Height="7" Fill="#94A3B8" Margin="0,0,5,0" VerticalAlignment="Center"/>
                                 <TextBlock x:Name="TxtNetEtwBtn" Text="Net ETW" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -956,11 +1021,11 @@
                         </Border>
                     </StackPanel>
 
-                    <!-- Sysinternals Mini Telemetry Sparkline Strip (Standard Mode; Double-Click for System Information) -->
-                    <StackPanel x:Name="FullToolbarSparklines" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,1,4,1" Visibility="{DynamicResource FullToolbarSparklinesVisibility}">
-                        <!-- CPU Sparkline Box -->
+                    <!-- Sysinternals Mini Telemetry Strip (Unified 28px Diagnostic Tiles; Double-Click for System Information) -->
+                    <StackPanel x:Name="FullToolbarSparklines" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,1,2,1" Visibility="{DynamicResource FullToolbarSparklinesVisibility}">
+                        <!-- CPU Sparkline Tile -->
                         <Border x:Name="CardMiniCpu" CornerRadius="4" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" Background="{DynamicResource BrushSparkBg}" Margin="0,0,4,0" Cursor="Hand" ToolTipService.IsEnabled="False" AutomationProperties.Name="CPU Utilization Mini Sparkline">
-                            <Grid x:Name="GridMiniCpu" Width="82" Height="26" ClipToBounds="True" Background="Transparent">
+                            <Grid x:Name="GridMiniCpu" Width="76" Height="26" ClipToBounds="True" Background="Transparent">
                                 <Polygon Points="{Binding CpuFillPointCollection}" Fill="{DynamicResource BrushMiniCpuFill}" IsHitTestVisible="False"/>
                                 <Polyline Points="{Binding CpuPointCollection}" Stroke="{DynamicResource BrushGaugeCpuStroke}" StrokeThickness="1.3" IsHitTestVisible="False"/>
                                 <Line x:Name="CrosshairMiniCpu" X1="0" Y1="0" X2="0" Y2="26" Stroke="{DynamicResource BrushAccent}" StrokeThickness="1" Opacity="0.85" Visibility="Collapsed" IsHitTestVisible="False"/>
@@ -969,9 +1034,9 @@
                             </Grid>
                         </Border>
 
-                        <!-- Commit Charge Sparkline Box -->
+                        <!-- Commit Charge Sparkline Tile -->
                         <Border x:Name="CardMiniCommit" CornerRadius="4" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" Background="{DynamicResource BrushSparkBg}" Margin="0,0,4,0" Cursor="Hand" ToolTipService.IsEnabled="False" AutomationProperties.Name="Commit Charge Mini Sparkline">
-                            <Grid x:Name="GridMiniCommit" Width="86" Height="26" ClipToBounds="True" Background="Transparent">
+                            <Grid x:Name="GridMiniCommit" Width="82" Height="26" ClipToBounds="True" Background="Transparent">
                                 <Polygon Points="{Binding CommitFillPointCollection}" Fill="{DynamicResource BrushMiniCommitFill}" IsHitTestVisible="False"/>
                                 <Polyline Points="{Binding CommitPointCollection}" Stroke="{DynamicResource BrushGaugeCommitStroke}" StrokeThickness="1.3" IsHitTestVisible="False"/>
                                 <Line x:Name="CrosshairMiniCommit" X1="0" Y1="0" X2="0" Y2="26" Stroke="{DynamicResource BrushAccent}" StrokeThickness="1" Opacity="0.85" Visibility="Collapsed" IsHitTestVisible="False"/>
@@ -980,35 +1045,55 @@
                             </Grid>
                         </Border>
 
-                        <!-- Physical RAM Sparkline Box -->
-                        <Border x:Name="CardMiniRam" CornerRadius="4" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" Background="{DynamicResource BrushSparkBg}" Margin="0,0,6,0" Cursor="Hand" ToolTipService.IsEnabled="False" AutomationProperties.Name="Physical RAM Mini Sparkline">
-                            <Grid x:Name="GridMiniRam" Width="92" Height="26" ClipToBounds="True" Background="Transparent">
+                        <!-- Physical RAM Sparkline Tile -->
+                        <Border x:Name="CardMiniRam" CornerRadius="4" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" Background="{DynamicResource BrushSparkBg}" Margin="0,0,4,0" Cursor="Hand" ToolTipService.IsEnabled="False" AutomationProperties.Name="Physical RAM Mini Sparkline">
+                            <Grid x:Name="GridMiniRam" Width="76" Height="26" ClipToBounds="True" Background="Transparent">
                                 <Polygon Points="{Binding RamFillPointCollection}" Fill="{DynamicResource BrushMiniRamFill}" IsHitTestVisible="False"/>
                                 <Polyline Points="{Binding RamPointCollection}" Stroke="{DynamicResource BrushGaugeRamStroke}" StrokeThickness="1.3" IsHitTestVisible="False"/>
                                 <Line x:Name="CrosshairMiniRam" X1="0" Y1="0" X2="0" Y2="26" Stroke="{DynamicResource BrushAccent}" StrokeThickness="1" Opacity="0.85" Visibility="Collapsed" IsHitTestVisible="False"/>
-                                <TextBlock Text="Phys RAM" FontSize="9" Foreground="{DynamicResource BrushTextMuted}" Margin="3,1,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" IsHitTestVisible="False"/>
+                                <TextBlock Text="RAM" FontSize="9" Foreground="{DynamicResource BrushTextMuted}" Margin="3,1,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" IsHitTestVisible="False"/>
                                 <TextBlock x:Name="TxtRamSummary" Text="{Binding RamPctFormatted}" FontSize="10" FontWeight="SemiBold" Margin="0,1,3,0" VerticalAlignment="Top" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular" IsHitTestVisible="False"/>
                             </Grid>
                         </Border>
 
-                        <!-- Compact System Totals (2-Line Stack Prevents Horizontal Clipping) -->
-                        <StackPanel VerticalAlignment="Center" Margin="2,0,4,0">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Procs: " Foreground="{DynamicResource BrushTextMuted}" FontSize="10"/>
-                                <TextBlock x:Name="TxtProcCount" Text="{Binding ProcessCount}" FontWeight="SemiBold" FontSize="10" Typography.NumeralAlignment="Tabular"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
-                                <TextBlock Text="Handles: " Foreground="{DynamicResource BrushTextMuted}" FontSize="10"/>
-                                <TextBlock x:Name="TxtHandleCount" Text="{Binding HandleCount}" FontWeight="SemiBold" FontSize="10" Typography.NumeralAlignment="Tabular"/>
-                            </StackPanel>
-                        </StackPanel>
+                        <!-- Disk I/O Diagnostic Tile (Double-Click for System Information - I/O) -->
+                        <Border x:Name="BorderTelemDisk" CornerRadius="4" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" Background="{DynamicResource BrushSparkBg}" Height="28" Padding="5,1" Margin="0,0,4,0" VerticalAlignment="Center" Cursor="Hand" ToolTip="Disk I/O Throughput &amp; IOPS (Double-click to open System Information - I/O)" AutomationProperties.Name="Disk I/O Throughput and IOPS">
+                            <Grid VerticalAlignment="Center" MinWidth="82">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Disk" FontSize="9" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtTelemDiskRate" Grid.Row="0" Grid.Column="1" Text="{Binding DiskRateCompactFormatted}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" HorizontalAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+                                <TextBlock x:Name="TxtTelemDiskIops" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Text="{Binding DiskIopsCompactFormatted}" FontSize="8.5" Foreground="{DynamicResource BrushTextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+                            </Grid>
+                        </Border>
 
-                        <!-- Live Hardware Throughput (Network & Storage) Tabular Pill -->
-                        <Border x:Name="BorderTelemNetRate" Background="{DynamicResource BrushSurfaceBg}" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" CornerRadius="2" Padding="5,1" Margin="3,0,0,0" VerticalAlignment="Center" Cursor="Hand" ToolTip="Real-Time Network &amp; Storage Throughput (Double-click to open System Information - Network)" AutomationProperties.Name="Network and Storage Throughput">
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock x:Name="TxtTelemNetRate" Text="{Binding NetThroughputFormatted}" Foreground="{DynamicResource BrushAccent}" FontSize="9.5" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" ToolTip="Real-Time Network Interface Throughput (Rx / Tx - Double-click for Network Graph)"/>
-                                <TextBlock x:Name="TxtTelemDiskRate" Text="{Binding DiskActivityFormatted}" Foreground="{DynamicResource BrushTextSecondary}" FontSize="9.5" Typography.NumeralAlignment="Tabular" Margin="0,1,0,0" ToolTip="Real-Time Storage &amp; System I/O Activity (Throughput &amp; IOPS)"/>
-                            </StackPanel>
+                        <!-- Network Throughput Diagnostic Tile (Vector Down/Up Arrows; Double-Click for System Information - Network) -->
+                        <Border x:Name="BorderTelemNetRate" CornerRadius="4" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" Background="{DynamicResource BrushSparkBg}" Height="28" Padding="5,1" Margin="0,0,0,0" VerticalAlignment="Center" Cursor="Hand" ToolTip="Network Throughput: Download (Down Arrow) and Upload (Up Arrow). Double-click to open System Information - Network" AutomationProperties.Name="Network Download and Upload Throughput">
+                            <Grid VerticalAlignment="Center" MinWidth="86">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Net" FontSize="9" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Path Data="M3,0 L3,5.5 M1,3.5 L3,5.5 L5,3.5" Stroke="{DynamicResource BrushAccent}" StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="6" Height="6" Margin="0,0,3,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtTelemNetRate" Text="{Binding NetRxCompactFormatted}" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource BrushAccent}" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+                                </StackPanel>
+                                <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Path Data="M3,5.5 L3,0 M1,2 L3,0 L5,2" Stroke="{DynamicResource BrushTextMuted}" StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="6" Height="6" Margin="0,0,3,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtTelemNetTxRate" Text="{Binding NetTxCompactFormatted}" FontSize="8.5" Foreground="{DynamicResource BrushTextSecondary}" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+                                </StackPanel>
+                            </Grid>
                         </Border>
                     </StackPanel>
 
@@ -1042,13 +1127,13 @@
                 </WrapPanel>
 
                 <!-- Col 1: Right-Docked Instant Search / Filter Box -->
-                <Border Grid.Column="1" Width="194" MinWidth="150" MaxWidth="250" Background="{DynamicResource BrushSurfaceBg}" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" CornerRadius="3" VerticalAlignment="Center" Height="{DynamicResource SearchBoxHeight}" Margin="6,0,0,0">
+                <Border Grid.Column="1" Width="172" MinWidth="148" MaxWidth="240" Background="{DynamicResource BrushSurfaceBg}" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" CornerRadius="3" VerticalAlignment="Center" Height="{DynamicResource SearchBoxHeight}" Margin="6,0,0,0">
                     <DockPanel>
                         <Path DockPanel.Dock="Left" Data="M15.5,14h-0.79l-0.28-0.27C15.41,12.59,16,11.11,16,9.5C16,5.91,13.09,3,9.5,3S3,5.91,3,9.5S5.91,16,9.5,16c1.61,0,3.09-0.59,4.23-1.57l0.27,0.28v0.79l5,4.99L20.49,19L15.5,14z M9.5,14C7.01,14,5,11.99,5,9.5S7.01,5,9.5,5S14,7.01,14,9.5S11.99,14,9.5,14z"
                               Fill="{DynamicResource BrushTextMuted}" Width="12" Height="12" Stretch="Uniform" Margin="6,0,2,0" VerticalAlignment="Center"/>
                         <Button x:Name="BtnClearSearch" DockPanel.Dock="Right" Content="X" Width="20" Background="Transparent" BorderThickness="0" FontWeight="Bold" FontSize="11" Foreground="{DynamicResource BrushTextMuted}" Cursor="Hand" ToolTip="Clear Filter (Esc)" AutomationProperties.Name="Clear Process Filter"/>
                         <TextBlock x:Name="TxtMatchCount" DockPanel.Dock="Right" Text="" FontSize="10" Foreground="{DynamicResource BrushTextMuted}" VerticalAlignment="Center" Margin="2,0,4,0" Typography.NumeralAlignment="Tabular"/>
-                        <TextBox x:Name="TxtSearch" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource BrushTextPrimary}" VerticalContentAlignment="Center" Padding="4,0" ToolTip="Filter by Process Name, PID, Description, Company, User, or Service (Ctrl+F)" AutomationProperties.Name="Filter Processes"/>
+                        <TextBox x:Name="TxtSearch" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource BrushTextPrimary}" VerticalContentAlignment="Center" Padding="4,0" ToolTip="Filter processes (Ctrl+F). Syntax: space=AND, a|b=OR, !term=Exclude, user: pid: session: svc: cat: (supports * ? wildcards)" AutomationProperties.Name="Filter Processes"/>
                     </DockPanel>
                 </Border>
             </Grid>
@@ -1186,7 +1271,7 @@
                         </StackPanel>
                     </Grid>
                 </Border>
-                <TextBox x:Name="TxtLogConsole" AutomationProperties.Name="Live Audit and Telemetry Log" Grid.Row="2" Background="{DynamicResource BrushLogBg}" Foreground="{DynamicResource BrushLogFg}" FontFamily="Consolas" FontSize="11" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" BorderThickness="0" Padding="8,4" TextWrapping="NoWrap"/>
+                <TextBox x:Name="TxtLogConsole" AutomationProperties.Name="Live Audit and Telemetry Log" Grid.Row="2" Background="{DynamicResource BrushLogBg}" Foreground="{DynamicResource BrushLogFg}" CaretBrush="{DynamicResource BrushLogFg}" FontFamily="Consolas" FontSize="11" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" BorderThickness="0" Padding="8,4" TextWrapping="NoWrap"/>
             </Grid>
         </Border>
 
@@ -1194,7 +1279,7 @@
         <Border x:Name="NetEtwAlertBanner" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource BrushToolbarBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="0,0,0,1" Padding="10,5">
             <DockPanel LastChildFill="True">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="BtnNetEtwResume" Content="Resume Monitoring" AutomationProperties.Name="Resume Network ETW Monitoring" Padding="8,2" FontSize="11" FontWeight="SemiBold" Margin="0,0,6,0" Background="{DynamicResource BrushSurfaceBg}" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" Cursor="Hand"/>
+                    <Button x:Name="BtnNetEtwResume" Content="Resume Monitoring" AutomationProperties.Name="Resume Network ETW Monitoring" Padding="8,2" FontSize="11" FontWeight="SemiBold" Margin="0,0,6,0" Background="{DynamicResource BrushSurfaceBg}" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" Cursor="Hand" ToolTip="Resume kernel network ETW tracing (most CPU cost is on the monitored host)"/>
                     <Button x:Name="BtnNetEtwTurnOff" Content="Turn Off" AutomationProperties.Name="Turn Off Network ETW Monitoring" Padding="8,2" FontSize="11" Margin="0,0,6,0" Background="Transparent" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" Cursor="Hand"/>
                     <Button x:Name="BtnNetEtwDismiss" Content="X" AutomationProperties.Name="Dismiss Network ETW Notice" Padding="5,2" FontSize="11" FontWeight="Bold" Background="Transparent" Foreground="{DynamicResource BrushTextMuted}" BorderThickness="0" Cursor="Hand" ToolTip="Dismiss Notice"/>
                 </StackPanel>
@@ -1272,29 +1357,17 @@
                     </DataGrid.CellStyle>
 
                     <DataGrid.Columns>
-                        <!-- Column 1: True Tree-Grid Process Column (Tree Guide Lines + Vector Expander + 16x16 Icon + Name + Command Line ToolTip) -->
-                        <DataGridTemplateColumn x:Name="ColProcess" Header="Process" SortMemberPath="Name" Width="270">
+                        <!-- Column 1: True Tree-Grid Process Column (Tree Guide Lines + Vector Expander + 16x16 Icon + Name; Lazy Hover ToolTip via CellStyle) -->
+                        <DataGridTemplateColumn x:Name="ColProcess" Header="Process" SortMemberPath="Name" Width="270" MinWidth="120">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <DockPanel VerticalAlignment="Center" Height="{DynamicResource GridRowHeight}" Margin="2,0,0,0" Background="Transparent"
-                                               ToolTipService.InitialShowDelay="150"
-                                               ToolTipService.BetweenShowDelay="2000"
-                                               ToolTipService.ShowDuration="60000">
-                                        <DockPanel.ToolTip>
-                                            <ToolTip Placement="Mouse" HorizontalOffset="20" VerticalOffset="8" MaxWidth="750" Padding="8,6">
-                                                <TextBlock Text="{Binding ProcessHoverToolTip}"
-                                                           FontFamily="Consolas, Segoe UI Mono, Lucida Console, Courier New"
-                                                           FontSize="11"
-                                                           Foreground="{DynamicResource BrushTextPrimary}"
-                                                           TextWrapping="Wrap"/>
-                                            </ToolTip>
-                                        </DockPanel.ToolTip>
+                                    <DockPanel VerticalAlignment="Center" Height="{DynamicResource GridRowHeight}" Margin="2,0,0,0" Background="Transparent">
 
                                         <!-- Process Explorer-Aligned Tree Indent, Guide Lines & Vector Expander Zone ((Level + 1) * 16 px) -->
                                         <Grid DockPanel.Dock="Left" Width="{Binding IndentWidth}" Height="{DynamicResource GridRowHeight}" Visibility="{Binding TreeGuideVis}" ClipToBounds="True">
-                                            <!-- Continuous DPI-Safe Tree Connector Lines (vertical, T-junction, L-junction; empty when Show Tree Lines is Off) -->
+                                            <!-- Continuous DPI-Snapped Filled Tree Connector Geometry (1 physical px; empty when Show Tree Lines is Off) -->
                                             <Canvas Width="{Binding IndentWidth}" Height="{DynamicResource GridRowHeight}" IsHitTestVisible="False">
-                                                <Path Data="{Binding TreeGuidePathGeometry}" Stroke="{DynamicResource BrushTreeLine}" StrokeThickness="1" RenderOptions.EdgeMode="Aliased"/>
+                                                <Path Data="{Binding TreeGuidePathGeometry}" Fill="{DynamicResource BrushTreeLine}" SnapsToDevicePixels="True"/>
                                             </Canvas>
 
                                             <!-- Interactive [+] / [-] Vector Box Expander (SlotWidth x RowHeight Hit Target, centered cleanly across all DPI scales) -->
@@ -1324,11 +1397,36 @@
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
 
-                        <!-- Column 2: CPU % (Right-Aligned Tabular + Subtle Green Column Tint) -->
-                        <DataGridTemplateColumn x:Name="ColCpu" Header="CPU" SortMemberPath="CPU" Width="70">
+                        <!-- Opt-In Column: Process Explorer-Style Process Timeline (Hidden by Default; Default Position Right of Process) -->
+                        <DataGridTemplateColumn x:Name="ColProcessTimeline" Header="Process Timeline" SortMemberPath="CreateTime" Width="200" MinWidth="100" Visibility="Collapsed">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <Border Background="{DynamicResource ColTint_CPU}" Height="{DynamicResource GridRowHeight}" ToolTip="{Binding CpuCellToolTip}">
+                                    <Border Background="{DynamicResource BrushTimelineTrack}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" CornerRadius="2" Height="11" Margin="6,0,6,0" VerticalAlignment="Center" SnapsToDevicePixels="True" ClipToBounds="True">
+                                        <Border Background="{DynamicResource BrushTimelineBar}" Visibility="{Binding TimelineBarVis}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" RenderTransformOrigin="1,0.5" SnapsToDevicePixels="True">
+                                            <Border.RenderTransform>
+                                                <ScaleTransform ScaleX="{Binding TimelineScaleX}"/>
+                                            </Border.RenderTransform>
+                                        </Border>
+                                    </Border>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <!-- Column 2: CPU % (Right-Aligned Tabular + Subtle Green Column Tint) -->
+                        <DataGridTemplateColumn x:Name="ColCpu" Header="CPU" SortMemberPath="CPU" Width="70" MinWidth="48">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border Height="{DynamicResource GridRowHeight}">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource ColTint_CPU}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=DataGridRow}, Path=IsSelected}" Value="True">
+                                                        <Setter Property="Background" Value="Transparent"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
                                         <TextBlock Text="{Binding CPUFormatted}" Style="{StaticResource RightTabularText}"/>
                                     </Border>
                                 </DataTemplate>
@@ -1336,33 +1434,43 @@
                         </DataGridTemplateColumn>
 
                         <!-- Column 3: Tree CPU Usage % (Right-Aligned Tabular, Shown in Both Tree & Flat View) -->
-                        <DataGridTextColumn x:Name="ColTreeCpu" Header="Tree CPU Usage" Binding="{Binding TreeCPUFormatted}" SortMemberPath="TreeCPU" Width="104" ElementStyle="{StaticResource RightTabularText}"/>
+                        <DataGridTextColumn x:Name="ColTreeCpu" Header="Tree CPU Usage" Binding="{Binding TreeCPUFormatted}" SortMemberPath="TreeCPU" Width="104" MinWidth="64" ElementStyle="{StaticResource RightTabularText}"/>
 
                         <!-- Opt-In Per-Process Kernel Network ETW Columns (Collapsed by Default, 0 Cost When Off) -->
-                        <DataGridTemplateColumn x:Name="ColNetTotal" Header="Network" SortMemberPath="NetTotalBps" Width="94" Visibility="Collapsed">
+                        <DataGridTemplateColumn x:Name="ColNetTotal" Header="Network" SortMemberPath="NetTotalBps" Width="94" MinWidth="60" Visibility="Collapsed">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <Border Background="{DynamicResource ColTint_Net}" Height="{DynamicResource GridRowHeight}" ToolTip="{Binding NetToolTip}">
+                                    <Border Height="{DynamicResource GridRowHeight}" ToolTip="{Binding NetToolTip}">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource ColTint_Net}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=DataGridRow}, Path=IsSelected}" Value="True">
+                                                        <Setter Property="Background" Value="Transparent"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
                                         <TextBlock Text="{Binding NetTotalFormatted}" Style="{StaticResource RightTabularText}"/>
                                     </Border>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTextColumn x:Name="ColTreeNet" Header="Tree Net" Binding="{Binding TreeNetTotalFormatted}" SortMemberPath="TreeNetTotalBps" Width="94" Visibility="Collapsed">
+                        <DataGridTextColumn x:Name="ColTreeNet" Header="Tree Net" Binding="{Binding TreeNetTotalFormatted}" SortMemberPath="TreeNetTotalBps" Width="94" MinWidth="60" Visibility="Collapsed">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource RightTabularText}">
                                     <Setter Property="ToolTip" Value="{Binding NetToolTip}"/>
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
-                        <DataGridTextColumn x:Name="ColNetRx" Header="Net Recv" Binding="{Binding NetRxFormatted}" SortMemberPath="NetRxBps" Width="94" Visibility="Collapsed">
+                        <DataGridTextColumn x:Name="ColNetRx" Header="Net Recv" Binding="{Binding NetRxFormatted}" SortMemberPath="NetRxBps" Width="94" MinWidth="60" Visibility="Collapsed">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource RightTabularText}">
                                     <Setter Property="ToolTip" Value="{Binding NetToolTip}"/>
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
-                        <DataGridTextColumn x:Name="ColNetTx" Header="Net Send" Binding="{Binding NetTxFormatted}" SortMemberPath="NetTxBps" Width="94" Visibility="Collapsed">
+                        <DataGridTextColumn x:Name="ColNetTx" Header="Net Send" Binding="{Binding NetTxFormatted}" SortMemberPath="NetTxBps" Width="94" MinWidth="60" Visibility="Collapsed">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource RightTabularText}">
                                     <Setter Property="ToolTip" Value="{Binding NetToolTip}"/>
@@ -1370,11 +1478,70 @@
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
 
-                        <!-- Column 4: Private Bytes (Right-Aligned Tabular + Subtle Cream Column Tint + Inline Baseline Badge) -->
-                        <DataGridTemplateColumn x:Name="ColPrivateBytes" Header="Private Bytes" SortMemberPath="PrivateBytes" Width="98">
+                        <!-- Always-Collected Opt-In Per-Process Disk I/O & Page Faults/s Columns (Collapsed by Default) -->
+                        <DataGridTemplateColumn x:Name="ColIoTotal" Header="I/O Total" SortMemberPath="IoTotalBps" Width="94" MinWidth="60" Visibility="Collapsed">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <Border Background="{DynamicResource ColTint_PrivateBytes}" Height="{DynamicResource GridRowHeight}" ToolTip="{Binding PrivateCellToolTip}">
+                                    <Border Height="{DynamicResource GridRowHeight}" ToolTip="{Binding IoToolTip}">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource ColTint_IO}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=DataGridRow}, Path=IsSelected}" Value="True">
+                                                        <Setter Property="Background" Value="Transparent"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Text="{Binding IoTotalFormatted}" Style="{StaticResource RightTabularText}"/>
+                                    </Border>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn x:Name="ColTreeIo" Header="Tree I/O" Binding="{Binding TreeIoTotalFormatted}" SortMemberPath="TreeIoTotalBps" Width="94" MinWidth="60" Visibility="Collapsed">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource RightTabularText}">
+                                    <Setter Property="ToolTip" Value="{Binding IoToolTip}"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn x:Name="ColIoRead" Header="I/O Read" Binding="{Binding IoReadFormatted}" SortMemberPath="IoReadBps" Width="92" MinWidth="60" Visibility="Collapsed">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource RightTabularText}">
+                                    <Setter Property="ToolTip" Value="{Binding IoToolTip}"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn x:Name="ColIoWrite" Header="I/O Write" Binding="{Binding IoWriteFormatted}" SortMemberPath="IoWriteBps" Width="92" MinWidth="60" Visibility="Collapsed">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource RightTabularText}">
+                                    <Setter Property="ToolTip" Value="{Binding IoToolTip}"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn x:Name="ColPageFaults" Header="Page Faults/s" Binding="{Binding PageFaultsFormatted}" SortMemberPath="PageFaultsPerSec" Width="92" MinWidth="64" Visibility="Collapsed">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource RightTabularText}">
+                                    <Setter Property="ToolTip" Value="{Binding IoToolTip}"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+
+                        <!-- Column 4: Private Bytes (Right-Aligned Tabular + Subtle Cream Column Tint + Inline Baseline Badge) -->
+                        <DataGridTemplateColumn x:Name="ColPrivateBytes" Header="Private Bytes" SortMemberPath="PrivateBytes" Width="98" MinWidth="70">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border Height="{DynamicResource GridRowHeight}">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource ColTint_PrivateBytes}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=DataGridRow}, Path=IsSelected}" Value="True">
+                                                        <Setter Property="Background" Value="Transparent"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
                                         <DockPanel LastChildFill="True">
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding PrivateBytesFormatted}" Style="{StaticResource RightTabularText}"/>
                                             <TextBlock Text="{Binding PrivateDeltaBadgeText}" Visibility="{Binding PrivateDeltaBadgeVis}" Style="{StaticResource PrivateDeltaBadgeStyle}"/>
@@ -1385,10 +1552,20 @@
                         </DataGridTemplateColumn>
 
                         <!-- Column 5: Working Set (Right-Aligned Tabular + Subtle Peach Column Tint + Inline Baseline Badge) -->
-                        <DataGridTemplateColumn x:Name="ColWorkingSet" Header="Working Set" SortMemberPath="MemoryBytes" Width="98">
+                        <DataGridTemplateColumn x:Name="ColWorkingSet" Header="Working Set" SortMemberPath="MemoryBytes" Width="98" MinWidth="70">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <Border Background="{DynamicResource ColTint_WorkingSet}" Height="{DynamicResource GridRowHeight}" ToolTip="{Binding WsCellToolTip}">
+                                    <Border Height="{DynamicResource GridRowHeight}">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource ColTint_WorkingSet}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=DataGridRow}, Path=IsSelected}" Value="True">
+                                                        <Setter Property="Background" Value="Transparent"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
                                         <DockPanel LastChildFill="True">
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding MemoryFormatted}" Style="{StaticResource RightTabularText}"/>
                                             <TextBlock Text="{Binding WsDeltaBadgeText}" Visibility="{Binding WsDeltaBadgeVis}" Style="{StaticResource WsDeltaBadgeStyle}"/>
@@ -1399,30 +1576,30 @@
                         </DataGridTemplateColumn>
 
                         <!-- Opt-In Session Peak & Baseline Diff Columns (Collapsed by Default, Placed After Working Set) -->
-                        <DataGridTextColumn x:Name="ColPeakCpu" Header="Peak CPU" Binding="{Binding PeakCPUFormatted}" SortMemberPath="PeakCPU" Width="76" Visibility="Collapsed" ElementStyle="{StaticResource RightTabularText}"/>
-                        <DataGridTextColumn x:Name="ColPeakPrivate" Header="Peak Private" Binding="{Binding PeakPrivateBytesFormatted}" SortMemberPath="PeakPrivateBytes" Width="102" Visibility="Collapsed" ElementStyle="{StaticResource RightTabularText}"/>
-                        <DataGridTemplateColumn x:Name="ColCpuDelta" Header="CPU Delta" SortMemberPath="CPUDelta" Width="78" Visibility="Collapsed">
+                        <DataGridTextColumn x:Name="ColPeakCpu" Header="Peak CPU" Binding="{Binding PeakCPUFormatted}" SortMemberPath="PeakCPU" Width="76" MinWidth="58" Visibility="Collapsed" ElementStyle="{StaticResource RightTabularText}"/>
+                        <DataGridTextColumn x:Name="ColPeakPrivate" Header="Peak Private" Binding="{Binding PeakPrivateBytesFormatted}" SortMemberPath="PeakPrivateBytes" Width="102" MinWidth="68" Visibility="Collapsed" ElementStyle="{StaticResource RightTabularText}"/>
+                        <DataGridTemplateColumn x:Name="ColCpuDelta" Header="CPU Delta" SortMemberPath="CPUDelta" Width="78" MinWidth="58" Visibility="Collapsed">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <Border Background="Transparent" Height="{DynamicResource GridRowHeight}" ToolTip="{Binding CpuCellToolTip}">
+                                    <Border Background="Transparent" Height="{DynamicResource GridRowHeight}">
                                         <TextBlock Text="{Binding CPUDeltaFormatted}" Style="{StaticResource CpuDeltaTabularStyle}"/>
                                     </Border>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn x:Name="ColPrivateDelta" Header="Private Delta" SortMemberPath="PrivateBytesDelta" Width="102" Visibility="Collapsed">
+                        <DataGridTemplateColumn x:Name="ColPrivateDelta" Header="Private Delta" SortMemberPath="PrivateBytesDelta" Width="102" MinWidth="68" Visibility="Collapsed">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <Border Background="Transparent" Height="{DynamicResource GridRowHeight}" ToolTip="{Binding PrivateCellToolTip}">
+                                    <Border Background="Transparent" Height="{DynamicResource GridRowHeight}">
                                         <TextBlock Text="{Binding PrivateDeltaFormatted}" Style="{StaticResource PrivateDeltaTabularStyle}"/>
                                     </Border>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn x:Name="ColWorkingSetDelta" Header="WS Delta" SortMemberPath="MemoryDelta" Width="98" Visibility="Collapsed">
+                        <DataGridTemplateColumn x:Name="ColWorkingSetDelta" Header="WS Delta" SortMemberPath="MemoryDelta" Width="98" MinWidth="64" Visibility="Collapsed">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <Border Background="Transparent" Height="{DynamicResource GridRowHeight}" ToolTip="{Binding WsCellToolTip}">
+                                    <Border Background="Transparent" Height="{DynamicResource GridRowHeight}">
                                         <TextBlock Text="{Binding MemoryDeltaFormatted}" Style="{StaticResource WsDeltaTabularStyle}"/>
                                     </Border>
                                 </DataTemplate>
@@ -1430,57 +1607,57 @@
                         </DataGridTemplateColumn>
 
                         <!-- Column 6: PID (Right-Aligned Tabular) -->
-                        <DataGridTextColumn x:Name="ColPid" Header="PID" Binding="{Binding PIDDisplay}" SortMemberPath="PID" Width="62" ElementStyle="{StaticResource RightTabularText}"/>
+                        <DataGridTextColumn x:Name="ColPid" Header="PID" Binding="{Binding PIDDisplay}" SortMemberPath="PID" Width="62" MinWidth="46" ElementStyle="{StaticResource RightTabularText}"/>
 
                         <!-- Column 7: Description (FileDescription / Hosted Services) -->
                         <DataGridTextColumn x:Name="ColDescription" Header="Description" Binding="{Binding Description}" SortMemberPath="Description" Width="240" MinWidth="100" ElementStyle="{StaticResource EllipsisCellText}"/>
 
                         <!-- Column 8: Company Name -->
-                        <DataGridTextColumn x:Name="ColCompanyName" Header="Company Name" Binding="{Binding CompanyName}" SortMemberPath="CompanyName" Width="165" ElementStyle="{StaticResource EllipsisCellText}"/>
+                        <DataGridTextColumn x:Name="ColCompanyName" Header="Company Name" Binding="{Binding CompanyName}" SortMemberPath="CompanyName" Width="165" MinWidth="80" ElementStyle="{StaticResource EllipsisCellText}"/>
 
-                        <!-- Column 9: User Account -->
-                        <DataGridTextColumn x:Name="ColUser" Header="User" Binding="{Binding User}" SortMemberPath="User" Width="145" ElementStyle="{StaticResource EllipsisCellText}"/>
-
-                        <!-- Column 10: Handles (Right-Aligned Tabular + Session Peak/Delta ToolTip) -->
-                        <DataGridTextColumn x:Name="ColHandles" Header="Handles" Binding="{Binding HandlesFormatted}" SortMemberPath="Handles" Width="72">
+                        <!-- Column 9: User Account (Core username without domain prefix; full DOMAIN\User on hover) -->
+                        <DataGridTextColumn x:Name="ColUser" Header="User" Binding="{Binding UserDisplay}" SortMemberPath="User" Width="125" MinWidth="75">
                             <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource RightTabularText}">
-                                    <Setter Property="ToolTip" Value="{Binding HandlesCellToolTip}"/>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource EllipsisCellText}">
+                                    <Setter Property="ToolTip" Value="{Binding User}"/>
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
 
+                        <!-- Column 10: Handles (Opt-In, Collapsed by Default; Right-Aligned Tabular + Lazy Session Peak/Delta ToolTip via CellStyle) -->
+                        <DataGridTextColumn x:Name="ColHandles" Header="Handles" Binding="{Binding HandlesFormatted}" SortMemberPath="Handles" Width="72" MinWidth="54" Visibility="Collapsed" ElementStyle="{StaticResource RightTabularText}"/>
+
                         <!-- Opt-In Columns (Collapsed by Default, Zero Collector Overhead) -->
-                        <DataGridTextColumn x:Name="ColVersion" Header="Version" Binding="{Binding FileVersion}" SortMemberPath="FileVersion" Width="105" Visibility="Collapsed" ElementStyle="{StaticResource EllipsisCellText}"/>
-                        <DataGridTextColumn x:Name="ColCommandLine" Header="Command Line" Binding="{Binding CommandLine}" SortMemberPath="CommandLine" Width="280" Visibility="Collapsed">
+                        <DataGridTextColumn x:Name="ColVersion" Header="Version" Binding="{Binding FileVersion}" SortMemberPath="FileVersion" Width="105" MinWidth="68" Visibility="Collapsed" ElementStyle="{StaticResource EllipsisCellText}"/>
+                        <DataGridTextColumn x:Name="ColCommandLine" Header="Command Line" Binding="{Binding CommandLine}" SortMemberPath="CommandLine" Width="280" MinWidth="100" Visibility="Collapsed">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource EllipsisCellText}">
                                     <Setter Property="ToolTip" Value="{Binding CommandLine}"/>
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
-                        <DataGridTextColumn x:Name="ColPath" Header="Image Path" Binding="{Binding Path}" SortMemberPath="Path" Width="240" Visibility="Collapsed">
+                        <DataGridTextColumn x:Name="ColPath" Header="Image Path" Binding="{Binding Path}" SortMemberPath="Path" Width="240" MinWidth="100" Visibility="Collapsed">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource EllipsisCellText}">
                                     <Setter Property="ToolTip" Value="{Binding Path}"/>
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
-                        <DataGridTextColumn x:Name="ColThreads" Header="Threads" Binding="{Binding Threads}" SortMemberPath="Threads" Width="68" Visibility="Collapsed" ElementStyle="{StaticResource RightTabularText}"/>
-                        <DataGridTextColumn x:Name="ColParentPid" Header="Parent PID" Binding="{Binding ParentPID}" SortMemberPath="ParentPID" Width="78" Visibility="Collapsed" ElementStyle="{StaticResource RightTabularText}"/>
-                        <DataGridTextColumn x:Name="ColSessionId" Header="Session" Binding="{Binding SessionId}" SortMemberPath="SessionId" Width="64" Visibility="Collapsed" ElementStyle="{StaticResource RightTabularText}"/>
-                        <DataGridTextColumn x:Name="ColBasePriority" Header="Base Priority" Binding="{Binding BasePriority}" SortMemberPath="BasePriority" Width="88" Visibility="Collapsed" ElementStyle="{StaticResource RightTabularText}"/>
-                        <DataGridTextColumn x:Name="ColArchitecture" Header="Architecture" Binding="{Binding Architecture}" SortMemberPath="Architecture" Width="78" Visibility="Collapsed" ElementStyle="{StaticResource EllipsisCellText}"/>
-                        <DataGridTextColumn x:Name="ColStartTime" Header="Start Time" Binding="{Binding StartTime}" SortMemberPath="CreateTime" Width="135" Visibility="Collapsed" ElementStyle="{StaticResource EllipsisCellText}"/>
-                        <DataGridTextColumn x:Name="ColStatus" Header="Status" Binding="{Binding Status}" SortMemberPath="Status" Width="82" Visibility="Collapsed" ElementStyle="{StaticResource EllipsisCellText}"/>
-                        <DataGridTextColumn x:Name="ColServices" Header="Services" Binding="{Binding HostedServices}" SortMemberPath="HostedServices" Width="180" Visibility="Collapsed">
+                        <DataGridTextColumn x:Name="ColThreads" Header="Threads" Binding="{Binding Threads}" SortMemberPath="Threads" Width="68" MinWidth="50" Visibility="Collapsed" ElementStyle="{StaticResource RightTabularText}"/>
+                        <DataGridTextColumn x:Name="ColParentPid" Header="Parent PID" Binding="{Binding ParentPID}" SortMemberPath="ParentPID" Width="78" MinWidth="56" Visibility="Collapsed" ElementStyle="{StaticResource RightTabularText}"/>
+                        <DataGridTextColumn x:Name="ColSessionId" Header="Session" Binding="{Binding SessionId}" SortMemberPath="SessionId" Width="64" MinWidth="50" Visibility="Collapsed" ElementStyle="{StaticResource RightTabularText}"/>
+                        <DataGridTextColumn x:Name="ColBasePriority" Header="Base Priority" Binding="{Binding BasePriority}" SortMemberPath="BasePriority" Width="88" MinWidth="60" Visibility="Collapsed" ElementStyle="{StaticResource RightTabularText}"/>
+                        <DataGridTextColumn x:Name="ColArchitecture" Header="Architecture" Binding="{Binding Architecture}" SortMemberPath="Architecture" Width="78" MinWidth="56" Visibility="Collapsed" ElementStyle="{StaticResource EllipsisCellText}"/>
+                        <DataGridTextColumn x:Name="ColStartTime" Header="Start Time" Binding="{Binding StartTime}" SortMemberPath="CreateTime" Width="135" MinWidth="85" Visibility="Collapsed" ElementStyle="{StaticResource EllipsisCellText}"/>
+                        <DataGridTextColumn x:Name="ColStatus" Header="Status" Binding="{Binding Status}" SortMemberPath="Status" Width="82" MinWidth="56" Visibility="Collapsed" ElementStyle="{StaticResource EllipsisCellText}"/>
+                        <DataGridTextColumn x:Name="ColServices" Header="Services" Binding="{Binding HostedServices}" SortMemberPath="HostedServices" Width="180" MinWidth="90" Visibility="Collapsed">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource EllipsisCellText}">
                                     <Setter Property="ToolTip" Value="{Binding HostedServices}"/>
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
-                        <DataGridTextColumn x:Name="ColCategory" Header="Category" Binding="{Binding Category}" SortMemberPath="Category" Width="82" Visibility="Collapsed" ElementStyle="{StaticResource EllipsisCellText}"/>
+                        <DataGridTextColumn x:Name="ColCategory" Header="Category" Binding="{Binding Category}" SortMemberPath="Category" Width="82" MinWidth="56" Visibility="Collapsed" ElementStyle="{StaticResource EllipsisCellText}"/>
                     </DataGrid.Columns>
 
                     <DataGrid.ContextMenu>
@@ -1499,13 +1676,31 @@
                                 <MenuItem x:Name="CtxPrioAbove" Header="_Above Normal"/>
                                 <MenuItem x:Name="CtxPrioHigh" Header="_High"/>
                             </MenuItem>
+                            <MenuItem x:Name="CtxResources" Header="Reso_urces &amp; Affinity">
+                                <MenuItem x:Name="CtxSetAffinity" Header="Set CPU _Affinity..."/>
+                                <MenuItem x:Name="CtxSetIoPriority" Header="Set _I/O Priority">
+                                    <MenuItem x:Name="CtxIoPrioNormal" Header="_Normal"/>
+                                    <MenuItem x:Name="CtxIoPrioLow" Header="_Low"/>
+                                    <MenuItem x:Name="CtxIoPrioVeryLow" Header="_Very Low"/>
+                                </MenuItem>
+                                <Separator/>
+                                <MenuItem x:Name="CtxTrimWorkingSet" Header="_Trim Working Set"/>
+                            </MenuItem>
                             <Separator/>
                             <MenuItem x:Name="CtxEndProcess" Header="_Kill Process" InputGestureText="Del"/>
                             <MenuItem x:Name="CtxEndTree" Header="Kill Process _Tree" InputGestureText="Shift+Del"/>
                             <Separator/>
-                            <MenuItem x:Name="CtxCreateDump" Header="Create _Dump">
+                            <MenuItem x:Name="CtxCreateDump" Header="Memory _Dump">
                                 <MenuItem x:Name="CtxCreateMiniDump" Header="Create _Minidump..." ToolTip="Create lightweight minidump on target host in %SystemRoot%\Temp\PSRPM_Dumps (or %LOCALAPPDATA%\PSRPM\Dumps)"/>
                                 <MenuItem x:Name="CtxCreateFullDump" Header="Create _Full Memory Dump..." ToolTip="Create complete memory dump on target host in %SystemRoot%\Temp\PSRPM_Dumps (or %LOCALAPPDATA%\PSRPM\Dumps)"/>
+                                <Separator/>
+                                <MenuItem x:Name="CtxManageDumps" Header="Manage / _Download Dumps..." ToolTip="Open modeless Dump Manager to browse, copy UNC path, stream-download over WinRM, or delete memory dumps on the active host"/>
+                            </MenuItem>
+                            <MenuItem x:Name="CtxFilterSubmenu" Header="_Filter">
+                                <MenuItem x:Name="CtxFilterUser" Header="Filter to _User"/>
+                                <MenuItem x:Name="CtxFilterSession" Header="Filter to _Session"/>
+                                <Separator/>
+                                <MenuItem x:Name="CtxFilterExclude" Header="E_xclude Process"/>
                             </MenuItem>
                             <MenuItem x:Name="CtxCopySubmenu" Header="_Copy">
                                 <MenuItem x:Name="CtxCopyName" Header="Copy Process _Name"/>
@@ -1517,6 +1712,16 @@
                         </ContextMenu>
                     </DataGrid.ContextMenu>
                     </DataGrid>
+
+                    <!-- Centered First-Load / Connection Status Overlay Until First Snapshot Arrives -->
+                    <Border x:Name="ProcLoadingOverlay" Visibility="Visible" IsHitTestVisible="False" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="28,20" Background="{DynamicResource BrushToolbarBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" CornerRadius="6">
+                        <StackPanel HorizontalAlignment="Center" MaxWidth="440">
+                            <Image x:Name="ImgProcLoadingIcon" Width="64" Height="64" Margin="0,0,0,12" HorizontalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" Stretch="Uniform"/>
+                            <TextBlock x:Name="TxtProcLoadingTitle" Text="Loading process snapshot..." FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="TxtProcLoadingHint" Text="Connecting to host and initializing fileless telemetry collector." FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            <ProgressBar x:Name="PbProcLoading" IsIndeterminate="True" Height="3" Width="220" Margin="0,12,0,0" Foreground="{DynamicResource BrushAccent}" Background="{DynamicResource BrushHeaderBg}" BorderThickness="0"/>
+                        </StackPanel>
+                    </Border>
 
                     <!-- Centered Empty-State Overlay When Filters Match Zero Processes -->
                     <Border x:Name="ProcEmptyStateOverlay" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="20,14" Background="{DynamicResource BrushToolbarBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" CornerRadius="4">
@@ -1534,33 +1739,43 @@
                 <DockPanel Background="{DynamicResource BrushSurfaceBg}">
                     <!-- Services Action &amp; Filter Toolbar -->
                     <Border DockPanel.Dock="Top" Background="{DynamicResource BrushToolbarBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="0,0,0,1" Padding="{DynamicResource SubToolbarPadding}">
+                        <StackPanel>
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
 
-                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button x:Name="BtnSvcStart" Content="Start Service" AutomationProperties.Name="Start Selected Service" Style="{StaticResource ToolbarButtonStyle}" FontWeight="SemiBold" ToolTip="Start selected service"/>
-                                <Button x:Name="BtnSvcStop" Content="Stop Service" AutomationProperties.Name="Stop Selected Service" Style="{StaticResource ToolbarButtonStyle}" FontWeight="SemiBold" ToolTip="Stop selected service"/>
-                                <Button x:Name="BtnSvcRestart" Content="Restart Service" AutomationProperties.Name="Restart Selected Service" Style="{StaticResource ToolbarButtonStyle}" FontWeight="SemiBold" ToolTip="Restart selected service"/>
+                            <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="BtnSvcStart" Content="Start Service" AutomationProperties.Name="Start Selected Service" Style="{StaticResource ToolbarButtonStyle}" FontWeight="SemiBold" Margin="1,1" ToolTip="Start selected service"/>
+                                <Button x:Name="BtnSvcStop" Content="Stop Service" AutomationProperties.Name="Stop Selected Service" Style="{StaticResource ToolbarButtonStyle}" FontWeight="SemiBold" Margin="1,1" ToolTip="Stop selected service"/>
+                                <Button x:Name="BtnSvcRestart" Content="Restart Service" AutomationProperties.Name="Restart Selected Service" Style="{StaticResource ToolbarButtonStyle}" FontWeight="SemiBold" Margin="1,1" ToolTip="Restart selected service"/>
                                 <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="4,2"/>
-                                <Button x:Name="BtnSvcProperties" Content="Properties &amp; Dependencies..." AutomationProperties.Name="Service Properties and Dependencies" Style="{StaticResource ToolbarButtonStyle}" FontWeight="SemiBold" ToolTip="View service details, description and two-way dependencies (Enter / Double-Click)"/>
-                                <Button x:Name="BtnSvcGoToProcess" Content="Select Process in Tree" AutomationProperties.Name="Select Service Host Process in Tree" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Select host process (svchost.exe) in Process Tree"/>
+                                <Button x:Name="BtnSvcProperties" Content="Properties &amp; Dependencies..." AutomationProperties.Name="Service Properties and Dependencies" Style="{StaticResource ToolbarButtonStyle}" FontWeight="SemiBold" Margin="1,1" ToolTip="View service details, startup type, recovery and dependencies (Enter / Double-Click)"/>
+                                <Button x:Name="BtnSvcGoToProcess" Content="Select Process in Tree" AutomationProperties.Name="Select Service Host Process in Tree" Style="{StaticResource ToolbarButtonStyle}" Margin="1,1" ToolTip="Select host process (svchost.exe) in Process Tree"/>
                                 <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="4,2"/>
-                                <TextBlock x:Name="TxtSvcSummary" Text="0 Services" FontWeight="SemiBold" FontSize="{DynamicResource GridFontSize}" Foreground="{DynamicResource BrushTextSecondary}" VerticalAlignment="Center" Margin="6,0"/>
-                            </StackPanel>
+                                <TextBlock x:Name="TxtSvcSummary" Text="0 Services" FontWeight="SemiBold" FontSize="{DynamicResource GridFontSize}" Foreground="{DynamicResource BrushTextSecondary}" VerticalAlignment="Center" Margin="6,1"/>
+                            </WrapPanel>
 
                             <!-- Services Filter Box -->
-                            <Border Grid.Column="1" Background="{DynamicResource BrushSurfaceBg}" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" CornerRadius="2" VerticalAlignment="Center" Height="{DynamicResource SearchBoxHeight}">
+                            <Border Grid.Column="1" Background="{DynamicResource BrushSurfaceBg}" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" CornerRadius="2" VerticalAlignment="Top" Height="{DynamicResource SearchBoxHeight}" Margin="6,1,0,1">
                                 <DockPanel>
                                     <Path DockPanel.Dock="Left" Data="M15.5,14h-0.79l-0.28-0.27C15.41,12.59,16,11.11,16,9.5C16,5.91,13.09,3,9.5,3S3,5.91,3,9.5S5.91,16,9.5,16c1.61,0,3.09-0.59,4.23-1.57l0.27,0.28v0.79l5,4.99L20.49,19L15.5,14z M9.5,14C7.01,14,5,11.99,5,9.5S7.01,5,9.5,5S14,7.01,14,9.5S11.99,14,9.5,14z"
                                           Fill="{DynamicResource BrushTextMuted}" Width="11" Height="11" Stretch="Uniform" Margin="6,0,2,0" VerticalAlignment="Center"/>
                                     <Button x:Name="BtnClearSearchServices" DockPanel.Dock="Right" Content="X" AutomationProperties.Name="Clear Services Filter" Width="18" Background="Transparent" BorderThickness="0" FontWeight="Bold" FontSize="10" Foreground="{DynamicResource BrushTextMuted}" Cursor="Hand" ToolTip="Clear Filter (Esc)"/>
-                                    <TextBox x:Name="TxtSearchServices" AutomationProperties.Name="Filter Services" Width="180" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource BrushTextPrimary}" VerticalContentAlignment="Center" Padding="4,0" ToolTip="Filter services by Name, Display Name, PID, Status, or Account (Ctrl+F)"/>
+                                    <TextBox x:Name="TxtSearchServices" AutomationProperties.Name="Filter Services" Width="180" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource BrushTextPrimary}" VerticalContentAlignment="Center" Padding="4,0" ToolTip="Filter services (Ctrl+F). Syntax: space=AND, a|b=OR, !term=Exclude, status: start: user: pid:"/>
                                 </DockPanel>
                             </Border>
                         </Grid>
+                        <!-- Services Quick Filter Chips (Matches Network Activity Visual Grammar) -->
+                        <WrapPanel Orientation="Horizontal" Margin="0,3,0,0" VerticalAlignment="Center">
+                            <ToggleButton x:Name="ChipSvcAll" Content="All" AutomationProperties.Name="Filter All Services" Style="{StaticResource ChipToggleStyle}" IsChecked="True"/>
+                            <ToggleButton x:Name="ChipSvcRunning" Content="Running" AutomationProperties.Name="Filter Running Services" Style="{StaticResource ChipToggleStyle}"/>
+                            <ToggleButton x:Name="ChipSvcStopped" Content="Stopped" AutomationProperties.Name="Filter Stopped Services" Style="{StaticResource ChipToggleStyle}"/>
+                            <ToggleButton x:Name="ChipSvcStoppedAuto" Content="Stopped Auto (0)" AutomationProperties.Name="Filter Stopped Automatic Services" Style="{StaticResource ChipToggleStyle}" ToolTip="Show Automatic / Auto (Delayed) services that are not currently Running (post-patch / boot health check)"/>
+                            <ToggleButton x:Name="ChipSvcPending" Content="Pending" AutomationProperties.Name="Filter Pending Services" Style="{StaticResource ChipToggleStyle}" ToolTip="Show services currently stuck in Start Pending or Stop Pending state"/>
+                        </WrapPanel>
+                        </StackPanel>
                     </Border>
 
                     <!-- Services DataGrid + Empty-State Overlay Container -->
@@ -1575,6 +1790,9 @@
                               VirtualizingPanel.IsVirtualizing="True"
                               VirtualizingPanel.VirtualizationMode="Recycling"
                               EnableRowVirtualization="True">
+                        <DataGrid.Resources>
+                            <ContextMenu x:Key="ServicesHeaderContextMenu" Style="{StaticResource ContextMenuStyle}"/>
+                        </DataGrid.Resources>
                         <DataGrid.ColumnHeaderStyle>
                             <Style TargetType="DataGridColumnHeader">
                                 <Setter Property="Background" Value="{DynamicResource BrushHeaderBg}"/>
@@ -1584,6 +1802,7 @@
                                 <Setter Property="Padding" Value="{DynamicResource GridHeaderPadding}"/>
                                 <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderSubtle}"/>
                                 <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                                <Setter Property="ContextMenu" Value="{StaticResource ServicesHeaderContextMenu}"/>
                             </Style>
                         </DataGrid.ColumnHeaderStyle>
 
@@ -1630,11 +1849,64 @@
                             <!-- Column 3: Host PID -->
                             <DataGridTextColumn Header="Host PID" Binding="{Binding PIDFormatted}" SortMemberPath="PID" Width="75" ElementStyle="{StaticResource RightTabularText}"/>
 
-                            <!-- Column 4: Status -->
-                            <DataGridTemplateColumn Header="Status" SortMemberPath="Status" Width="95">
+                            <!-- Column 4: Status (WCAG AA/AAA Theme-Aware Frozen Badge; Immune to Selection Clash) -->
+                            <DataGridTemplateColumn Header="Status" SortMemberPath="Status" Width="105">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding Status}" FontSize="{DynamicResource GridFontSize}" FontWeight="SemiBold" Foreground="{Binding StatusBrush}" VerticalAlignment="Center" Padding="6,0"/>
+                                        <Border CornerRadius="2" Padding="{DynamicResource GridBadgePadding}" HorizontalAlignment="Left" Margin="5,0,0,0" VerticalAlignment="Center">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="{DynamicResource BrushStateListenBg}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Running">
+                                                            <Setter Property="Background" Value="{DynamicResource BrushStateEstBg}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Paused">
+                                                            <Setter Property="Background" Value="{DynamicResource BrushStateTimeWaitBg}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Start Pending">
+                                                            <Setter Property="Background" Value="{DynamicResource BrushStateTimeWaitBg}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Stop Pending">
+                                                            <Setter Property="Background" Value="{DynamicResource BrushStateTimeWaitBg}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Pause Pending">
+                                                            <Setter Property="Background" Value="{DynamicResource BrushStateTimeWaitBg}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Continue Pending">
+                                                            <Setter Property="Background" Value="{DynamicResource BrushStateTimeWaitBg}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding Status}" FontSize="{DynamicResource GridBadgeFontSize}" FontWeight="SemiBold" VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource BrushStateListenFg}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Running">
+                                                                <Setter Property="Foreground" Value="{DynamicResource BrushStateEstFg}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Paused">
+                                                                <Setter Property="Foreground" Value="{DynamicResource BrushStateTimeWaitFg}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Start Pending">
+                                                                <Setter Property="Foreground" Value="{DynamicResource BrushStateTimeWaitFg}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Stop Pending">
+                                                                <Setter Property="Foreground" Value="{DynamicResource BrushStateTimeWaitFg}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Pause Pending">
+                                                                <Setter Property="Foreground" Value="{DynamicResource BrushStateTimeWaitFg}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Continue Pending">
+                                                                <Setter Property="Foreground" Value="{DynamicResource BrushStateTimeWaitFg}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Border>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
@@ -1654,8 +1926,16 @@
                                 <MenuItem x:Name="CtxStartService" Header="Start Service"/>
                                 <MenuItem x:Name="CtxStopService" Header="Stop Service"/>
                                 <MenuItem x:Name="CtxRestartService" Header="Restart Service"/>
+                                <MenuItem x:Name="CtxSvcStartupSubmenu" Header="Change Startup Type">
+                                    <MenuItem x:Name="CtxSvcStartAuto" Header="Automatic"/>
+                                    <MenuItem x:Name="CtxSvcStartDelayed" Header="Automatic (Delayed)"/>
+                                    <MenuItem x:Name="CtxSvcStartManual" Header="Manual"/>
+                                    <MenuItem x:Name="CtxSvcStartDisabled" Header="Disabled"/>
+                                </MenuItem>
                                 <Separator/>
-                                <MenuItem x:Name="CtxServiceProperties" Header="Properties &amp; Dependencies..." InputGestureText="Enter" FontWeight="Bold"/>
+                                <MenuItem x:Name="CtxSvcKillHung" Header="Kill Hung Service Process..." ToolTip="Terminate the hosting process for a hung/Stop Pending service (warns if shared svchost.exe)"/>
+                                <Separator/>
+                                <MenuItem x:Name="CtxServiceProperties" Header="Properties &amp; Dependencies..." InputGestureText="Enter" FontWeight="SemiBold"/>
                                 <MenuItem x:Name="CtxGoToServiceProcess" Header="Select Host Process in Tree"/>
                                 <Separator/>
                                 <MenuItem x:Name="CtxCopyServiceName" Header="Copy Service Name"/>
@@ -1681,49 +1961,34 @@
                     <!-- Top Sub-Mode, Quick Filter Chips & Action Toolbar -->
                     <Border DockPanel.Dock="Top" Background="{DynamicResource BrushToolbarBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="0,0,0,1" Padding="{DynamicResource SubToolbarPadding}">
                         <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
 
-                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <!-- Row 0 Col 0: Sub-Mode & Primary Network Actions (Wraps cleanly on narrow/zoomed windows) -->
+                            <WrapPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                                 <ToggleButton x:Name="BtnNetModeSockets" Content="Active Sockets" AutomationProperties.Name="View Active TCP and UDP Sockets" Style="{StaticResource ChipToggleStyle}" IsChecked="True" ToolTip="Live TCP/UDP endpoint table (Sysinternals TCPView style, auto-refreshes every 2s while visible)"/>
-                                <ToggleButton x:Name="BtnNetModeTimeline" Content="ETW Activity Stream" AutomationProperties.Name="View ETW Network Activity Stream" Style="{StaticResource ChipToggleStyle}" Margin="0" ToolTip="Procmon-style per-process network burst stream (uses existing ETW telemetry)"/>
+                                <ToggleButton x:Name="BtnNetModeTimeline" Content="ETW Activity Stream" AutomationProperties.Name="View ETW Network Activity Stream" Style="{StaticResource ChipToggleStyle}" Margin="0,1,0,1" ToolTip="Procmon-style per-process network burst stream (uses existing ETW telemetry)"/>
 
                                 <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="6,2"/>
 
-                                <Button x:Name="BtnNetRefreshSockets" Content="Refresh" AutomationProperties.Name="Refresh Active Network Sockets" Style="{StaticResource ToolbarButtonStyle}" FontWeight="SemiBold" ToolTip="Query live TCP/UDP endpoints across all processes on target host"/>
-                                <ToggleButton x:Name="ChkNetAutoRefresh" Content="Auto (2s)" AutomationProperties.Name="Toggle 2-Second Auto Refresh" Style="{StaticResource ChipToggleStyle}" IsChecked="True" Margin="2,0,0,0" ToolTip="Refresh active endpoints every 2 seconds while Active Sockets is visible"/>
-                                <Button x:Name="BtnNetCloseConn" Content="Close Conn" AutomationProperties.Name="Close Selected TCP Connection" Style="{StaticResource ToolbarButtonStyle}" IsEnabled="False" Margin="2,0,0,0" ToolTip="Close selected IPv4 TCP connection via SetTcpEntry (Administrator required)"/>
+                                <Button x:Name="BtnNetRefreshSockets" Content="Refresh" AutomationProperties.Name="Refresh Active Network Sockets" Style="{StaticResource ToolbarButtonStyle}" FontWeight="SemiBold" Margin="1,1" ToolTip="Query live TCP/UDP endpoints across all processes on target host"/>
+                                <ToggleButton x:Name="ChkNetAutoRefresh" Content="Auto (2s)" AutomationProperties.Name="Toggle 2-Second Auto Refresh" Style="{StaticResource ChipToggleStyle}" IsChecked="True" Margin="2,1,0,1" ToolTip="Refresh active endpoints every 2 seconds while Active Sockets is visible"/>
+                                <Button x:Name="BtnNetCloseConn" Content="Close Conn" AutomationProperties.Name="Close Selected TCP Connection" Style="{StaticResource ToolbarButtonStyle}" IsEnabled="False" Margin="2,1,0,1" ToolTip="Close selected IPv4 TCP connection via SetTcpEntry (Administrator required)"/>
 
                                 <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="6,2"/>
 
-                                <!-- Sockets Filter Chips (TCPView Protocol & State Toggles) -->
-                                <StackPanel x:Name="PanelNetSocketFilters" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <ToggleButton x:Name="ChipNetTcp4" Content="TCP v4" AutomationProperties.Name="Filter TCP IPv4 Sockets" Style="{StaticResource ChipToggleStyle}" IsChecked="True"/>
-                                    <ToggleButton x:Name="ChipNetTcp6" Content="TCP v6" AutomationProperties.Name="Filter TCP IPv6 Sockets" Style="{StaticResource ChipToggleStyle}" IsChecked="True"/>
-                                    <ToggleButton x:Name="ChipNetUdp4" Content="UDP v4" AutomationProperties.Name="Filter UDP IPv4 Sockets" Style="{StaticResource ChipToggleStyle}" IsChecked="True"/>
-                                    <ToggleButton x:Name="ChipNetUdp6" Content="UDP v6" AutomationProperties.Name="Filter UDP IPv6 Sockets" Style="{StaticResource ChipToggleStyle}" IsChecked="True"/>
-                                    <ToggleButton x:Name="ChipNetEstablished" Content="Established" AutomationProperties.Name="Filter Established Sockets" Style="{StaticResource ChipToggleStyle}"/>
-                                    <ToggleButton x:Name="ChipNetListening" Content="Listening" AutomationProperties.Name="Filter Listening Sockets" Style="{StaticResource ChipToggleStyle}"/>
-                                    <ToggleButton x:Name="ChipNetSynSent" Content="Syn Sent" AutomationProperties.Name="Filter SYN Sent Sockets" Style="{StaticResource ChipToggleStyle}"/>
-                                    <ToggleButton x:Name="ChipNetTimeWait" Content="Time/Close Wait" AutomationProperties.Name="Filter Time Wait and Close Wait Sockets" Style="{StaticResource ChipToggleStyle}" Margin="0"/>
-                                </StackPanel>
+                                <Button x:Name="BtnNetClear" Content="Clear" AutomationProperties.Name="Clear ETW Activity Stream" Style="{StaticResource ToolbarButtonStyle}" Visibility="Collapsed" Margin="1,1" ToolTip="Clear captured ETW timeline entries"/>
+                                <Button x:Name="BtnNetExportCsv" Content="Export CSV" AutomationProperties.Name="Export Network Rows to CSV" Style="{StaticResource ToolbarButtonStyle}" Margin="1,1" ToolTip="Export currently visible network rows to CSV"/>
+                            </WrapPanel>
 
-                                <!-- Timeline Filter Chips -->
-                                <StackPanel x:Name="PanelNetTimelineFilters" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
-                                    <ToggleButton x:Name="ChipNetRecv" Content="Recv" AutomationProperties.Name="Filter Received Network Events" Style="{StaticResource ChipToggleStyle}"/>
-                                    <ToggleButton x:Name="ChipNetSend" Content="Send" AutomationProperties.Name="Filter Sent Network Events" Style="{StaticResource ChipToggleStyle}" Margin="0"/>
-                                </StackPanel>
-
-                                <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="6,2"/>
-
-                                <Button x:Name="BtnNetClear" Content="Clear" AutomationProperties.Name="Clear ETW Activity Stream" Style="{StaticResource ToolbarButtonStyle}" Visibility="Collapsed" ToolTip="Clear captured ETW timeline entries"/>
-                                <Button x:Name="BtnNetExportCsv" Content="Export CSV" AutomationProperties.Name="Export Network Rows to CSV" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Export currently visible network rows to CSV"/>
-                            </StackPanel>
-
-                            <!-- Right-Docked Network Search Box -->
-                            <Border Grid.Column="1" Background="{DynamicResource BrushSurfaceBg}" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" CornerRadius="2" VerticalAlignment="Center" Height="{DynamicResource SearchBoxHeight}">
+                            <!-- Row 0 Col 1: Right-Docked Network Search Box -->
+                            <Border Grid.Row="0" Grid.Column="1" Background="{DynamicResource BrushSurfaceBg}" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" CornerRadius="2" VerticalAlignment="Top" Height="{DynamicResource SearchBoxHeight}" Margin="6,1,0,1">
                                 <DockPanel>
                                     <Path DockPanel.Dock="Left" Data="M15.5,14h-0.79l-0.28-0.27C15.41,12.59,16,11.11,16,9.5C16,5.91,13.09,3,9.5,3S3,5.91,3,9.5S5.91,16,9.5,16c1.61,0,3.09-0.59,4.23-1.57l0.27,0.28v0.79l5,4.99L20.49,19L15.5,14z M9.5,14C7.01,14,5,11.99,5,9.5S7.01,5,9.5,5S14,7.01,14,9.5S11.99,14,9.5,14z"
                                           Fill="{DynamicResource BrushTextMuted}" Width="11" Height="11" Stretch="Uniform" Margin="6,0,2,0" VerticalAlignment="Center"/>
@@ -1731,6 +1996,23 @@
                                     <TextBox x:Name="TxtSearchNetwork" AutomationProperties.Name="Filter Network Connections and Activity" Width="155" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource BrushTextPrimary}" VerticalContentAlignment="Center" Padding="4,0" ToolTip="Filter by Process, PID, Protocol, Address, Port, State, or Module Name (Ctrl+F)"/>
                                 </DockPanel>
                             </Border>
+
+                            <!-- Row 1 Full-Width Filter Chips Strip (Zero overlap at 1280px, 960px, 150% & 200% Zoom) -->
+                            <WrapPanel x:Name="PanelNetSocketFilters" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,0,0">
+                                <ToggleButton x:Name="ChipNetTcp4" Content="TCP v4" AutomationProperties.Name="Filter TCP IPv4 Sockets" Style="{StaticResource ChipToggleStyle}" IsChecked="True"/>
+                                <ToggleButton x:Name="ChipNetTcp6" Content="TCP v6" AutomationProperties.Name="Filter TCP IPv6 Sockets" Style="{StaticResource ChipToggleStyle}" IsChecked="True"/>
+                                <ToggleButton x:Name="ChipNetUdp4" Content="UDP v4" AutomationProperties.Name="Filter UDP IPv4 Sockets" Style="{StaticResource ChipToggleStyle}" IsChecked="True"/>
+                                <ToggleButton x:Name="ChipNetUdp6" Content="UDP v6" AutomationProperties.Name="Filter UDP IPv6 Sockets" Style="{StaticResource ChipToggleStyle}" IsChecked="True"/>
+                                <ToggleButton x:Name="ChipNetEstablished" Content="Established" AutomationProperties.Name="Filter Established Sockets" Style="{StaticResource ChipToggleStyle}"/>
+                                <ToggleButton x:Name="ChipNetListening" Content="Listening" AutomationProperties.Name="Filter Listening Sockets" Style="{StaticResource ChipToggleStyle}"/>
+                                <ToggleButton x:Name="ChipNetSynSent" Content="Syn Sent" AutomationProperties.Name="Filter SYN Sent Sockets" Style="{StaticResource ChipToggleStyle}"/>
+                                <ToggleButton x:Name="ChipNetTimeWait" Content="Time/Close Wait" AutomationProperties.Name="Filter Time Wait and Close Wait Sockets" Style="{StaticResource ChipToggleStyle}" Margin="0,1,0,1"/>
+                            </WrapPanel>
+
+                            <WrapPanel x:Name="PanelNetTimelineFilters" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,3,0,0" Visibility="Collapsed">
+                                <ToggleButton x:Name="ChipNetRecv" Content="Recv" AutomationProperties.Name="Filter Received Network Events" Style="{StaticResource ChipToggleStyle}"/>
+                                <ToggleButton x:Name="ChipNetSend" Content="Send" AutomationProperties.Name="Filter Sent Network Events" Style="{StaticResource ChipToggleStyle}" Margin="0,1,0,1"/>
+                            </WrapPanel>
                         </Grid>
                     </Border>
 
@@ -1738,7 +2020,7 @@
                     <Border x:Name="NetTabNoticeBanner" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource BrushToolbarBg}" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="0,0,0,1" Padding="10,6">
                         <DockPanel LastChildFill="True">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button x:Name="BtnNetBannerEnableEtw" Content="Enable Net ETW" AutomationProperties.Name="Enable Kernel Network ETW Monitoring" Padding="8,2" FontSize="11" FontWeight="SemiBold" Margin="0,0,6,0" Background="{DynamicResource BrushSurfaceBg}" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1" Cursor="Hand"/>
+                                <Button x:Name="BtnNetBannerEnableEtw" Content="Enable Net ETW" AutomationProperties.Name="Enable Kernel Network ETW Monitoring" Padding="8,2" FontSize="11" FontWeight="SemiBold" Margin="0,0,6,0" Background="{DynamicResource BrushSurfaceBg}" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1" Cursor="Hand" ToolTip="Enable kernel network ETW monitoring (most CPU cost is on the monitored host)"/>
                                 <Button x:Name="BtnNetBannerSwitchSockets" Content="View Active Sockets" AutomationProperties.Name="Switch to Active Sockets View" Padding="8,2" FontSize="11" Background="Transparent" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" Cursor="Hand"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -1771,6 +2053,9 @@
                                   VirtualizingPanel.IsVirtualizing="True"
                                   VirtualizingPanel.VirtualizationMode="Recycling"
                                   EnableRowVirtualization="True">
+                            <DataGrid.Resources>
+                                <ContextMenu x:Key="NetSocketsHeaderContextMenu" Style="{StaticResource ContextMenuStyle}"/>
+                            </DataGrid.Resources>
                             <DataGrid.ColumnHeaderStyle>
                                 <Style TargetType="DataGridColumnHeader">
                                     <Setter Property="Background" Value="{DynamicResource BrushHeaderBg}"/>
@@ -1780,6 +2065,7 @@
                                     <Setter Property="Padding" Value="{DynamicResource GridHeaderPadding}"/>
                                     <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderSubtle}"/>
                                     <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                                    <Setter Property="ContextMenu" Value="{StaticResource NetSocketsHeaderContextMenu}"/>
                                 </Style>
                             </DataGrid.ColumnHeaderStyle>
 
@@ -1911,6 +2197,9 @@
                                   VirtualizingPanel.IsVirtualizing="True"
                                   VirtualizingPanel.VirtualizationMode="Recycling"
                                   EnableRowVirtualization="True">
+                            <DataGrid.Resources>
+                                <ContextMenu x:Key="NetTimelineHeaderContextMenu" Style="{StaticResource ContextMenuStyle}"/>
+                            </DataGrid.Resources>
                             <DataGrid.ColumnHeaderStyle>
                                 <Style TargetType="DataGridColumnHeader">
                                     <Setter Property="Background" Value="{DynamicResource BrushHeaderBg}"/>
@@ -1920,6 +2209,7 @@
                                     <Setter Property="Padding" Value="{DynamicResource GridHeaderPadding}"/>
                                     <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderSubtle}"/>
                                     <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                                    <Setter Property="ContextMenu" Value="{StaticResource NetTimelineHeaderContextMenu}"/>
                                 </Style>
                             </DataGrid.ColumnHeaderStyle>
 

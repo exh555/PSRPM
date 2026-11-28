@@ -1,7 +1,11 @@
-# Requires -Version 5.1
+#Requires -Version 5.1
 # PSRPM Pure PowerShell 5.1 Native ViewModel Classes
 # 100% In-Memory Reflection.Emit Class Compilation (Zero DLL Writes, Zero csc.exe)
 # Dirty-Checked INotifyPropertyChanged + Process Explorer Tree Geometry & Sparkline Builders
+
+using assembly WindowsBase
+using assembly PresentationCore
+using assembly PresentationFramework
 
 class PSRPMProcessCollection : System.Collections.ObjectModel.ObservableCollection[Object] {
     hidden [System.Collections.Generic.IList[Object]] $_backing
@@ -92,15 +96,17 @@ class PSRPMThemeRegistry {
             }
             if ($null -ne [PSRPMThemeRegistry]::_BrushConverter) {
                 $b = [PSRPMThemeRegistry]::_BrushConverter.ConvertFromString($hex)
-                if ($null -ne $b -and $b.CanFreeze) { $b.Freeze() }
-                if ([PSRPMThemeRegistry]::_FrozenBrushCache.Count -ge 512) {
-                    [PSRPMThemeRegistry]::_FrozenBrushCache.Clear()
+                if ($null -ne $b) {
+                    if ($b.CanFreeze) { $b.Freeze() }
+                    if ([PSRPMThemeRegistry]::_FrozenBrushCache.Count -ge 512) {
+                        [PSRPMThemeRegistry]::_FrozenBrushCache.Clear()
+                    }
+                    [PSRPMThemeRegistry]::_FrozenBrushCache[$hex] = $b
+                    return $b
                 }
-                [PSRPMThemeRegistry]::_FrozenBrushCache[$hex] = $b
-                return $b
             }
         } catch {}
-        return $hex
+        return [System.Windows.Media.Brushes]::Transparent
     }
 
     static [Object] GetFrozenGeometry([string]$pathData) {
@@ -233,6 +239,11 @@ class PSRPMThemeRegistry {
             throw "Custom theme palette must specify a non-empty 'Name'."
         }
         $name = ([string]$customSpec.Name).Trim()
+        foreach ($bi in [PSRPMThemeRegistry]::GetBuiltInNames()) {
+            if ($bi -ieq $name) {
+                throw "Custom theme palette name '$name' conflicts with a built-in PSRPM theme and cannot overwrite it."
+            }
+        }
         $isDark = if ($customSpec.ContainsKey("IsDark")) { [bool]$customSpec.IsDark } else { $false }
         $baseName = if ($customSpec.ContainsKey("BaseTheme") -and -not [string]::IsNullOrWhiteSpace([string]$customSpec.BaseTheme)) {
             [string]$customSpec.BaseTheme
@@ -274,7 +285,7 @@ class PSRPMThemeRegistry {
     }
 
     hidden static [hashtable] BuildPalette([string]$mode) {
-        if ([PSRPMThemeRegistry]::_CustomPalettes.ContainsKey($mode)) {
+        if (($mode -notin [PSRPMThemeRegistry]::GetBuiltInNames()) -and [PSRPMThemeRegistry]::_CustomPalettes.ContainsKey($mode)) {
             return [PSRPMThemeRegistry]::_CustomPalettes[$mode]
         }
         if ($mode -eq "TokyoNight") {
@@ -309,6 +320,7 @@ class PSRPMThemeRegistry {
                     BrushHelpVioletFg    = "#BB9AF7"
                     ColTint_CPU          = "#149ECE6A"
                     ColTint_Net          = "#147AA2F7"
+                    ColTint_IO           = "#14BB9AF7"
                     ColTint_PrivateBytes = "#14E0AF68"
                     ColTint_WorkingSet   = "#14FF9E64"
                     BrushLogBg           = "#16161E"
@@ -398,6 +410,13 @@ class PSRPMThemeRegistry {
                     BrushSvcRunningBg    = "#0F766E"
                     BrushSvcPausedBg     = "#9E6A1C"
                     BrushSvcStoppedBg    = "#3D59A1"
+                    BrushLifetimeRunning = "#9ECE6A"
+                    BrushLifetimeExited  = "#7E85A8"
+                    BrushLifetimeApprox  = "#E0AF68"
+                    BrushLifetimeTrack   = "#16161E"
+                    BrushLifetimeBorder  = "#292E42"
+                    BrushTimelineBar     = "#9ECE6A"
+                    BrushTimelineTrack   = "#16161E"
                 }
                 Rows = @{
                     Default   = @{ Bg = "#1A1B26"; Fg = "#C0CAF5" }
@@ -465,6 +484,7 @@ class PSRPMThemeRegistry {
                     BrushHelpVioletFg    = "#6D28D9"
                     ColTint_CPU          = "#1F385F0D"
                     ColTint_Net          = "#1A2959AA"
+                    ColTint_IO           = "#1F5A4A78"
                     ColTint_PrivateBytes = "#228F5E15"
                     ColTint_WorkingSet   = "#1F965027"
                     BrushLogBg           = "#E6E7ED"
@@ -554,6 +574,13 @@ class PSRPMThemeRegistry {
                     BrushSvcRunningBg    = "#33635C"
                     BrushSvcPausedBg     = "#8F5E15"
                     BrushSvcStoppedBg    = "#4C516D"
+                    BrushLifetimeRunning = "#385F0D"
+                    BrushLifetimeExited  = "#6B7089"
+                    BrushLifetimeApprox  = "#92400E"
+                    BrushLifetimeTrack   = "#D6D8DF"
+                    BrushLifetimeBorder  = "#B4B7C2"
+                    BrushTimelineBar     = "#385F0D"
+                    BrushTimelineTrack   = "#D6D8DF"
                 }
                 Rows = @{
                     Default   = @{ Bg = "#E6E7ED"; Fg = "#343B59" }
@@ -621,6 +648,7 @@ class PSRPMThemeRegistry {
                     BrushHelpVioletFg    = "#D8B4FE"
                     ColTint_CPU          = "#2200FF00"
                     ColTint_Net          = "#220088FF"
+                    ColTint_IO           = "#22FF00FF"
                     ColTint_PrivateBytes = "#22FFFF00"
                     ColTint_WorkingSet   = "#2200FFFF"
                     BrushLogBg           = "#000000"
@@ -710,6 +738,13 @@ class PSRPMThemeRegistry {
                     BrushSvcRunningBg    = "#008000"
                     BrushSvcPausedBg     = "#806600"
                     BrushSvcStoppedBg    = "#444444"
+                    BrushLifetimeRunning = "#00FF00"
+                    BrushLifetimeExited  = "#C0C0C0"
+                    BrushLifetimeApprox  = "#FFFF00"
+                    BrushLifetimeTrack   = "#1A1A1A"
+                    BrushLifetimeBorder  = "#FFFFFF"
+                    BrushTimelineBar     = "#00FF00"
+                    BrushTimelineTrack   = "#1A1A1A"
                 }
                 Rows = @{
                     Default   = @{ Bg = "#000000"; Fg = "#FFFFFF" }
@@ -777,6 +812,7 @@ class PSRPMThemeRegistry {
                     BrushHelpVioletFg    = "#6D28D9"
                     ColTint_CPU          = "#2222C55E"
                     ColTint_Net          = "#1A0284C7"
+                    ColTint_IO           = "#1F7C3AED"
                     ColTint_PrivateBytes = "#28EAB308"
                     ColTint_WorkingSet   = "#22F97316"
                     BrushLogBg           = "#0F172A"
@@ -866,6 +902,13 @@ class PSRPMThemeRegistry {
                     BrushSvcRunningBg    = "#15803D"
                     BrushSvcPausedBg     = "#B45309"
                     BrushSvcStoppedBg    = "#475569"
+                    BrushLifetimeRunning = "#15803D"
+                    BrushLifetimeExited  = "#6B7280"
+                    BrushLifetimeApprox  = "#B45309"
+                    BrushLifetimeTrack   = "#E5E3D8"
+                    BrushLifetimeBorder  = "#808080"
+                    BrushTimelineBar     = "#15803D"
+                    BrushTimelineTrack   = "#E5E3D8"
                 }
                 Rows = @{
                     Default   = @{ Bg = "#FFFFFF"; Fg = "#000000" }
@@ -933,6 +976,7 @@ class PSRPMThemeRegistry {
                     BrushHelpVioletFg    = "#C4B5FD"
                     ColTint_CPU          = "#1422C55E"
                     ColTint_Net          = "#120284C7"
+                    ColTint_IO           = "#148B5CF6"
                     ColTint_PrivateBytes = "#14EAB308"
                     ColTint_WorkingSet   = "#14F97316"
                     BrushLogBg           = "#090D16"
@@ -1022,6 +1066,13 @@ class PSRPMThemeRegistry {
                     BrushSvcRunningBg    = "#15803D"
                     BrushSvcPausedBg     = "#B45309"
                     BrushSvcStoppedBg    = "#475569"
+                    BrushLifetimeRunning = "#22C55E"
+                    BrushLifetimeExited  = "#64748B"
+                    BrushLifetimeApprox  = "#F59E0B"
+                    BrushLifetimeTrack   = "#0B1220"
+                    BrushLifetimeBorder  = "#334155"
+                    BrushTimelineBar     = "#22C55E"
+                    BrushTimelineTrack   = "#0B1220"
                 }
                 Rows = @{
                     Default   = @{ Bg = "#0F172A"; Fg = "#F1F5F9" }
@@ -1089,6 +1140,7 @@ class PSRPMThemeRegistry {
                 BrushHelpVioletFg    = "#6D28D9"
                 ColTint_CPU          = "#2222C55E"
                 ColTint_Net          = "#1A0284C7"
+                ColTint_IO           = "#1A7C3AED"
                 ColTint_PrivateBytes = "#28EAB308"
                 ColTint_WorkingSet   = "#22F97316"
                 BrushLogBg           = "#0F172A"
@@ -1178,6 +1230,13 @@ class PSRPMThemeRegistry {
                 BrushSvcRunningBg    = "#15803D"
                 BrushSvcPausedBg     = "#B45309"
                 BrushSvcStoppedBg    = "#475569"
+                BrushLifetimeRunning = "#16A34A"
+                BrushLifetimeExited  = "#64748B"
+                BrushLifetimeApprox  = "#D97706"
+                BrushLifetimeTrack   = "#E2E8F0"
+                BrushLifetimeBorder  = "#CBD5E1"
+                BrushTimelineBar     = "#16A34A"
+                BrushTimelineTrack   = "#E2E8F0"
             }
             Rows = @{
                 Default   = @{ Bg = "#FFFFFF"; Fg = "#0F172A" }
@@ -1215,6 +1274,281 @@ class PSRPMThemeRegistry {
     }
 }
 
+class PSRPMTreeGuideCache {
+    hidden static [System.Collections.Generic.Dictionary[long, Object]] $_Cache = [System.Collections.Generic.Dictionary[long, Object]]::new()
+
+    static [void] Clear() {
+        [PSRPMTreeGuideCache]::_Cache.Clear()
+    }
+
+    static [Object] GetGuideGeometry([int]$depth, [int]$ancMask, [bool]$isLast, [bool]$isCompact, [double]$pixelsPerDip) {
+        $entry = [PSRPMTreeGuideCache]::GetGuideEntry($depth, $ancMask, $isLast, $isCompact, $pixelsPerDip)
+        if ($null -eq $entry) { return $null }
+        return $entry.Geometry
+    }
+
+    static [Object] GetGuideEntry([int]$depth, [int]$ancMask, [bool]$isLast, [bool]$isCompact, [double]$pixelsPerDip) {
+        if ($depth -le 0) { return $null }
+        $ppd = if ($pixelsPerDip -ge 0.5 -and $pixelsPerDip -le 8.0) { $pixelsPerDip } else { 1.0 }
+        $dpiMilli = [int][Math]::Round($ppd * 1000.0)
+        $clampedDepth = if ($depth -gt 20) { 20 } else { $depth }
+        $maskedAnc = $ancMask -band 0x1FFFFF
+        $lastBit = if ($isLast) { 1L } else { 0L }
+        $cmpBit  = if ($isCompact) { 1L } else { 0L }
+
+        # Pack (dpiMilli:16 | cmp:1 | last:1 | depth:5 | ancMask:21) into 64-bit key
+        $key = (([long]$dpiMilli) -shl 28) -bor ($cmpBit -shl 27) -bor ($lastBit -shl 26) -bor (([long]$clampedDepth) -shl 21) -bor ([long]$maskedAnc)
+
+        $cached = $null
+        if ([PSRPMTreeGuideCache]::_Cache.TryGetValue($key, [ref]$cached)) {
+            return $cached
+        }
+
+        if ([PSRPMTreeGuideCache]::_Cache.Count -ge 2048) {
+            [PSRPMTreeGuideCache]::_Cache.Clear()
+        }
+
+        $rowH      = if ($isCompact) { 16.0 } else { 24.0 }
+        $step      = if ($isCompact) { 12.0 } else { 16.0 }
+        $centerOff = if ($isCompact) { 6.0 } else { 8.0 }
+        $pxW       = 1.0 / $ppd
+        $midY      = [Math]::Floor(($rowH * 0.5) * $ppd) / $ppd
+        $inv       = [System.Globalization.CultureInfo]::InvariantCulture
+        $sbPath    = [System.Text.StringBuilder]::new(128)
+
+        $geom = [System.Windows.Media.StreamGeometry]::new()
+        $ctx  = $geom.Open()
+        try {
+            # Draw vertical pass-through bars for continuing ancestors (d = 0 .. depth-2)
+            for ($d = 0; $d -lt ($clampedDepth - 1); $d++) {
+                if (($maskedAnc -band (1 -shl $d)) -ne 0) {
+                    $rawX = (($d + 1) * $step) + $centerOff
+                    $x0   = [Math]::Floor($rawX * $ppd) / $ppd
+                    $x1   = $x0 + $pxW
+                    $p0   = [System.Windows.Point]::new($x0, 0.0)
+                    $p1   = [System.Windows.Point]::new($x1, 0.0)
+                    $p2   = [System.Windows.Point]::new($x1, $rowH)
+                    $p3   = [System.Windows.Point]::new($x0, $rowH)
+                    $ctx.BeginFigure($p0, $true, $true)
+                    $ctx.LineTo($p1, $false, $false)
+                    $ctx.LineTo($p2, $false, $false)
+                    $ctx.LineTo($p3, $false, $false)
+                    [void]$sbPath.Append("M $($x0.ToString('0.###', $inv)),0 L $($x1.ToString('0.###', $inv)),0 L $($x1.ToString('0.###', $inv)),$($rowH.ToString('0.###', $inv)) L $($x0.ToString('0.###', $inv)),$($rowH.ToString('0.###', $inv)) Z ")
+                }
+            }
+
+            # Draw current node stem (T-junction or L-junction) + horizontal arm
+            $rawPx = ($clampedDepth * $step) + $centerOff
+            $px0   = [Math]::Floor($rawPx * $ppd) / $ppd
+            $px1   = $px0 + $pxW
+            $yEnd  = if ($isLast) { $midY + $pxW } else { $rowH }
+
+            $v0 = [System.Windows.Point]::new($px0, 0.0)
+            $v1 = [System.Windows.Point]::new($px1, 0.0)
+            $v2 = [System.Windows.Point]::new($px1, $yEnd)
+            $v3 = [System.Windows.Point]::new($px0, $yEnd)
+            $ctx.BeginFigure($v0, $true, $true)
+            $ctx.LineTo($v1, $false, $false)
+            $ctx.LineTo($v2, $false, $false)
+            $ctx.LineTo($v3, $false, $false)
+            [void]$sbPath.Append("M $($px0.ToString('0.###', $inv)),0 L $($px1.ToString('0.###', $inv)),0 L $($px1.ToString('0.###', $inv)),$($yEnd.ToString('0.###', $inv)) L $($px0.ToString('0.###', $inv)),$($yEnd.ToString('0.###', $inv)) Z ")
+
+            $armEnd = [Math]::Ceiling(($rawPx + $centerOff) * $ppd) / $ppd
+            $yMid1  = $midY + $pxW
+            $h0 = [System.Windows.Point]::new($px0, $midY)
+            $h1 = [System.Windows.Point]::new($armEnd, $midY)
+            $h2 = [System.Windows.Point]::new($armEnd, $yMid1)
+            $h3 = [System.Windows.Point]::new($px0, $yMid1)
+            $ctx.BeginFigure($h0, $true, $true)
+            $ctx.LineTo($h1, $false, $false)
+            $ctx.LineTo($h2, $false, $false)
+            $ctx.LineTo($h3, $false, $false)
+            [void]$sbPath.Append("M $($px0.ToString('0.###', $inv)),$($midY.ToString('0.###', $inv)) L $($armEnd.ToString('0.###', $inv)),$($midY.ToString('0.###', $inv)) L $($armEnd.ToString('0.###', $inv)),$($yMid1.ToString('0.###', $inv)) L $($px0.ToString('0.###', $inv)),$($yMid1.ToString('0.###', $inv)) Z")
+        } finally {
+            $ctx.Close()
+        }
+
+        if ($geom.CanFreeze) { $geom.Freeze() }
+        $entryObj = [PSCustomObject]@{
+            Geometry = $geom
+            PathText = $sbPath.ToString().Trim()
+        }
+        [PSRPMTreeGuideCache]::_Cache[$key] = $entryObj
+        return $entryObj
+    }
+}
+
+class PSRPMTimelineClock {
+    [long]$NowFileTime
+    PSRPMTimelineClock() {
+        $this.NowFileTime = 0L
+    }
+}
+
+class PSRPMTimelineToolTip : System.Windows.Controls.ToolTip {
+    static [PSRPMTimelineClock]$Clock = $null
+    static [string]$ActiveTheme = "Light"
+
+    PSRPMTimelineToolTip() : base() {
+        $this.Padding = [System.Windows.Thickness]::new(8, 5, 8, 5)
+        $this.FontFamily = [System.Windows.Media.FontFamily]::new("Segoe UI")
+        $this.FontSize = 11.5
+    }
+
+    static [string] FormatDurationCompact([double]$sec) {
+        if ($sec -lt 0.0) { $sec = 0.0 }
+        if ($sec -lt 1.0) { return "< 1s" }
+        if ($sec -lt 10.0) { return ("{0:F1}s" -f $sec) }
+        $t = [long][Math]::Floor($sec)
+        if ($t -lt 60L) { return ("{0}s" -f $t) }
+        $m = [long][Math]::Floor($t / 60L)
+        $rs = $t % 60L
+        if ($m -lt 60L) { return ("{0}m {1:D2}s" -f $m, $rs) }
+        $h = [long][Math]::Floor($m / 60L)
+        $rm = $m % 60L
+        if ($h -lt 24L) { return ("{0}h {1:D2}m" -f $h, $rm) }
+        $d = [long][Math]::Floor($h / 24L)
+        $rh = $h % 24L
+        return ("{0}d {1:D2}h" -f $d, $rh)
+    }
+
+    [void] OnOpened([System.Windows.RoutedEventArgs]$e) {
+        ([System.Windows.Controls.ToolTip]$this).OnOpened($e)
+        try {
+            $pal = [PSRPMThemeRegistry]::GetPalette([PSRPMTimelineToolTip]::ActiveTheme)
+            if ($pal -and $pal.Brushes) {
+                $this.Background  = [PSRPMThemeRegistry]::GetFrozenBrush([string]$pal.Brushes.BrushSurfaceBg)
+                $this.Foreground  = [PSRPMThemeRegistry]::GetFrozenBrush([string]$pal.Brushes.BrushTextPrimary)
+                $this.BorderBrush = [PSRPMThemeRegistry]::GetFrozenBrush([string]$pal.Brushes.BrushAccent)
+            }
+        } catch {}
+
+        $vm = $null
+        if ($null -ne $this.PlacementTarget -and $null -ne $this.PlacementTarget.DataContext) {
+            $vm = $this.PlacementTarget.DataContext
+        } else {
+            $vm = $this.DataContext
+        }
+        if ($null -eq $vm) {
+            $this.Content = "Process timeline unavailable"
+            return
+        }
+
+        $ct = [long]$vm.CreateTime
+        $nowFt = if ($null -ne [PSRPMTimelineToolTip]::Clock -and [PSRPMTimelineToolTip]::Clock.NowFileTime -gt 0L) {
+            [PSRPMTimelineToolTip]::Clock.NowFileTime
+        } else {
+            [DateTime]::UtcNow.ToFileTimeUtc()
+        }
+
+        $header = "$($vm.Name) (PID $($vm.PID))"
+        if ($ct -le 0L) {
+            $this.Content = "$header`nStarted: Unknown (Kernel/Protected)"
+            return
+        }
+
+        $startStr = ""
+        try {
+            $startStr = [DateTime]::FromFileTimeUtc($ct).ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")
+        } catch {
+            $startStr = [string]$vm.StartTime
+        }
+
+        if ($nowFt -lt $ct) {
+            $this.Content = "$header`nStarted: $startStr`nRunning: < 1s"
+            return
+        }
+
+        $runSec = ($nowFt - $ct) / 10000000.0
+        $durStr = [PSRPMTimelineToolTip]::FormatDurationCompact($runSec)
+        $this.Content = "$header`nStarted: $startStr`nRunning: $durStr"
+    }
+}
+
+class PSRPMProcessHoverToolTip : System.Windows.Controls.ToolTip {
+    PSRPMProcessHoverToolTip() : base() {
+        $this.Placement = [System.Windows.Controls.Primitives.PlacementMode]::Mouse
+        $this.HorizontalOffset = 20.0
+        $this.VerticalOffset = 8.0
+        $this.MaxWidth = 750.0
+        $this.Padding = [System.Windows.Thickness]::new(8, 6, 8, 6)
+        $this.FontFamily = [System.Windows.Media.FontFamily]::new("Consolas, Segoe UI Mono, Lucida Console, Courier New")
+        $this.FontSize = 11.0
+    }
+
+    [void] OnOpened([System.Windows.RoutedEventArgs]$e) {
+        ([System.Windows.Controls.ToolTip]$this).OnOpened($e)
+        try {
+            $pal = [PSRPMThemeRegistry]::GetPalette([PSRPMTimelineToolTip]::ActiveTheme)
+            if ($pal -and $pal.Brushes) {
+                $this.Background  = [PSRPMThemeRegistry]::GetFrozenBrush([string]$pal.Brushes.BrushSurfaceBg)
+                $this.Foreground  = [PSRPMThemeRegistry]::GetFrozenBrush([string]$pal.Brushes.BrushTextPrimary)
+                $this.BorderBrush = [PSRPMThemeRegistry]::GetFrozenBrush([string]$pal.Brushes.BrushAccent)
+            }
+        } catch {}
+
+        $vm = $null
+        if ($null -ne $this.PlacementTarget -and $null -ne $this.PlacementTarget.DataContext) {
+            $vm = $this.PlacementTarget.DataContext
+        } else {
+            $vm = $this.DataContext
+        }
+        if ($null -eq $vm) {
+            $this.Content = ""
+            return
+        }
+
+        $txt = ""
+        try { $txt = [string]$vm.GetProcessHoverToolTip() } catch {}
+        $tb = [System.Windows.Controls.TextBlock]::new()
+        $tb.Text = $txt
+        $tb.TextWrapping = [System.Windows.TextWrapping]::Wrap
+        $tb.MaxWidth = 720.0
+        $tb.FontFamily = $this.FontFamily
+        $tb.FontSize = 11.0
+        $this.Content = $tb
+    }
+}
+
+class PSRPMCellToolTip : System.Windows.Controls.ToolTip {
+    [string]$MetricKind
+
+    PSRPMCellToolTip([string]$kind) : base() {
+        $this.MetricKind = $kind
+        $this.Padding = [System.Windows.Thickness]::new(8, 5, 8, 5)
+        $this.FontFamily = [System.Windows.Media.FontFamily]::new("Segoe UI")
+        $this.FontSize = 11.5
+    }
+
+    [void] OnOpened([System.Windows.RoutedEventArgs]$e) {
+        ([System.Windows.Controls.ToolTip]$this).OnOpened($e)
+        try {
+            $pal = [PSRPMThemeRegistry]::GetPalette([PSRPMTimelineToolTip]::ActiveTheme)
+            if ($pal -and $pal.Brushes) {
+                $this.Background  = [PSRPMThemeRegistry]::GetFrozenBrush([string]$pal.Brushes.BrushSurfaceBg)
+                $this.Foreground  = [PSRPMThemeRegistry]::GetFrozenBrush([string]$pal.Brushes.BrushTextPrimary)
+                $this.BorderBrush = [PSRPMThemeRegistry]::GetFrozenBrush([string]$pal.Brushes.BrushAccent)
+            }
+        } catch {}
+
+        $vm = $null
+        if ($null -ne $this.PlacementTarget -and $null -ne $this.PlacementTarget.DataContext) {
+            $vm = $this.PlacementTarget.DataContext
+        } else {
+            $vm = $this.DataContext
+        }
+        if ($null -eq $vm) {
+            $this.Content = ""
+            return
+        }
+        try {
+            $this.Content = [string]$vm.GetCellToolTip($this.MetricKind)
+        } catch {
+            $this.Content = ""
+        }
+    }
+}
+
 class ProcessItemViewModel : System.ComponentModel.INotifyPropertyChanged {
     [int]$PID
     [string]$PIDDisplay
@@ -1239,12 +1573,28 @@ class ProcessItemViewModel : System.ComponentModel.INotifyPropertyChanged {
     [string]$NetToolTip
     hidden [long]$PendingTreeNetRx
     hidden [long]$PendingTreeNetTx
+    [long]$IoReadBps
+    [long]$IoWriteBps
+    [long]$IoTotalBps
+    [long]$TreeIoReadBps
+    [long]$TreeIoWriteBps
+    [long]$TreeIoTotalBps
+    [long]$PageFaultsPerSec
+    [string]$IoTotalFormatted
+    [string]$TreeIoTotalFormatted
+    [string]$IoReadFormatted
+    [string]$IoWriteFormatted
+    [string]$PageFaultsFormatted
+    [Object]$IoToolTip
+    hidden [long]$PendingTreeIoRead
+    hidden [long]$PendingTreeIoWrite
     [long]$MemoryBytes
     [string]$MemoryFormatted
     [long]$PrivateBytes
     [string]$PrivateBytesFormatted
     [string]$Status
     [string]$User
+    [string]$UserDisplay
     [string]$Description
     [string]$CompanyName
     [string]$FileVersion
@@ -1303,12 +1653,17 @@ class ProcessItemViewModel : System.ComponentModel.INotifyPropertyChanged {
     [string]$HandlesDeltaBrush
     [Object]$HandlesDeltaSolidBrush
 
-    # Enriched Hover & Cell ToolTips (CommandLineToolTip preserved separately)
-    [string]$ProcessHoverToolTip
-    [string]$CpuCellToolTip
-    [string]$PrivateCellToolTip
-    [string]$WsCellToolTip
-    [string]$HandlesCellToolTip
+    # Lazy On-Demand Hover & Cell ToolTips (0 StringBuilder / PropertyChanged overhead on unhovered rows)
+    hidden [string]$_ProcessHoverToolTip
+    hidden [string]$_CpuCellToolTip
+    hidden [string]$_PrivateCellToolTip
+    hidden [string]$_WsCellToolTip
+    hidden [string]$_HandlesCellToolTip
+    hidden [bool]$_ProcessTipDirty
+    hidden [bool]$_CpuTipDirty
+    hidden [bool]$_PrivateTipDirty
+    hidden [bool]$_WsTipDirty
+    hidden [bool]$_HandlesTipDirty
 
     # Tree-Grid Visual State Properties
     [bool]$IsExpanded
@@ -1341,16 +1696,22 @@ class ProcessItemViewModel : System.ComponentModel.INotifyPropertyChanged {
     [string]$ThemeMode
     [bool]$EnableCategoryHighlights
 
-    [System.Collections.ObjectModel.ObservableCollection[ProcessItemViewModel]]$Children
+    # Opt-In Process Timeline Column State (Render-Only ScaleX anchored at Right Edge)
+    [double]$TimelineScaleX
+    [Object]$TimelineBarVis
+    hidden [int]$_TimelineBucket
+
+    [System.Collections.Generic.List[ProcessItemViewModel]]$Children
 
     hidden [System.Collections.Generic.List[System.ComponentModel.PropertyChangedEventHandler]] $Handlers
 
     ProcessItemViewModel() {
-        $this.Children               = [System.Collections.ObjectModel.ObservableCollection[ProcessItemViewModel]]::new()
+        $this.Children               = [System.Collections.Generic.List[ProcessItemViewModel]]::new()
         $this.Handlers               = [System.Collections.Generic.List[System.ComponentModel.PropertyChangedEventHandler]]::new()
         $this.PIDDisplay             = "0"
         $this.Name                   = ""
         $this.User                   = "N/A"
+        $this.UserDisplay            = "N/A"
         $this.Description            = ""
         $this.CompanyName            = ""
         $this.FileVersion            = ""
@@ -1367,6 +1728,21 @@ class ProcessItemViewModel : System.ComponentModel.INotifyPropertyChanged {
         $this.TreeCPU                = 0.0
         $this.TreeCPUFormatted       = ""
         $this.PendingTreeCPU         = 0.0
+        $this.IoReadBps              = 0L
+        $this.IoWriteBps             = 0L
+        $this.IoTotalBps             = 0L
+        $this.TreeIoReadBps          = 0L
+        $this.TreeIoWriteBps         = 0L
+        $this.TreeIoTotalBps         = 0L
+        $this.PageFaultsPerSec       = 0L
+        $this.IoTotalFormatted       = ""
+        $this.TreeIoTotalFormatted   = ""
+        $this.IoReadFormatted        = ""
+        $this.IoWriteFormatted       = ""
+        $this.PageFaultsFormatted    = ""
+        $this.IoToolTip              = $null
+        $this.PendingTreeIoRead      = 0L
+        $this.PendingTreeIoWrite     = 0L
         $this.MemoryBytes            = 0L
         $this.MemoryFormatted        = "0 K"
         $this.PrivateBytes           = 0L
@@ -1388,8 +1764,8 @@ class ProcessItemViewModel : System.ComponentModel.INotifyPropertyChanged {
         $this.ToggleVis              = [PSRPMThemeRegistry]::GetVisibility("Collapsed")
         $this.LeafVisibility         = "Visible"
         $this.LeafVis                = [PSRPMThemeRegistry]::GetVisibility("Visible")
-        $this.ExpanderGeometry       = "M 0,2.5 L 5,2.5"
-        $this.ExpanderPathGeometry   = [PSRPMThemeRegistry]::GetFrozenGeometry("M 0,2.5 L 5,2.5")
+        $this.ExpanderGeometry       = "M 0,3 L 6,3"
+        $this.ExpanderPathGeometry   = [PSRPMThemeRegistry]::GetFrozenGeometry("M 0,3 L 6,3")
         $this.IconSource             = $null
         $this.FallbackIconVisibility = "Visible"
         $this.FallbackIconVis        = [PSRPMThemeRegistry]::GetVisibility("Visible")
@@ -1403,6 +1779,9 @@ class ProcessItemViewModel : System.ComponentModel.INotifyPropertyChanged {
         $this.IsDarkTheme            = $false
         $this.ThemeMode              = "Light"
         $this.EnableCategoryHighlights = $true
+        $this.TimelineScaleX         = 0.0
+        $this.TimelineBarVis         = [PSRPMThemeRegistry]::GetVisibility("Collapsed")
+        $this._TimelineBucket        = -1
 
         $this.PeakCPU                    = 0.0
         $this.PeakCPUFormatted           = ""
@@ -1444,11 +1823,16 @@ class ProcessItemViewModel : System.ComponentModel.INotifyPropertyChanged {
         $this.HandlesDeltaBrush          = "#64748B"
         $this.HandlesDeltaSolidBrush     = [PSRPMThemeRegistry]::GetFrozenBrush("#64748B")
 
-        $this.ProcessHoverToolTip        = ""
-        $this.CpuCellToolTip             = ""
-        $this.PrivateCellToolTip         = ""
-        $this.WsCellToolTip              = ""
-        $this.HandlesCellToolTip         = ""
+        $this._ProcessHoverToolTip       = ""
+        $this._CpuCellToolTip            = ""
+        $this._PrivateCellToolTip        = ""
+        $this._WsCellToolTip             = ""
+        $this._HandlesCellToolTip        = ""
+        $this._ProcessTipDirty           = $true
+        $this._CpuTipDirty               = $true
+        $this._PrivateTipDirty           = $true
+        $this._WsTipDirty                = $true
+        $this._HandlesTipDirty           = $true
     }
 
     [void] add_PropertyChanged([System.ComponentModel.PropertyChangedEventHandler]$handler) {
@@ -1473,7 +1857,14 @@ class ProcessItemViewModel : System.ComponentModel.INotifyPropertyChanged {
         $this.CreateTime   = [long]$m['ct']
         $this.Name         = [string]$m['n']
         $this.ParentPID    = [int]$m['p']
-        $this.User         = [string]$m['u']
+        $rawUser           = [string]$m['u']
+        $this.User         = $rawUser
+        if ($rawUser) {
+            $bsIdx = $rawUser.LastIndexOf('\')
+            $this.UserDisplay = if ($bsIdx -ge 0 -and $bsIdx -lt ($rawUser.Length - 1)) { $rawUser.Substring($bsIdx + 1) } else { $rawUser }
+        } else {
+            $this.UserDisplay = ""
+        }
         $this.Architecture = [string]$m['arch']
         $this.Path         = [string]$m['path']
         $this.CommandLine  = [string]$m['cmd']
@@ -1492,6 +1883,7 @@ class ProcessItemViewModel : System.ComponentModel.INotifyPropertyChanged {
 
         $this.OnPropertyChanged('PID')
         $this.OnPropertyChanged('PIDDisplay')
+        $this.OnPropertyChanged('UserDisplay')
         $this.OnPropertyChanged('Name')
         $this.OnPropertyChanged('ParentPID')
         $this.OnPropertyChanged('User')
@@ -1506,7 +1898,6 @@ class ProcessItemViewModel : System.ComponentModel.INotifyPropertyChanged {
         $this.OnPropertyChanged('SessionId')
         $this.OnPropertyChanged('BasePriority')
         $this.OnPropertyChanged('Category')
-        $this.OnPropertyChanged('ProcessHoverToolTip')
     }
 
     [void] UpdateCommandLineToolTip() {
@@ -1558,90 +1949,134 @@ class ProcessItemViewModel : System.ComponentModel.INotifyPropertyChanged {
         return @($g, $s, $n, $m)
     }
 
-    [void] RefreshCpuCellToolTip() {
-        $curCpu = if ($this.CPUFormatted) { "$($this.CPUFormatted)%" } else { "0.00%" }
-        $treeC  = if ($this.TreeCPUFormatted) { "$($this.TreeCPUFormatted)%" } else { "0.00%" }
-        $pkCpu  = if ($this.PeakCPUFormatted) { "$($this.PeakCPUFormatted)%" } else { "0.00%" }
-        $tip = "CPU: $curCpu | Tree CPU: $treeC | Session Peak: $pkCpu"
-        if ($this.HasBaseline) {
-            if ($this.SpawnedPostBaseline) {
-                $tip += "`nBaseline: [NEW] Spawned post-baseline"
-            } else {
-                $tip += "`nBaseline Delta: $($this.CPUDeltaFormatted)"
+    [string] GetCpuCellToolTip() {
+        if ($this._CpuTipDirty) {
+            $curCpu = if ($this.CPUFormatted) { "$($this.CPUFormatted)%" } else { "0.00%" }
+            $treeC  = if ($this.TreeCPUFormatted) { "$($this.TreeCPUFormatted)%" } else { "0.00%" }
+            $pkCpu  = if ($this.PeakCPUFormatted) { "$($this.PeakCPUFormatted)%" } else { "0.00%" }
+            $tip = "CPU: $curCpu | Tree CPU: $treeC | Session Peak: $pkCpu"
+            if ($this.HasBaseline) {
+                if ($this.SpawnedPostBaseline) {
+                    $tip += "`nBaseline: [NEW] Spawned post-baseline"
+                } else {
+                    $tip += "`nBaseline Delta: $($this.CPUDeltaFormatted)"
+                }
             }
+            $this._CpuCellToolTip = $tip
+            $this._CpuTipDirty = $false
         }
-        if ($this.CpuCellToolTip -ne $tip) {
-            $this.CpuCellToolTip = $tip
-            $this.OnPropertyChanged('CpuCellToolTip')
+        return $this._CpuCellToolTip
+    }
+
+    [string] GetProcessHoverToolTip() {
+        if ($this._ProcessTipDirty) {
+            $sb = [System.Text.StringBuilder]::new(384)
+            [void]$sb.Append("$($this.Name) (PID $($this.PID), PPID $($this.ParentPID)) | $($this.Architecture) | Session $($this.SessionId)")
+            [void]$sb.Append("`nUser: $($this.User) | Category: $($this.Category) | Status: $($this.Status)")
+            if (-not [string]::IsNullOrWhiteSpace($this.HostedServices)) {
+                $svcList = $this.HostedServices
+                if ($svcList.Length -gt 240) { $svcList = $svcList.Substring(0, 237) + "..." }
+                [void]$sb.Append("`nServices: $svcList")
+            }
+            $pStr = if ([string]::IsNullOrWhiteSpace($this.Path) -or $this.Path -eq "N/A") { "" } else { $this.Path }
+            $cStr = if ([string]::IsNullOrWhiteSpace($this.CommandLine) -or $this.CommandLine -eq "N/A") { "" } else { $this.CommandLine }
+            if ($pStr) {
+                [void]$sb.Append("`nPath: $pStr")
+            }
+            if ($cStr -and $cStr -ne $pStr) {
+                $cDisp = if ($cStr.Length -gt 420) { $cStr.Substring(0, 417) + "..." } else { $cStr }
+                [void]$sb.Append("`nCmd: $cDisp")
+            }
+            $curCpu = if ($this.CPUFormatted) { "$($this.CPUFormatted)%" } else { "0.00%" }
+            $pkCpu  = if ($this.PeakCPUFormatted) { "$($this.PeakCPUFormatted)%" } else { "0.00%" }
+            [void]$sb.Append("`nCPU: $curCpu (Peak $pkCpu) | Private: $($this.PrivateBytesFormatted) (Peak $($this.PeakPrivateBytesFormatted))")
+            [void]$sb.Append("`nWorking Set: $($this.MemoryFormatted) (Peak $($this.PeakMemoryFormatted)) | Handles: $($this.HandlesFormatted) (Peak $($this.PeakHandlesFormatted))")
+            if ($this.HasBaseline) {
+                if ($this.SpawnedPostBaseline) {
+                    [void]$sb.Append("`nBaseline: [NEW] Spawned after baseline")
+                } else {
+                    [void]$sb.Append("`nBaseline: CPU $($this.CPUDeltaFormatted) | Private $($this.PrivateDeltaFormatted) | WS $($this.MemoryDeltaFormatted) | Handles $($this.HandlesDeltaFormatted)")
+                }
+            }
+            $this._ProcessHoverToolTip = $sb.ToString()
+            $this._ProcessTipDirty = $false
         }
+        return $this._ProcessHoverToolTip
+    }
+
+    [string] GetPrivateCellToolTip() {
+        if ($this._PrivateTipDirty) {
+            $privTip = "Private Bytes: $($this.PrivateBytesFormatted) | Session Peak: $($this.PeakPrivateBytesFormatted)"
+            if ($this.HasBaseline) {
+                $privTip += if ($this.SpawnedPostBaseline) { "`nBaseline: [NEW] Spawned post-baseline" } else { "`nBaseline Delta: $($this.PrivateDeltaFormatted)" }
+            }
+            $this._PrivateCellToolTip = $privTip
+            $this._PrivateTipDirty = $false
+        }
+        return $this._PrivateCellToolTip
+    }
+
+    [string] GetWsCellToolTip() {
+        if ($this._WsTipDirty) {
+            $wsTip = "Working Set: $($this.MemoryFormatted) | Session Peak: $($this.PeakMemoryFormatted)"
+            if ($this.HasBaseline) {
+                $wsTip += if ($this.SpawnedPostBaseline) { "`nBaseline: [NEW] Spawned post-baseline" } else { "`nBaseline Delta: $($this.MemoryDeltaFormatted)" }
+            }
+            $this._WsCellToolTip = $wsTip
+            $this._WsTipDirty = $false
+        }
+        return $this._WsCellToolTip
+    }
+
+    [string] GetHandlesCellToolTip() {
+        if ($this._HandlesTipDirty) {
+            $hndTip = "Handles: $($this.HandlesFormatted) | Session Peak: $($this.PeakHandlesFormatted)"
+            if ($this.HasBaseline) {
+                $hndTip += if ($this.SpawnedPostBaseline) { "`nBaseline: [NEW] Spawned post-baseline" } else { "`nBaseline Delta: $($this.HandlesDeltaFormatted)" }
+            }
+            $this._HandlesCellToolTip = $hndTip
+            $this._HandlesTipDirty = $false
+        }
+        return $this._HandlesCellToolTip
+    }
+
+    [string] GetCellToolTip([string]$kind) {
+        switch ($kind) {
+            "Cpu"     { return $this.GetCpuCellToolTip() }
+            "Private" { return $this.GetPrivateCellToolTip() }
+            "Ws"      { return $this.GetWsCellToolTip() }
+            "Handles" { return $this.GetHandlesCellToolTip() }
+            default   { return $this.GetProcessHoverToolTip() }
+        }
+        return ""
+    }
+
+    [void] RefreshCpuCellToolTip() {
+        $this._CpuTipDirty = $true
     }
 
     [void] RefreshProcessHoverToolTipOnly() {
-        $sb = [System.Text.StringBuilder]::new(384)
-        [void]$sb.Append("$($this.Name) (PID $($this.PID), PPID $($this.ParentPID)) | $($this.Architecture) | Session $($this.SessionId)")
-        [void]$sb.Append("`nUser: $($this.User) | Category: $($this.Category) | Status: $($this.Status)")
-        if (-not [string]::IsNullOrWhiteSpace($this.HostedServices)) {
-            $svcList = $this.HostedServices
-            if ($svcList.Length -gt 240) { $svcList = $svcList.Substring(0, 237) + "..." }
-            [void]$sb.Append("`nServices: $svcList")
-        }
-        $pStr = if ([string]::IsNullOrWhiteSpace($this.Path) -or $this.Path -eq "N/A") { "" } else { $this.Path }
-        $cStr = if ([string]::IsNullOrWhiteSpace($this.CommandLine) -or $this.CommandLine -eq "N/A") { "" } else { $this.CommandLine }
-        if ($pStr) {
-            [void]$sb.Append("`nPath: $pStr")
-        }
-        if ($cStr -and $cStr -ne $pStr) {
-            $cDisp = if ($cStr.Length -gt 420) { $cStr.Substring(0, 417) + "..." } else { $cStr }
-            [void]$sb.Append("`nCmd: $cDisp")
-        }
-        $curCpu = if ($this.CPUFormatted) { "$($this.CPUFormatted)%" } else { "0.00%" }
-        $pkCpu  = if ($this.PeakCPUFormatted) { "$($this.PeakCPUFormatted)%" } else { "0.00%" }
-        [void]$sb.Append("`nCPU: $curCpu (Peak $pkCpu) | Private: $($this.PrivateBytesFormatted) (Peak $($this.PeakPrivateBytesFormatted))")
-        [void]$sb.Append("`nWorking Set: $($this.MemoryFormatted) (Peak $($this.PeakMemoryFormatted)) | Handles: $($this.HandlesFormatted) (Peak $($this.PeakHandlesFormatted))")
-        if ($this.HasBaseline) {
-            if ($this.SpawnedPostBaseline) {
-                [void]$sb.Append("`nBaseline: [NEW] Spawned after baseline")
-            } else {
-                [void]$sb.Append("`nBaseline: CPU $($this.CPUDeltaFormatted) | Private $($this.PrivateDeltaFormatted) | WS $($this.MemoryDeltaFormatted) | Handles $($this.HandlesDeltaFormatted)")
-            }
-        }
-        $newTip = $sb.ToString()
-        if ($this.ProcessHoverToolTip -ne $newTip) {
-            $this.ProcessHoverToolTip = $newTip
-            $this.OnPropertyChanged('ProcessHoverToolTip')
-        }
+        $this._ProcessTipDirty = $true
     }
 
     [void] RefreshPrivateCellToolTip() {
-        $privTip = "Private Bytes: $($this.PrivateBytesFormatted) | Session Peak: $($this.PeakPrivateBytesFormatted)"
-        if ($this.HasBaseline) {
-            $privTip += if ($this.SpawnedPostBaseline) { "`nBaseline: [NEW] Spawned post-baseline" } else { "`nBaseline Delta: $($this.PrivateDeltaFormatted)" }
-        }
-        if ($this.PrivateCellToolTip -ne $privTip) { $this.PrivateCellToolTip = $privTip; $this.OnPropertyChanged('PrivateCellToolTip') }
+        $this._PrivateTipDirty = $true
     }
 
     [void] RefreshWsCellToolTip() {
-        $wsTip = "Working Set: $($this.MemoryFormatted) | Session Peak: $($this.PeakMemoryFormatted)"
-        if ($this.HasBaseline) {
-            $wsTip += if ($this.SpawnedPostBaseline) { "`nBaseline: [NEW] Spawned post-baseline" } else { "`nBaseline Delta: $($this.MemoryDeltaFormatted)" }
-        }
-        if ($this.WsCellToolTip -ne $wsTip) { $this.WsCellToolTip = $wsTip; $this.OnPropertyChanged('WsCellToolTip') }
+        $this._WsTipDirty = $true
     }
 
     [void] RefreshHandlesCellToolTip() {
-        $hndTip = "Handles: $($this.HandlesFormatted) | Session Peak: $($this.PeakHandlesFormatted)"
-        if ($this.HasBaseline) {
-            $hndTip += if ($this.SpawnedPostBaseline) { "`nBaseline: [NEW] Spawned post-baseline" } else { "`nBaseline Delta: $($this.HandlesDeltaFormatted)" }
-        }
-        if ($this.HandlesCellToolTip -ne $hndTip) { $this.HandlesCellToolTip = $hndTip; $this.OnPropertyChanged('HandlesCellToolTip') }
+        $this._HandlesTipDirty = $true
     }
 
     [void] RefreshHoverToolTip() {
-        $this.RefreshProcessHoverToolTipOnly()
-        $this.RefreshPrivateCellToolTip()
-        $this.RefreshWsCellToolTip()
-        $this.RefreshHandlesCellToolTip()
-        $this.RefreshCpuCellToolTip()
+        $this._ProcessTipDirty = $true
+        $this._CpuTipDirty     = $true
+        $this._PrivateTipDirty = $true
+        $this._WsTipDirty      = $true
+        $this._HandlesTipDirty = $true
     }
 
     [void] UpdateBaselineDiffs() {
@@ -1723,7 +2158,7 @@ class ProcessItemViewModel : System.ComponentModel.INotifyPropertyChanged {
         if ($this.HandlesDeltaFormatted -ne $hFmt)       { $this.HandlesDeltaFormatted = $hFmt;       $this.OnPropertyChanged('HandlesDeltaFormatted') }
         if ($this.HandlesDeltaBrush -ne $hBr)            { $this.HandlesDeltaBrush = $hBr;            $this.HandlesDeltaSolidBrush = [PSRPMThemeRegistry]::GetFrozenBrush($hBr); $this.OnPropertyChanged('HandlesDeltaBrush'); $this.OnPropertyChanged('HandlesDeltaSolidBrush') }
 
-        $this.RefreshCpuCellToolTip()
+        $this.RefreshHoverToolTip()
     }
 
     [void] SetBaselineState([bool]$hasBase, [bool]$spawnedNew, [long]$basePriv, [long]$baseWs, [int]$baseHnd) {
@@ -1855,17 +2290,12 @@ class ProcessItemViewModel : System.ComponentModel.INotifyPropertyChanged {
             $this.UpdateBaselineDiffs()
         }
 
-        $needFullTip = [string]::IsNullOrEmpty($this.ProcessHoverToolTip)
-        if ($needFullTip) {
-            $this.RefreshHoverToolTip()
-        } else {
-            if ($cpuFmtChanged)  { $this.RefreshCpuCellToolTip() }
-            if ($privFmtChanged) { $this.RefreshPrivateCellToolTip() }
-            if ($wsFmtChanged)   { $this.RefreshWsCellToolTip() }
-            if ($hndFmtChanged)  { $this.RefreshHandlesCellToolTip() }
-            if ($cpuFmtChanged -or $privFmtChanged -or $wsFmtChanged -or $hndFmtChanged) {
-                $this.RefreshProcessHoverToolTipOnly()
-            }
+        if ($cpuFmtChanged)  { $this._CpuTipDirty = $true }
+        if ($privFmtChanged) { $this._PrivateTipDirty = $true }
+        if ($wsFmtChanged)   { $this._WsTipDirty = $true }
+        if ($hndFmtChanged)  { $this._HandlesTipDirty = $true }
+        if ($cpuFmtChanged -or $privFmtChanged -or $wsFmtChanged -or $hndFmtChanged) {
+            $this._ProcessTipDirty = $true
         }
 
         if ($statusChanged -or ($prevHighCpu -ne ($cpu -ge 50.0))) {
@@ -1975,6 +2405,111 @@ class ProcessItemViewModel : System.ComponentModel.INotifyPropertyChanged {
         if ($changed) { $this.RefreshNetToolTip() }
     }
 
+    static [string] FormatIoRate([long]$bps) {
+        if ($bps -le 0L) { return "" }
+        if ($bps -lt 1024L) { return "$bps B/s" }
+        if ($bps -lt 1048576L) { return ("{0:F1} KB/s" -f ($bps / 1024.0)) }
+        if ($bps -lt 1073741824L) { return ("{0:F2} MB/s" -f ($bps / 1048576.0)) }
+        return ("{0:F2} GB/s" -f ($bps / 1073741824.0))
+    }
+
+    static [string] FormatPfRate([long]$pf) {
+        if ($pf -le 0L) { return "" }
+        return ("{0:N0}/s" -f $pf)
+    }
+
+    [void] RefreshIoToolTip() {
+        $ownTot = $this.IoTotalBps
+        $treeTot = $this.TreeIoTotalBps
+        $pf = $this.PageFaultsPerSec
+        $tip = if ($ownTot -le 0L -and $treeTot -le 0L -and $pf -le 0L) {
+            $null
+        } else {
+            $ownR = if ($this.IoReadBps -gt 0L) { [ProcessItemViewModel]::FormatIoRate($this.IoReadBps) } else { "0 B/s" }
+            $ownW = if ($this.IoWriteBps -gt 0L) { [ProcessItemViewModel]::FormatIoRate($this.IoWriteBps) } else { "0 B/s" }
+            $trR  = if ($this.TreeIoReadBps -gt 0L) { [ProcessItemViewModel]::FormatIoRate($this.TreeIoReadBps) } else { "0 B/s" }
+            $trW  = if ($this.TreeIoWriteBps -gt 0L) { [ProcessItemViewModel]::FormatIoRate($this.TreeIoWriteBps) } else { "0 B/s" }
+            $pfTxt = if ($pf -gt 0L) { "`nPage Faults: $($pf.ToString('N0'))/s" } else { "" }
+            "Own:  Read $ownR | Write $ownW`nTree: Read $trR | Write $trW$pfTxt"
+        }
+        if ($this.IoToolTip -ne $tip) {
+            $this.IoToolTip = $tip
+            $this.OnPropertyChanged('IoToolTip')
+        }
+    }
+
+    [void] UpdateIoRates([long]$ioRead, [long]$ioWrite, [long]$pfPerSec) {
+        $rVal   = if ($ioRead -gt 0L)   { $ioRead }   else { 0L }
+        $wVal   = if ($ioWrite -gt 0L)  { $ioWrite }  else { 0L }
+        $pfVal  = if ($pfPerSec -gt 0L) { $pfPerSec } else { 0L }
+        $totVal = $rVal + $wVal
+        $changed = $false
+
+        if ($this.IoReadBps -ne $rVal) {
+            $this.IoReadBps = $rVal
+            $rFmt = [ProcessItemViewModel]::FormatIoRate($rVal)
+            if ($this.IoReadFormatted -ne $rFmt) {
+                $this.IoReadFormatted = $rFmt
+                $this.OnPropertyChanged('IoReadFormatted')
+            }
+            $changed = $true
+        }
+        if ($this.IoWriteBps -ne $wVal) {
+            $this.IoWriteBps = $wVal
+            $wFmt = [ProcessItemViewModel]::FormatIoRate($wVal)
+            if ($this.IoWriteFormatted -ne $wFmt) {
+                $this.IoWriteFormatted = $wFmt
+                $this.OnPropertyChanged('IoWriteFormatted')
+            }
+            $changed = $true
+        }
+        if ($this.IoTotalBps -ne $totVal) {
+            $this.IoTotalBps = $totVal
+            $totFmt = [ProcessItemViewModel]::FormatIoRate($totVal)
+            if ($this.IoTotalFormatted -ne $totFmt) {
+                $this.IoTotalFormatted = $totFmt
+                $this.OnPropertyChanged('IoTotalFormatted')
+            }
+            $changed = $true
+        }
+        if ($this.PageFaultsPerSec -ne $pfVal) {
+            $this.PageFaultsPerSec = $pfVal
+            $pfFmt = [ProcessItemViewModel]::FormatPfRate($pfVal)
+            if ($this.PageFaultsFormatted -ne $pfFmt) {
+                $this.PageFaultsFormatted = $pfFmt
+                $this.OnPropertyChanged('PageFaultsFormatted')
+            }
+            $changed = $true
+        }
+        if ($changed) { $this.RefreshIoToolTip() }
+    }
+
+    [void] UpdateTreeIo([long]$tRead, [long]$tWrite) {
+        $rVal   = if ($tRead -gt 0L)  { $tRead }  else { 0L }
+        $wVal   = if ($tWrite -gt 0L) { $tWrite } else { 0L }
+        $totVal = $rVal + $wVal
+        $changed = $false
+
+        if ($this.TreeIoReadBps -ne $rVal) {
+            $this.TreeIoReadBps = $rVal
+            $changed = $true
+        }
+        if ($this.TreeIoWriteBps -ne $wVal) {
+            $this.TreeIoWriteBps = $wVal
+            $changed = $true
+        }
+        if ($this.TreeIoTotalBps -ne $totVal) {
+            $this.TreeIoTotalBps = $totVal
+            $totFmt = [ProcessItemViewModel]::FormatIoRate($totVal)
+            if ($this.TreeIoTotalFormatted -ne $totFmt) {
+                $this.TreeIoTotalFormatted = $totFmt
+                $this.OnPropertyChanged('TreeIoTotalFormatted')
+            }
+            $changed = $true
+        }
+        if ($changed) { $this.RefreshIoToolTip() }
+    }
+
     [void] SetTheme([bool]$isDark) {
         $mode = if ($isDark) { "Dark" } else { "Light" }
         $this.SetThemeMode($mode)
@@ -2062,6 +2597,41 @@ class ProcessItemViewModel : System.ComponentModel.INotifyPropertyChanged {
         }
     }
 
+    [void] SetTimeline([long]$rangeStartFt, [long]$rangeEndFt) {
+        $ct = $this.CreateTime
+        $newBucket = 0
+        $newScale  = 0.0
+        $wantVis   = "Collapsed"
+
+        if ($ct -gt 0L -and $rangeEndFt -gt $rangeStartFt -and $ct -lt $rangeEndFt) {
+            $effStart = if ($ct -lt $rangeStartFt) { $rangeStartFt } else { $ct }
+            $span = [double]($rangeEndFt - $rangeStartFt)
+            $dur  = [double]($rangeEndFt - $effStart)
+            $frac = $dur / $span
+            $bkt  = [int][Math]::Round($frac * 1024.0)
+            if ($bkt -lt 6) { $bkt = 6 }
+            elseif ($bkt -gt 1024) { $bkt = 1024 }
+            $newBucket = $bkt
+            $newScale  = [double]$bkt / 1024.0
+            $wantVis   = "Visible"
+        }
+
+        if ($this._TimelineBucket -ne $newBucket) {
+            $this._TimelineBucket = $newBucket
+            $this.TimelineScaleX  = $newScale
+            $this.OnPropertyChanged('TimelineScaleX')
+            $visObj = [PSRPMThemeRegistry]::GetVisibility($wantVis)
+            if (-not [Object]::ReferenceEquals($this.TimelineBarVis, $visObj)) {
+                $this.TimelineBarVis = $visObj
+                $this.OnPropertyChanged('TimelineBarVis')
+            }
+        }
+    }
+
+    [void] ResetTimelineCache() {
+        $this._TimelineBucket = -1
+    }
+
     [void] UpdateExpanderGeometry() {
         $newExpGeom = if ($this.IsCompactRows) {
             if ($this.IsExpanded) {
@@ -2071,9 +2641,9 @@ class ProcessItemViewModel : System.ComponentModel.INotifyPropertyChanged {
             }
         } else {
             if ($this.IsExpanded) {
-                "M 0,2.5 L 5,2.5"
+                "M 0,3 L 6,3"
             } else {
-                "M 0,2.5 L 5,2.5 M 2.5,0 L 2.5,5"
+                "M 0,3 L 6,3 M 3,0 L 3,6"
             }
         }
         if ($this.ExpanderGeometry -ne $newExpGeom) {
@@ -2089,6 +2659,11 @@ class ProcessItemViewModel : System.ComponentModel.INotifyPropertyChanged {
     }
 
     [void] UpdateTreeState([int]$level, [bool]$isTreeMode, [bool]$hasChildren, [string]$guideGeom, [double]$opacity, [bool]$isCompactRows) {
+        $geomObj = if ([string]::IsNullOrEmpty($guideGeom)) { $null } else { [PSRPMThemeRegistry]::GetFrozenGeometry($guideGeom) }
+        $this.UpdateTreeStatePrebuilt($level, $isTreeMode, $hasChildren, $guideGeom, $geomObj, $opacity, $isCompactRows)
+    }
+
+    [void] UpdateTreeStatePrebuilt([int]$level, [bool]$isTreeMode, [bool]$hasChildren, [string]$guideKey, [Object]$guideGeomObj, [double]$opacity, [bool]$isCompactRows) {
         $step = if ($isCompactRows) { 12.0 } else { 16.0 }
         $newIndent = if ($isTreeMode) { [double](($level + 1) * $step) } else { $step }
         $newGuideVis = "Visible"
@@ -2097,15 +2672,15 @@ class ProcessItemViewModel : System.ComponentModel.INotifyPropertyChanged {
         $this.IsCompactRows = $isCompactRows
         $newExpGeom = if ($isCompactRows) {
             if ($this.IsExpanded) {
-                "M 0,2 L 4,2" # Centered [-] minus bar inside 8x8 DPI-safe box
+                "M 0,2 L 4,2"
             } else {
-                "M 0,2 L 4,2 M 2,0 L 2,4" # Centered [+] plus cross inside 8x8 DPI-safe box
+                "M 0,2 L 4,2 M 2,0 L 2,4"
             }
         } else {
             if ($this.IsExpanded) {
-                "M 0,2.5 L 5,2.5" # Centered [-] minus bar inside 9x9 DPI-safe box
+                "M 0,3 L 6,3"
             } else {
-                "M 0,2.5 L 5,2.5 M 2.5,0 L 2.5,5" # Centered [+] plus cross inside 9x9 DPI-safe box
+                "M 0,3 L 6,3 M 3,0 L 3,6"
             }
         }
         $newWeight = if ($hasChildren) { "SemiBold" } else { "Normal" }
@@ -2115,7 +2690,12 @@ class ProcessItemViewModel : System.ComponentModel.INotifyPropertyChanged {
         if ($this.IsTreeMode -ne $isTreeMode) { $this.IsTreeMode = $isTreeMode; $this.OnPropertyChanged('IsTreeMode') }
         if ($this.IndentWidth -ne $newIndent) { $this.IndentWidth = $newIndent; $this.OnPropertyChanged('IndentWidth') }
         if ($this.TreeGuideVisibility -ne $newGuideVis) { $this.TreeGuideVisibility = $newGuideVis; $this.TreeGuideVis = [PSRPMThemeRegistry]::GetVisibility($newGuideVis); $this.OnPropertyChanged('TreeGuideVisibility'); $this.OnPropertyChanged('TreeGuideVis') }
-        if ($this.TreeGuideGeometry -ne $guideGeom) { $this.TreeGuideGeometry = $guideGeom; $this.TreeGuidePathGeometry = [PSRPMThemeRegistry]::GetFrozenGeometry($guideGeom); $this.OnPropertyChanged('TreeGuideGeometry'); $this.OnPropertyChanged('TreeGuidePathGeometry') }
+        if ($this.TreeGuideGeometry -ne $guideKey -or -not [Object]::ReferenceEquals($this.TreeGuidePathGeometry, $guideGeomObj)) {
+            $this.TreeGuideGeometry = $guideKey
+            $this.TreeGuidePathGeometry = $guideGeomObj
+            $this.OnPropertyChanged('TreeGuideGeometry')
+            $this.OnPropertyChanged('TreeGuidePathGeometry')
+        }
         if ($this.ToggleVisibility -ne $newToggleVis) { $this.ToggleVisibility = $newToggleVis; $this.ToggleVis = [PSRPMThemeRegistry]::GetVisibility($newToggleVis); $this.OnPropertyChanged('ToggleVisibility'); $this.OnPropertyChanged('ToggleVis') }
         if ($this.LeafVisibility -ne $newLeafVis) { $this.LeafVisibility = $newLeafVis; $this.LeafVis = [PSRPMThemeRegistry]::GetVisibility($newLeafVis); $this.OnPropertyChanged('LeafVisibility'); $this.OnPropertyChanged('LeafVis') }
         if ($this.ExpanderGeometry -ne $newExpGeom) { $this.ExpanderGeometry = $newExpGeom; $this.ExpanderPathGeometry = [PSRPMThemeRegistry]::GetFrozenGeometry($newExpGeom); $this.OnPropertyChanged('ExpanderGeometry'); $this.OnPropertyChanged('ExpanderPathGeometry') }
@@ -2133,6 +2713,7 @@ class ServiceItemViewModel : System.ComponentModel.INotifyPropertyChanged {
     [string]$StartType
     [string]$User
     [string]$StatusBrush
+    [Object]$StatusSolidBrush
     [string]$Dependencies
     [string]$DependentServices
     [string]$DependenciesFormatted
@@ -2148,7 +2729,8 @@ class ServiceItemViewModel : System.ComponentModel.INotifyPropertyChanged {
     ServiceItemViewModel() {
         $this.Handlers                   = [System.Collections.Generic.List[System.ComponentModel.PropertyChangedEventHandler]]::new()
         $this.Status                     = "Stopped"
-        $this.StatusBrush                = "#94A3B8"
+        $this.StatusBrush                = "#475569"
+        $this.StatusSolidBrush           = [PSRPMThemeRegistry]::GetFrozenBrush("#475569")
         $this.StartType                  = "Manual"
         $this.User                       = "LocalSystem"
         $this.PIDFormatted               = ""
@@ -2214,23 +2796,25 @@ class ServiceItemViewModel : System.ComponentModel.INotifyPropertyChanged {
         if ($this.Status -ne $status) {
             $this.Status = $status
             if ($status -eq "Running") {
-                $this.StatusBrush = "#22C55E"
+                $this.StatusBrush = "#15803D"
                 $this.CanStart    = $false
                 $this.CanStop     = $true
                 $this.CanRestart  = $true
-            } elseif ($status -eq "Paused") {
-                $this.StatusBrush = "#F59E0B"
-                $this.CanStart    = $true
-                $this.CanStop     = $true
-                $this.CanRestart  = $true
+            } elseif ($status -eq "Paused" -or $status -like "*Pending") {
+                $this.StatusBrush = "#B45309"
+                $this.CanStart    = ($status -eq "Paused")
+                $this.CanStop     = ($status -eq "Paused")
+                $this.CanRestart  = ($status -eq "Paused")
             } else {
-                $this.StatusBrush = "#94A3B8"
+                $this.StatusBrush = "#475569"
                 $this.CanStart    = $true
                 $this.CanStop     = $false
                 $this.CanRestart  = $false
             }
+            $this.StatusSolidBrush = [PSRPMThemeRegistry]::GetFrozenBrush($this.StatusBrush)
             $this.OnPropertyChanged('Status')
             $this.OnPropertyChanged('StatusBrush')
+            $this.OnPropertyChanged('StatusSolidBrush')
             $this.OnPropertyChanged('CanStart')
             $this.OnPropertyChanged('CanStop')
             $this.OnPropertyChanged('CanRestart')
@@ -2298,6 +2882,10 @@ class CpuCoreGraphViewModel : System.ComponentModel.INotifyPropertyChanged {
         if ($buildGeom) {
             $this.BuildCoreGeometry()
         }
+    }
+
+    [int] GetHistoryCount() {
+        return $this.TotalHistory.Count
     }
 
     [double[]] GetSamplePair([int]$idx) {
@@ -2389,12 +2977,6 @@ class SystemSummaryViewModel : System.ComponentModel.INotifyPropertyChanged {
     [int]$ProcessCount
     [int]$ThreadCount
     [int]$HandleCount
-    [string]$CpuPoints
-    [string]$CpuFillPoints
-    [string]$CommitPoints
-    [string]$CommitFillPoints
-    [string]$RamPoints
-    [string]$RamFillPoints
     [Object]$CpuPointCollection
     [Object]$CpuFillPointCollection
     [Object]$CommitPointCollection
@@ -2402,12 +2984,27 @@ class SystemSummaryViewModel : System.ComponentModel.INotifyPropertyChanged {
     [Object]$RamPointCollection
     [Object]$RamFillPointCollection
 
+    hidden static [System.Type] $_PointCollectionType = $null
+    hidden static [bool] $_PointCollectionProbed = $false
+    hidden [double[]]$_LastCpuSpark
+    hidden [double[]]$_LastCommitSpark
+    hidden [double[]]$_LastRamSpark
+    hidden [string]$_CpuPointsOverride
+    hidden [string]$_CpuFillPointsOverride
+    hidden [string]$_CommitPointsOverride
+    hidden [string]$_CommitFillPointsOverride
+    hidden [string]$_RamPointsOverride
+    hidden [string]$_RamFillPointsOverride
+
     # System Information Modal State & Per-Core Toggle
     [bool]$IsSysInfoOpen
     [bool]$IsWindowMinimized
     [bool]$ShowOneGraphPerCpu
     [string]$SingleCpuGraphVisibility
     [string]$PerCpuGridVisibility
+    [string]$CoreGridScrollBarVis
+    [double]$CoreTileHeight
+    [int]$CoreGridColumns
     [System.Collections.ObjectModel.ObservableCollection[Object]]$CoreGraphs
 
     # Summary Tab: Static System & Storage Metadata
@@ -2517,6 +3114,10 @@ class SystemSummaryViewModel : System.ComponentModel.INotifyPropertyChanged {
     [double]$DiskQueueDepth
     [string]$NetThroughputFormatted
     [string]$DiskActivityFormatted
+    [string]$NetRxCompactFormatted
+    [string]$NetTxCompactFormatted
+    [string]$DiskRateCompactFormatted
+    [string]$DiskIopsCompactFormatted
     [string]$NetRxRateFormatted
     [string]$NetTxRateFormatted
     [string]$NetTotalRateFormatted
@@ -2561,6 +3162,10 @@ class SystemSummaryViewModel : System.ComponentModel.INotifyPropertyChanged {
     hidden [System.Collections.Generic.Queue[long]]   $TopNetRx240
     hidden [System.Collections.Generic.Queue[long]]   $TopNetTx240
     hidden [System.Collections.Generic.Queue[int]]    $TopNetCap240
+    hidden [System.Collections.Generic.Queue[int]]    $TopIoPid240
+    hidden [System.Collections.Generic.Queue[string]] $TopIoName240
+    hidden [System.Collections.Generic.Queue[long]]   $TopIoRead240
+    hidden [System.Collections.Generic.Queue[long]]   $TopIoWrite240
     hidden [long] $LastCommitLimitBytes
     hidden [long] $LastPhysTotalBytes
 
@@ -2607,6 +3212,10 @@ class SystemSummaryViewModel : System.ComponentModel.INotifyPropertyChanged {
         $this.TopNetRx240            = [System.Collections.Generic.Queue[long]]::new(360)
         $this.TopNetTx240            = [System.Collections.Generic.Queue[long]]::new(360)
         $this.TopNetCap240           = [System.Collections.Generic.Queue[int]]::new(360)
+        $this.TopIoPid240            = [System.Collections.Generic.Queue[int]]::new(360)
+        $this.TopIoName240           = [System.Collections.Generic.Queue[string]]::new(360)
+        $this.TopIoRead240           = [System.Collections.Generic.Queue[long]]::new(360)
+        $this.TopIoWrite240          = [System.Collections.Generic.Queue[long]]::new(360)
         $this.LastCommitLimitBytes   = 0L
         $this.LastPhysTotalBytes     = 0L
 
@@ -2626,6 +3235,9 @@ class SystemSummaryViewModel : System.ComponentModel.INotifyPropertyChanged {
         $this.ShowOneGraphPerCpu       = $false
         $this.SingleCpuGraphVisibility = "Visible"
         $this.PerCpuGridVisibility     = "Collapsed"
+        $this.CoreGridScrollBarVis     = "Disabled"
+        $this.CoreTileHeight           = [double]::NaN
+        $this.CoreGridColumns          = 0
         $this.SessionIoBytesTotal      = 0L
         $this.PeakIoBytesDelta         = 1024.0
 
@@ -2634,8 +3246,12 @@ class SystemSummaryViewModel : System.ComponentModel.INotifyPropertyChanged {
         $this.DiskReadKBs              = 0.0
         $this.DiskWriteKBs             = 0.0
         $this.DiskQueueDepth           = 0.0
-        $this.NetThroughputFormatted   = "NET: 0.0 KB/s"
-        $this.DiskActivityFormatted    = "I/O: 0.0 KB/s | 0 IOPS"
+        $this.NetThroughputFormatted   = "Net: 0.0 KB/s"
+        $this.DiskActivityFormatted    = "Disk: 0.0 KB/s | 0 IOPS"
+        $this.NetRxCompactFormatted    = "0.0 KB/s"
+        $this.NetTxCompactFormatted    = "0.0 KB/s"
+        $this.DiskRateCompactFormatted = "0.0 KB/s"
+        $this.DiskIopsCompactFormatted = "0 IOPS"
 
         $this.CpuUsage               = 0.0
         $this.KernelCpuUsage         = 0.0
@@ -2650,18 +3266,21 @@ class SystemSummaryViewModel : System.ComponentModel.INotifyPropertyChanged {
         $this.ProcessCount           = 0
         $this.ThreadCount            = 0
         $this.HandleCount            = 0
-        $this.CpuPoints              = "0,25 92,25"
-        $this.CpuFillPoints          = "0,26 0,25 92,25 92,26"
-        $this.CommitPoints           = "0,25 98,25"
-        $this.CommitFillPoints       = "0,26 0,25 98,25 98,26"
-        $this.RamPoints              = "0,25 105,25"
-        $this.RamFillPoints          = "0,26 0,25 105,25 105,26"
-        $this.CpuPointCollection     = $null
-        $this.CpuFillPointCollection = $null
-        $this.CommitPointCollection  = $null
+        $this._LastCpuSpark             = $null
+        $this._LastCommitSpark          = $null
+        $this._LastRamSpark             = $null
+        $this._CpuPointsOverride        = "0,25 92,25"
+        $this._CpuFillPointsOverride    = "0,26 0,25 92,25 92,26"
+        $this._CommitPointsOverride     = "0,25 98,25"
+        $this._CommitFillPointsOverride = "0,26 0,25 98,25 98,26"
+        $this._RamPointsOverride        = "0,25 105,25"
+        $this._RamFillPointsOverride    = "0,26 0,25 105,25 105,26"
+        $this.CpuPointCollection        = $null
+        $this.CpuFillPointCollection    = $null
+        $this.CommitPointCollection     = $null
         $this.CommitFillPointCollection = $null
-        $this.RamPointCollection     = $null
-        $this.RamFillPointCollection = $null
+        $this.RamPointCollection        = $null
+        $this.RamFillPointCollection    = $null
 
         # Default System Information Values
         $cores = [Environment]::ProcessorCount
@@ -2801,6 +3420,10 @@ class SystemSummaryViewModel : System.ComponentModel.INotifyPropertyChanged {
             $this.TopNetRx240.Enqueue(0L)
             $this.TopNetTx240.Enqueue(0L)
             $this.TopNetCap240.Enqueue(0)
+            $this.TopIoPid240.Enqueue(0)
+            $this.TopIoName240.Enqueue("")
+            $this.TopIoRead240.Enqueue(0L)
+            $this.TopIoWrite240.Enqueue(0L)
         }
     }
 
@@ -2848,10 +3471,36 @@ class SystemSummaryViewModel : System.ComponentModel.INotifyPropertyChanged {
         }
     }
 
+    [void] UpdateCoreGridLayoutMode() {
+        $highCore = ($this.CoreGraphs.Count -gt 16)
+        $newVis   = if ($highCore) { "Auto" } else { "Disabled" }
+        $newH     = if ($highCore) { 68.0 }   else { [double]::NaN }
+        $newCols  = if ($highCore) { 4 }      else { 0 }
+
+        if ($this.CoreGridScrollBarVis -ne $newVis) {
+            $this.CoreGridScrollBarVis = $newVis
+            $this.OnPropertyChanged('CoreGridScrollBarVis')
+        }
+        $hChanged = if ([double]::IsNaN($this.CoreTileHeight)) {
+            -not [double]::IsNaN($newH)
+        } else {
+            [double]::IsNaN($newH) -or ($this.CoreTileHeight -ne $newH)
+        }
+        if ($hChanged) {
+            $this.CoreTileHeight = $newH
+            $this.OnPropertyChanged('CoreTileHeight')
+        }
+        if ($this.CoreGridColumns -ne $newCols) {
+            $this.CoreGridColumns = $newCols
+            $this.OnPropertyChanged('CoreGridColumns')
+        }
+    }
+
     [void] SetPerCpuMode([bool]$perCpu) {
         $this.ShowOneGraphPerCpu       = $perCpu
         $this.SingleCpuGraphVisibility = if ($perCpu) { "Collapsed" } else { "Visible" }
         $this.PerCpuGridVisibility     = if ($perCpu) { "Visible" }   else { "Collapsed" }
+        $this.UpdateCoreGridLayoutMode()
         if ($perCpu) {
             foreach ($cg in $this.CoreGraphs) {
                 $cg.BuildCoreGeometry()
@@ -2874,54 +3523,103 @@ class SystemSummaryViewModel : System.ComponentModel.INotifyPropertyChanged {
         return [SystemSummaryViewModel]::FormatBytesStatic($bytes)
     }
 
-    hidden [Object[]] BuildSparklineNative([double[]]$arr, [double]$width, [double]$height) {
-        $cnt = $arr.Count
+    hidden static [System.Type] GetPointCollectionType() {
+        if (-not [SystemSummaryViewModel]::_PointCollectionProbed) {
+            [SystemSummaryViewModel]::_PointCollectionProbed = $true
+            try {
+                [SystemSummaryViewModel]::_PointCollectionType = [System.Type]::GetType("System.Windows.Media.PointCollection, PresentationCore, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35", $false)
+            } catch {
+                [SystemSummaryViewModel]::_PointCollectionType = $null
+            }
+        }
+        return [SystemSummaryViewModel]::_PointCollectionType
+    }
+
+    hidden [Object[]] BuildSparklineCollections([double[]]$arr, [double]$width, [double]$height) {
+        $cnt = if ($arr) { $arr.Count } else { 0 }
+        $pcType = [SystemSummaryViewModel]::GetPointCollectionType()
+        if ($cnt -le 0 -or $null -eq $pcType) {
+            return @($null, $null)
+        }
+        $linePts = [Activator]::CreateInstance($pcType, [Object[]]@([int]$cnt))
+        $fillPts = [Activator]::CreateInstance($pcType, [Object[]]@([int]($cnt + 2)))
+        $fillPts.Add([System.Windows.Point]::new(0.0, $height))
+        $maxIdx = [Math]::Max(1, $cnt - 1)
+        for ($i = 0; $i -lt $cnt; $i++) {
+            $x = [Math]::Round(($i / [double]$maxIdx) * $width, 1)
+            $val = [Math]::Max(0.0, [Math]::Min(100.0, $arr[$i]))
+            $y = [Math]::Round(($height - 1.0) - (($val / 100.0) * ($height - 13.0)), 1)
+            $wp = [System.Windows.Point]::new($x, $y)
+            $linePts.Add($wp)
+            $fillPts.Add($wp)
+        }
+        $fillPts.Add([System.Windows.Point]::new($width, $height))
+        if ($linePts.CanFreeze) { $linePts.Freeze() }
+        if ($fillPts.CanFreeze) { $fillPts.Freeze() }
+        return @($linePts, $fillPts)
+    }
+
+    hidden [string[]] BuildSparkline([double[]]$arr, [double]$width, [double]$height) {
+        $cnt = if ($arr) { $arr.Count } else { 0 }
+        if ($cnt -le 0) { return @("", "") }
         $lineSb = [System.Text.StringBuilder]::new(256)
         $fillSb = [System.Text.StringBuilder]::new(280)
         $inv = [System.Globalization.CultureInfo]::InvariantCulture
         $wStr = $width.ToString("F1", $inv)
         $hStr = $height.ToString("F1", $inv)
         [void]$fillSb.Append("0,$hStr ")
-
-        $linePts = $null
-        $fillPts = $null
-        $hasWpf = $false
-        try {
-            $pcType = [System.Type]::GetType("System.Windows.Media.PointCollection, PresentationCore, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35", $false)
-            if ($null -ne $pcType) {
-                $linePts = [Activator]::CreateInstance($pcType, [Object[]]@([int]$cnt))
-                $fillPts = [Activator]::CreateInstance($pcType, [Object[]]@([int]($cnt + 2)))
-                $fillPts.Add([System.Windows.Point]::new(0.0, $height))
-                $hasWpf = $true
-            }
-        } catch { $hasWpf = $false }
-
         $maxIdx = [Math]::Max(1, $cnt - 1)
         for ($i = 0; $i -lt $cnt; $i++) {
             $x = [Math]::Round(($i / [double]$maxIdx) * $width, 1)
             $val = [Math]::Max(0.0, [Math]::Min(100.0, $arr[$i]))
             $y = [Math]::Round(($height - 1.0) - (($val / 100.0) * ($height - 13.0)), 1)
-            if ($hasWpf) {
-                $wp = [System.Windows.Point]::new($x, $y)
-                $linePts.Add($wp)
-                $fillPts.Add($wp)
-            }
             $pt = "$($x.ToString('F1', $inv)),$($y.ToString('F1', $inv)) "
             [void]$lineSb.Append($pt)
             [void]$fillSb.Append($pt)
         }
         [void]$fillSb.Append("$wStr,$hStr")
-        if ($hasWpf) {
-            $fillPts.Add([System.Windows.Point]::new($width, $height))
-            if ($linePts.CanFreeze) { $linePts.Freeze() }
-            if ($fillPts.CanFreeze) { $fillPts.Freeze() }
-        }
-        return @($lineSb.ToString().Trim(), $fillSb.ToString().Trim(), $linePts, $fillPts)
+        return @($lineSb.ToString().Trim(), $fillSb.ToString().Trim())
     }
 
-    hidden [string[]] BuildSparkline([double[]]$arr, [double]$width, [double]$height) {
-        $res = $this.BuildSparklineNative($arr, $width, $height)
-        return @([string]$res[0], [string]$res[1])
+    [string] GetLazySparklineString([string]$which) {
+        switch ($which) {
+            "CpuPoints" {
+                if (-not [string]::IsNullOrEmpty($this._CpuPointsOverride)) { return $this._CpuPointsOverride }
+                return $this.BuildSparkline($this._LastCpuSpark, 86.0, 26.0)[0]
+            }
+            "CpuFillPoints" {
+                if (-not [string]::IsNullOrEmpty($this._CpuFillPointsOverride)) { return $this._CpuFillPointsOverride }
+                return $this.BuildSparkline($this._LastCpuSpark, 86.0, 26.0)[1]
+            }
+            "CommitPoints" {
+                if (-not [string]::IsNullOrEmpty($this._CommitPointsOverride)) { return $this._CommitPointsOverride }
+                return $this.BuildSparkline($this._LastCommitSpark, 90.0, 26.0)[0]
+            }
+            "CommitFillPoints" {
+                if (-not [string]::IsNullOrEmpty($this._CommitFillPointsOverride)) { return $this._CommitFillPointsOverride }
+                return $this.BuildSparkline($this._LastCommitSpark, 90.0, 26.0)[1]
+            }
+            "RamPoints" {
+                if (-not [string]::IsNullOrEmpty($this._RamPointsOverride)) { return $this._RamPointsOverride }
+                return $this.BuildSparkline($this._LastRamSpark, 96.0, 26.0)[0]
+            }
+            "RamFillPoints" {
+                if (-not [string]::IsNullOrEmpty($this._RamFillPointsOverride)) { return $this._RamFillPointsOverride }
+                return $this.BuildSparkline($this._LastRamSpark, 96.0, 26.0)[1]
+            }
+        }
+        return ""
+    }
+
+    [void] SetSparklineOverride([string]$which, [string]$val) {
+        switch ($which) {
+            "CpuPoints"        { $this._CpuPointsOverride        = $val }
+            "CpuFillPoints"    { $this._CpuFillPointsOverride    = $val }
+            "CommitPoints"     { $this._CommitPointsOverride     = $val }
+            "CommitFillPoints" { $this._CommitFillPointsOverride = $val }
+            "RamPoints"        { $this._RamPointsOverride        = $val }
+            "RamFillPoints"    { $this._RamFillPointsOverride    = $val }
+        }
     }
 
     [int] GetActiveChartWindowCount() {
@@ -3112,34 +3810,36 @@ class SystemSummaryViewModel : System.ComponentModel.INotifyPropertyChanged {
     }
 
     [void] RefreshSparklines() {
-        $cpuSpark = $this.BuildSparklineNative($this.CpuHistory.ToArray(), 86.0, 26.0)
-        $this.CpuPoints              = [string]$cpuSpark[0]
-        $this.CpuFillPoints          = [string]$cpuSpark[1]
-        $this.CpuPointCollection     = $cpuSpark[2]
-        $this.CpuFillPointCollection = $cpuSpark[3]
+        $cpuArr = $this.CpuHistory.ToArray()
+        $comArr = $this.CommitHistory.ToArray()
+        $ramArr = $this.RamHistory.ToArray()
 
-        $comSpark = $this.BuildSparklineNative($this.CommitHistory.ToArray(), 90.0, 26.0)
-        $this.CommitPoints              = [string]$comSpark[0]
-        $this.CommitFillPoints          = [string]$comSpark[1]
-        $this.CommitPointCollection     = $comSpark[2]
-        $this.CommitFillPointCollection = $comSpark[3]
+        $this._LastCpuSpark             = $cpuArr
+        $this._LastCommitSpark          = $comArr
+        $this._LastRamSpark             = $ramArr
+        $this._CpuPointsOverride        = $null
+        $this._CpuFillPointsOverride    = $null
+        $this._CommitPointsOverride     = $null
+        $this._CommitFillPointsOverride = $null
+        $this._RamPointsOverride        = $null
+        $this._RamFillPointsOverride    = $null
 
-        $ramSpark = $this.BuildSparklineNative($this.RamHistory.ToArray(), 96.0, 26.0)
-        $this.RamPoints              = [string]$ramSpark[0]
-        $this.RamFillPoints          = [string]$ramSpark[1]
-        $this.RamPointCollection     = $ramSpark[2]
-        $this.RamFillPointCollection = $ramSpark[3]
+        $cpuCols = $this.BuildSparklineCollections($cpuArr, 86.0, 26.0)
+        $this.CpuPointCollection     = $cpuCols[0]
+        $this.CpuFillPointCollection = $cpuCols[1]
 
-        $this.OnPropertyChanged('CpuPoints')
-        $this.OnPropertyChanged('CpuFillPoints')
+        $comCols = $this.BuildSparklineCollections($comArr, 90.0, 26.0)
+        $this.CommitPointCollection     = $comCols[0]
+        $this.CommitFillPointCollection = $comCols[1]
+
+        $ramCols = $this.BuildSparklineCollections($ramArr, 96.0, 26.0)
+        $this.RamPointCollection     = $ramCols[0]
+        $this.RamFillPointCollection = $ramCols[1]
+
         $this.OnPropertyChanged('CpuPointCollection')
         $this.OnPropertyChanged('CpuFillPointCollection')
-        $this.OnPropertyChanged('CommitPoints')
-        $this.OnPropertyChanged('CommitFillPoints')
         $this.OnPropertyChanged('CommitPointCollection')
         $this.OnPropertyChanged('CommitFillPointCollection')
-        $this.OnPropertyChanged('RamPoints')
-        $this.OnPropertyChanged('RamFillPoints')
         $this.OnPropertyChanged('RamPointCollection')
         $this.OnPropertyChanged('RamFillPointCollection')
     }
@@ -3210,6 +3910,7 @@ class SystemSummaryViewModel : System.ComponentModel.INotifyPropertyChanged {
                 $newCoreVm = [CpuCoreGraphViewModel]::new($this.CoreGraphs.Count)
                 $this.CoreGraphs.Add($newCoreVm)
             }
+            $this.UpdateCoreGridLayoutMode()
             $buildCoresNow = ($this.IsSysInfoOpen -and $this.ShowOneGraphPerCpu)
             for ($c = 0; $c -lt $coresArr.Count; $c++) {
                 $pair = $coresArr[$c]
@@ -3269,11 +3970,27 @@ class SystemSummaryViewModel : System.ComponentModel.INotifyPropertyChanged {
 
             $rxStr = if ($this.NetRxKBs -ge 1024.0) { "$(([Math]::Round($this.NetRxKBs / 1024.0, 1)).ToString('F1')) MB/s" } else { "$(([Math]::Round($this.NetRxKBs, 1)).ToString('F1')) KB/s" }
             $txStr = if ($this.NetTxKBs -ge 1024.0) { "$(([Math]::Round($this.NetTxKBs / 1024.0, 1)).ToString('F1')) MB/s" } else { "$(([Math]::Round($this.NetTxKBs, 1)).ToString('F1')) KB/s" }
-            $this.NetThroughputFormatted = "NET: v $rxStr ^ $txStr"
+            $newNetFmt = "Net: Rx $rxStr / Tx $txStr"
 
             $dTotKB = $this.DiskReadKBs + $this.DiskWriteKBs
             $dStr = if ($dTotKB -ge 1024.0) { "$(([Math]::Round($dTotKB / 1024.0, 1)).ToString('F1')) MB/s" } else { "$(([Math]::Round($dTotKB, 1)).ToString('F1')) KB/s" }
-            $this.DiskActivityFormatted = "I/O: $dStr | $([int]$this.DiskQueueDepth) IOPS"
+            $iopsVal = [int]$this.DiskQueueDepth
+            $iopsStr = "$($iopsVal.ToString('N0')) IOPS"
+            $newDiskFmt = "Disk: $dStr | $iopsStr"
+
+            $netFmtChanged  = ($this.NetThroughputFormatted -ne $newNetFmt)
+            $diskFmtChanged = ($this.DiskActivityFormatted -ne $newDiskFmt)
+            $rxCompChanged  = ($this.NetRxCompactFormatted -ne $rxStr)
+            $txCompChanged  = ($this.NetTxCompactFormatted -ne $txStr)
+            $dCompChanged   = ($this.DiskRateCompactFormatted -ne $dStr)
+            $iopsChanged    = ($this.DiskIopsCompactFormatted -ne $iopsStr)
+
+            $this.NetThroughputFormatted   = $newNetFmt
+            $this.DiskActivityFormatted    = $newDiskFmt
+            $this.NetRxCompactFormatted    = $rxStr
+            $this.NetTxCompactFormatted    = $txStr
+            $this.DiskRateCompactFormatted = $dStr
+            $this.DiskIopsCompactFormatted = $iopsStr
 
             if ($this.NetRxHistory240.Count -ge 360) { [void]$this.NetRxHistory240.Dequeue() }
             if ($this.NetTxHistory240.Count -ge 360) { [void]$this.NetTxHistory240.Dequeue() }
@@ -3295,8 +4012,12 @@ class SystemSummaryViewModel : System.ComponentModel.INotifyPropertyChanged {
             $this.OnPropertyChanged('DiskReadKBs')
             $this.OnPropertyChanged('DiskWriteKBs')
             $this.OnPropertyChanged('DiskQueueDepth')
-            $this.OnPropertyChanged('NetThroughputFormatted')
-            $this.OnPropertyChanged('DiskActivityFormatted')
+            if ($netFmtChanged)  { $this.OnPropertyChanged('NetThroughputFormatted') }
+            if ($diskFmtChanged) { $this.OnPropertyChanged('DiskActivityFormatted') }
+            if ($rxCompChanged)  { $this.OnPropertyChanged('NetRxCompactFormatted') }
+            if ($txCompChanged)  { $this.OnPropertyChanged('NetTxCompactFormatted') }
+            if ($dCompChanged)   { $this.OnPropertyChanged('DiskRateCompactFormatted') }
+            if ($iopsChanged)    { $this.OnPropertyChanged('DiskIopsCompactFormatted') }
         }
 
         # Only build the 240-point UI strings and notify System Info properties when the System Info window is open!
@@ -3511,6 +4232,17 @@ class SystemSummaryViewModel : System.ComponentModel.INotifyPropertyChanged {
         $this.TopNetCap240.Enqueue($netCap)
     }
 
+    [void] RecordTopIoSample([int]$topIoPid, [string]$topIoName, [long]$topIoReadBps, [long]$topIoWriteBps) {
+        if ($this.TopIoPid240.Count -ge 360)   { [void]$this.TopIoPid240.Dequeue() }
+        if ($this.TopIoName240.Count -ge 360)  { [void]$this.TopIoName240.Dequeue() }
+        if ($this.TopIoRead240.Count -ge 360)  { [void]$this.TopIoRead240.Dequeue() }
+        if ($this.TopIoWrite240.Count -ge 360) { [void]$this.TopIoWrite240.Dequeue() }
+        $this.TopIoPid240.Enqueue($topIoPid)
+        $this.TopIoName240.Enqueue($(if ($topIoName) { $topIoName } else { "" }))
+        $this.TopIoRead240.Enqueue($topIoReadBps)
+        $this.TopIoWrite240.Enqueue($topIoWriteBps)
+    }
+
     [string] GetGraphHoverInfo([string]$chartKey, [int]$sampleIndex, [bool]$isMini) {
         $ticksArr = $this.SampleUtcTicks240.ToArray()
         if ($ticksArr.Count -eq 0) { return "No telemetry samples available yet" }
@@ -3612,7 +4344,20 @@ class SystemSummaryViewModel : System.ComponentModel.INotifyPropertyChanged {
                 $totB = if ($idx240 -lt $iTot.Count) { [double]$iTot[$idx240] } else { 0.0 }
                 $wrtB = if ($idx240 -lt $iWrt.Count) { [double]$iWrt[$idx240] } else { 0.0 }
                 $valLine = "I/O Total: $($this.FormatRateCompact($totB)) (Write/Other: $($this.FormatRateCompact($wrtB)))"
-                $topLine = "Top: Per-process I/O delta not polled (zero-overhead mode)"
+                $pids  = $this.TopIoPid240.ToArray()
+                $names = $this.TopIoName240.ToArray()
+                $pRd   = $this.TopIoRead240.ToArray()
+                $pWr   = $this.TopIoWrite240.ToArray()
+                $tPid  = if ($idx240 -lt $pids.Count)  { $pids[$idx240] }  else { 0 }
+                $tName = if ($idx240 -lt $names.Count) { $names[$idx240] } else { "" }
+                $rdV   = if ($idx240 -lt $pRd.Count)   { [double]$pRd[$idx240] } else { 0.0 }
+                $wrV   = if ($idx240 -lt $pWr.Count)   { [double]$pWr[$idx240] } else { 0.0 }
+                if ($tPid -gt 0) {
+                    $label = if ([string]::IsNullOrWhiteSpace($tName)) { "PID $tPid" } else { "$tName (PID $tPid)" }
+                    $topLine = "Top: $label - R: $($this.FormatRateCompact($rdV)) | W: $($this.FormatRateCompact($wrV))"
+                } else {
+                    $topLine = "Top: Idle (< 1 KB/s active)"
+                }
             }
             'Net' {
                 $rxArr = $this.NetRxHistory240.ToArray()
@@ -3775,6 +4520,10 @@ class HostTabItemViewModel : System.ComponentModel.INotifyPropertyChanged {
     [string]$CloseVisibility
     [Object]$CloseVis
     [string]$LatencyText
+    [string]$FleetSummaryText
+    [Object]$FleetSummaryVis
+    [Object]$FleetSummaryBrush
+    [string]$TabToolTip
     [string]$ConnState
     [int]$Port
     [bool]$UseSSL
@@ -3838,6 +4587,10 @@ class HostTabItemViewModel : System.ComponentModel.INotifyPropertyChanged {
         $this.CloseVisibility = "Collapsed"
         $this.CloseVis        = [PSRPMThemeRegistry]::GetVisibility("Collapsed")
         $this.LatencyText     = ""
+        $this.FleetSummaryText  = ""
+        $this.FleetSummaryVis   = [PSRPMThemeRegistry]::GetVisibility("Collapsed")
+        $this.FleetSummaryBrush = [PSRPMThemeRegistry]::GetFrozenBrush("#64748B")
+        $this.TabToolTip        = $compName
         $this.EnableNetEtw    = $false
         $this.NetEtwCap       = 0
         $this.NetEtwEventsPerSec = 0
@@ -4030,4 +4783,130 @@ class HostTabItemViewModel : System.ComponentModel.INotifyPropertyChanged {
             $this.OnPropertyChanged('LatencyText')
         }
     }
+
+    [void] SetFleetSnapshot([double]$cpuPct, [double]$ramPct, [long]$ramUsedMB, [long]$ramTotalMB, [int]$procCount, [string]$errorMsg) {
+        $tsStr = (Get-Date).ToString("HH:mm:ss")
+        if (-not [string]::IsNullOrWhiteSpace($errorMsg)) {
+            $newText  = "Err"
+            $newHex   = "#DC2626"
+            $newTip   = "$($this.ComputerName) - Fleet Check ($tsStr): $errorMsg"
+        } else {
+            $newText  = ("C:{0:F0}% R:{1:F0}%" -f $cpuPct, $ramPct)
+            $newHex   = if ($cpuPct -ge 90.0 -or $ramPct -ge 90.0) { "#DC2626" } elseif ($cpuPct -ge 75.0 -or $ramPct -ge 80.0) { "#D97706" } else { "#0284C7" }
+            $usedGB   = [Math]::Round($ramUsedMB / 1024.0, 1)
+            $totGB    = [Math]::Round($ramTotalMB / 1024.0, 1)
+            $newTip   = "$($this.ComputerName) - Fleet Check ($tsStr): CPU $([Math]::Round($cpuPct,1))%, RAM $([Math]::Round($ramPct,1))% ($usedGB / $totGB GB), $procCount procs"
+        }
+        $this.FleetSummaryText  = $newText
+        $this.FleetSummaryBrush = [PSRPMThemeRegistry]::GetFrozenBrush($newHex)
+        $this.FleetSummaryVis   = [PSRPMThemeRegistry]::GetVisibility("Visible")
+        $this.TabToolTip        = $newTip
+        $this.OnPropertyChanged('FleetSummaryText')
+        $this.OnPropertyChanged('FleetSummaryBrush')
+        $this.OnPropertyChanged('FleetSummaryVis')
+        $this.OnPropertyChanged('TabToolTip')
+    }
+
+    [void] ClearFleetSnapshot() {
+        $this.FleetSummaryText = ""
+        $this.FleetSummaryVis  = [PSRPMThemeRegistry]::GetVisibility("Collapsed")
+        $this.TabToolTip       = $this.ComputerName
+        $this.OnPropertyChanged('FleetSummaryText')
+        $this.OnPropertyChanged('FleetSummaryVis')
+        $this.OnPropertyChanged('TabToolTip')
+    }
 }
+
+class PropAncestryNodeViewModel : System.ComponentModel.INotifyPropertyChanged {
+    [string]$Name
+    [int]$PID
+    [string]$CPUFormatted
+    [string]$PrivateBytesFormatted
+    [string]$MemoryFormatted
+    [bool]$IsNodeExpanded
+    [bool]$IsTargetNode
+    [string]$TargetBadgeVisibility
+    [string]$NodeFontWeight
+    [System.Collections.Generic.List[Object]]$Children
+
+    hidden [System.Collections.Generic.List[System.ComponentModel.PropertyChangedEventHandler]] $Handlers
+
+    PropAncestryNodeViewModel(
+        [string]$name,
+        [int]$procId,
+        [string]$cpuFmt,
+        [string]$privFmt,
+        [string]$memFmt,
+        [bool]$isExpanded,
+        [bool]$isTarget,
+        [System.Collections.Generic.List[Object]]$children
+    ) {
+        $this.Handlers              = [System.Collections.Generic.List[System.ComponentModel.PropertyChangedEventHandler]]::new()
+        $this.Name                  = if ($name) { $name } else { "" }
+        $this.PID                   = $procId
+        $this.CPUFormatted          = if ($cpuFmt) { $cpuFmt } else { "0.00" }
+        $this.PrivateBytesFormatted = if ($privFmt) { $privFmt } else { "" }
+        $this.MemoryFormatted       = if ($memFmt) { $memFmt } else { "" }
+        $this.IsNodeExpanded        = $isExpanded
+        $this.IsTargetNode          = $isTarget
+        $this.TargetBadgeVisibility = if ($isTarget) { "Visible" } else { "Collapsed" }
+        $this.NodeFontWeight        = if ($isTarget) { "Bold" } else { "SemiBold" }
+        $this.Children              = if ($null -ne $children) { $children } else { [System.Collections.Generic.List[Object]]::new() }
+    }
+
+    [void] add_PropertyChanged([System.ComponentModel.PropertyChangedEventHandler]$handler) {
+        if ($handler) { $this.Handlers.Add($handler) }
+    }
+
+    [void] remove_PropertyChanged([System.ComponentModel.PropertyChangedEventHandler]$handler) {
+        if ($handler) { [void]$this.Handlers.Remove($handler) }
+    }
+
+    [void] OnPropertyChanged([string]$propertyName) {
+        if ($this.Handlers.Count -eq 0) { return }
+        $eventArgs = [PSRPMThemeRegistry]::GetPropArgs($propertyName)
+        for ($i = 0; $i -lt $this.Handlers.Count; $i++) {
+            try { $this.Handlers[$i].Invoke($this, $eventArgs) } catch {}
+        }
+    }
+
+    [void] UpdateMetrics([string]$name, [string]$cpuFmt, [string]$privFmt, [string]$memFmt) {
+        $nName = if ($name) { $name } else { "" }
+        $nCpu  = if ($cpuFmt) { $cpuFmt } else { "0.00" }
+        $nPriv = if ($privFmt) { $privFmt } else { "" }
+        $nMem  = if ($memFmt) { $memFmt } else { "" }
+
+        if ($this.Name -ne $nName) {
+            $this.Name = $nName
+            $this.OnPropertyChanged('Name')
+        }
+        if ($this.CPUFormatted -ne $nCpu) {
+            $this.CPUFormatted = $nCpu
+            $this.OnPropertyChanged('CPUFormatted')
+        }
+        if ($this.PrivateBytesFormatted -ne $nPriv) {
+            $this.PrivateBytesFormatted = $nPriv
+            $this.OnPropertyChanged('PrivateBytesFormatted')
+        }
+        if ($this.MemoryFormatted -ne $nMem) {
+            $this.MemoryFormatted = $nMem
+            $this.OnPropertyChanged('MemoryFormatted')
+        }
+    }
+}
+
+# Lazy ETS ScriptProperties preserve full PowerShell/test compatibility with 0 per-tick WPF string/INPC overhead
+try {
+    Update-TypeData -TypeName 'ProcessItemViewModel' -MemberType ScriptProperty -MemberName 'ProcessHoverToolTip' -Value { $this.GetProcessHoverToolTip() } -Force
+    Update-TypeData -TypeName 'ProcessItemViewModel' -MemberType ScriptProperty -MemberName 'CpuCellToolTip'      -Value { $this.GetCpuCellToolTip() }      -Force
+    Update-TypeData -TypeName 'ProcessItemViewModel' -MemberType ScriptProperty -MemberName 'PrivateCellToolTip'  -Value { $this.GetPrivateCellToolTip() }  -Force
+    Update-TypeData -TypeName 'ProcessItemViewModel' -MemberType ScriptProperty -MemberName 'WsCellToolTip'       -Value { $this.GetWsCellToolTip() }       -Force
+    Update-TypeData -TypeName 'ProcessItemViewModel' -MemberType ScriptProperty -MemberName 'HandlesCellToolTip'  -Value { $this.GetHandlesCellToolTip() }  -Force
+
+    Update-TypeData -TypeName 'SystemSummaryViewModel' -MemberType ScriptProperty -MemberName 'CpuPoints'        -Value { $this.GetLazySparklineString('CpuPoints') }        -SecondValue { param($v) $this.SetSparklineOverride('CpuPoints', [string]$v) }        -Force
+    Update-TypeData -TypeName 'SystemSummaryViewModel' -MemberType ScriptProperty -MemberName 'CpuFillPoints'    -Value { $this.GetLazySparklineString('CpuFillPoints') }    -SecondValue { param($v) $this.SetSparklineOverride('CpuFillPoints', [string]$v) }    -Force
+    Update-TypeData -TypeName 'SystemSummaryViewModel' -MemberType ScriptProperty -MemberName 'CommitPoints'     -Value { $this.GetLazySparklineString('CommitPoints') }     -SecondValue { param($v) $this.SetSparklineOverride('CommitPoints', [string]$v) }     -Force
+    Update-TypeData -TypeName 'SystemSummaryViewModel' -MemberType ScriptProperty -MemberName 'CommitFillPoints' -Value { $this.GetLazySparklineString('CommitFillPoints') } -SecondValue { param($v) $this.SetSparklineOverride('CommitFillPoints', [string]$v) } -Force
+    Update-TypeData -TypeName 'SystemSummaryViewModel' -MemberType ScriptProperty -MemberName 'RamPoints'        -Value { $this.GetLazySparklineString('RamPoints') }        -SecondValue { param($v) $this.SetSparklineOverride('RamPoints', [string]$v) }        -Force
+    Update-TypeData -TypeName 'SystemSummaryViewModel' -MemberType ScriptProperty -MemberName 'RamFillPoints'    -Value { $this.GetLazySparklineString('RamFillPoints') }    -SecondValue { param($v) $this.SetSparklineOverride('RamFillPoints', [string]$v) }    -Force
+} catch {}

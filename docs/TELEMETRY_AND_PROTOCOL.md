@@ -58,11 +58,13 @@ Every poll returns a compact JSON dictionary (automatically GZIP-compressed and 
 | Key | Type | Frequency | Description |
 | :--- | :--- | :--- | :--- |
 | **`seq`** | `int` | Every tick | Monotonically increasing sequence number for the current session. |
-| **`sys`** | `array[8]` | Every tick | System summary tuple: `[CpuPct, RamUsedMB, RamTotalMB, TotalProcs, TotalThreads, TotalHandles, CommitUsedMB, CommitLimitMB]`. |
+| **`timelineNow`** | `int64` | Every tick | Monitored host UTC `FILETIME` timestamp used for skew-free Process Timeline bars and historical Process Lifetime calculations. |
+| **`sys`** | `array[32]` | Every tick | System summary tuple (`sys[0..31]`): `[CpuPct, RamUsedMB, RamTotalMB, TotalProcs, TotalThreads, TotalHandles, CommitUsedMB, CommitLimitMB, KernelCpuPct, CommitCurKB, CommitLimKB, CommitPeakKB, PhysTotalKB, PhysAvailKB, SysCacheKB, KernelPagedKB, KernelNonPagedKB, PageFaultDelta, PageReadDelta, PageFileWriteDelta, MappedFileWriteDelta, ContextSwitchDelta, InterruptDelta, SystemCallDelta, IoReadDelta, IoWriteDelta, IoOtherDelta, NetRxKBs, NetTxKBs, DiskReadKBs, DiskWriteKBs, DiskIops]`. |
 | **`meta`** | `array[object]` | Only on `Seq #1` or new process spawn | Static metadata objects keyed by `${PID}_${CreateTime}` so PID reuse by the Windows kernel is immediately detected as a new process. |
-| **`dyn`** | `array[tuple]` | Every tick (changed processes only) | 7-element numeric array: `[PID, CpuPct, WorkingSetBytes, PrivateBytes, Threads, Handles, StatusFlags]`. (`StatusFlags & 1` = `Suspended`). |
+| **`dyn`** | `array[tuple]` | Every tick (changed processes only) | Compact 7-element numeric array `[PID, CpuPct, WorkingSetBytes, PrivateBytes, Threads, Handles, StatusFlags]` for idle I/O/Net rows (`StatusFlags & 1` = `Suspended`), extending sparsely to 9 elements when Net ETW is active (`[..., NetRxBps, NetTxBps]`) or 12 elements when Disk I/O (`>= 1 KB/s`) or Page Faults (`>= 25/s`) are active (`[..., NetRxBps, NetTxBps, IoReadBps, IoWriteBps, PageFaultsPerSec]`). |
 | **`dead`** | `array[int]` | Only when processes exit | List of PIDs that terminated since the previous tick. |
-| **`svc`** | `array[object]` | On `Seq #1` and every `30s` | Compact service records (`n`: Name, `d`: DisplayName, `p`: Host PID, `st`: State, `sm`: StartMode, `u`: Account). |
+| **`svc`** | `array[object]` | On `Seq #1` and every `30s` | Compact service records (`n`: Name, `d`: DisplayName, `p`: Host PID, `st`: State, `sm`: StartMode including `Auto (Delayed)`, `u`: Account). |
+| **`SysOnly`** | `bool` param | On-demand (`Ctrl+F5` Fleet Check) | Stateless lightweight mode returning `{ ver, sysOnly: 1, cpu, ramPct, ramUsedMB, ramTotalMB, procs, colMs }` (`< 2 ms`, `< 180 B`) without mutating `seq`, `SentMetaKeys`, `LastDynState`, or per-process caches. |
 
 ---
 
@@ -90,7 +92,7 @@ To guarantee that long-running remote monitoring sessions never leak memory or t
 
 1. **Pre-Allocated Unmanaged Memory Buffers**:
    - `NtQuerySystemInformation(5)` writes raw kernel structures into a reusable unmanaged buffer allocated once at session initialization (`[Marshal]::AllocHGlobal(524288)`).
-   - Kernel performance metrics (`NtQuerySystemInformation(2, 8)`) use a separate reusable `8 KB` unmanaged scratch buffer (`$script:ScratchBufPtr`).
+   - Kernel performance metrics (`NtQuerySystemInformation(2, 8)`) and `ProcessCommandLineInformation` (`Class 60`) use a separate reusable `68 KB` unmanaged scratch buffer (`$script:ScratchBufPtr`) that grows dynamically on `STATUS_INFO_LENGTH_MISMATCH` / `STATUS_BUFFER_OVERFLOW`.
    - Zero per-tick heap allocations occur in unmanaged memory, avoiding LOH (Large Object Heap) fragmentation on the remote machine.
 2. **Synchronous Dead-Process Eviction**:
    - Every tick, `$currKeys` and `$currPids` are gathered from the kernel snapshot.

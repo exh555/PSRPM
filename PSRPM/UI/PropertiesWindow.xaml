@@ -120,6 +120,7 @@
         <Style TargetType="TextBox">
             <Setter Property="Background" Value="{DynamicResource BrushSurfaceBg}"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource BrushTextPrimary}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderSubtle}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="4,3"/>
@@ -134,6 +135,74 @@
             <Setter Property="Padding" Value="6,2"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
+
+        <!-- Theme-Aware ContextMenu &amp; MenuItem Styles -->
+        <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Margin" Value="24,3,4,3"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Separator">
+                        <Border Height="1" Background="{DynamicResource BrushBorderSubtle}"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <ControlTemplate x:Key="PropSubmenuItemTemplate" TargetType="MenuItem">
+            <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="2" Padding="2,4" Margin="1">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="20" SharedSizeGroup="MenuItemIconColumnGroup"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="MenuItemGestureColumnGroup"/>
+                        <ColumnDefinition Width="10"/>
+                    </Grid.ColumnDefinitions>
+                    <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" Margin="4,0,14,0"/>
+                    <TextBlock x:Name="GestureText" Grid.Column="2" Text="{TemplateBinding InputGestureText}" FontWeight="Normal" FontSize="11" Foreground="{DynamicResource BrushTextMuted}" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="12,0,4,0"/>
+                </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+                <MultiTrigger>
+                    <MultiTrigger.Conditions>
+                        <Condition Property="IsHighlighted" Value="True"/>
+                        <Condition Property="IsEnabled" Value="True"/>
+                    </MultiTrigger.Conditions>
+                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BrushMenuHover}"/>
+                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BrushBorderSubtle}"/>
+                    <Setter TargetName="GestureText" Property="Foreground" Value="{DynamicResource BrushTextSecondary}"/>
+                </MultiTrigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}"/>
+                    <Setter TargetName="GestureText" Property="Opacity" Value="0.4"/>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+        <Style TargetType="MenuItem">
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Template" Value="{StaticResource PropSubmenuItemTemplate}"/>
+        </Style>
+        <Style x:Key="ContextMenuStyle" TargetType="ContextMenu">
+            <Setter Property="Background" Value="{DynamicResource BrushMenuBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushMenuBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="2"/>
+            <Setter Property="Grid.IsSharedSizeScope" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContextMenu">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="3" Padding="{TemplateBinding Padding}">
+                            <ItemsPresenter SnapsToDevicePixels="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ContextMenu" BasedOn="{StaticResource ContextMenuStyle}"/>
 
         <!-- Segmented Horizontal TabItem Style -->
         <Style TargetType="TabItem">
@@ -380,7 +449,7 @@
                                 <TreeView.ItemContainerStyle>
                                     <Style TargetType="TreeViewItem">
                                         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                                        <Setter Property="IsExpanded" Value="{Binding IsNodeExpanded, Mode=TwoWay}"/>
+                                        <Setter Property="IsExpanded" Value="True"/>
                                         <Setter Property="IsSelected" Value="{Binding IsTargetNode, Mode=OneWay}"/>
                                         <Setter Property="Padding" Value="0"/>
                                         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -397,30 +466,10 @@
                                                             <RowDefinition Height="Auto"/>
                                                         </Grid.RowDefinitions>
 
-                                                        <!-- Vector Expander Arrow Glyph -->
-                                                        <ToggleButton x:Name="Expander" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}" ClickMode="Press" VerticalAlignment="Center" Margin="2,0,0,0">
-                                                            <ToggleButton.Style>
-                                                                <Style TargetType="ToggleButton">
-                                                                    <Setter Property="UIElement.Focusable" Value="false"/>
-                                                                    <Setter Property="FrameworkElement.Width" Value="14"/>
-                                                                    <Setter Property="FrameworkElement.Height" Value="14"/>
-                                                                    <Setter Property="Template">
-                                                                        <Setter.Value>
-                                                                            <ControlTemplate TargetType="ToggleButton">
-                                                                                <Border Width="14" Height="14" Background="Transparent">
-                                                                                    <Path x:Name="ExpandPath" Fill="{DynamicResource BrushTextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" Data="M0,0 L0,8 L6,4 Z"/>
-                                                                                </Border>
-                                                                                <ControlTemplate.Triggers>
-                                                                                    <Trigger Property="IsChecked" Value="True">
-                                                                                        <Setter TargetName="ExpandPath" Property="Data" Value="M0,2 L8,2 L4,7 Z"/>
-                                                                                    </Trigger>
-                                                                                </ControlTemplate.Triggers>
-                                                                            </ControlTemplate>
-                                                                        </Setter.Value>
-                                                                    </Setter>
-                                                                </Style>
-                                                            </ToggleButton.Style>
-                                                        </ToggleButton>
+                                                        <!-- Non-Interactive Branch Indicator (Tree is Always Expanded) -->
+                                                        <Border x:Name="BranchIndicator" Width="14" Height="14" Background="Transparent" VerticalAlignment="Center" Margin="2,0,0,0" IsHitTestVisible="False">
+                                                            <Path Fill="{DynamicResource BrushTextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" Data="M0,2 L8,2 L4,7 Z"/>
+                                                        </Border>
 
                                                         <!-- Stretched Content Host -->
                                                         <Border Grid.Column="1" x:Name="Bd" HorizontalAlignment="Stretch" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
@@ -432,7 +481,7 @@
                                                     </Grid>
                                                     <ControlTemplate.Triggers>
                                                         <Trigger Property="HasItems" Value="false">
-                                                            <Setter TargetName="Expander" Property="Visibility" Value="Hidden"/>
+                                                            <Setter TargetName="BranchIndicator" Property="Visibility" Value="Hidden"/>
                                                         </Trigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>
@@ -442,7 +491,19 @@
                                 </TreeView.ItemContainerStyle>
                                 <TreeView.ItemTemplate>
                                     <HierarchicalDataTemplate ItemsSource="{Binding Children}">
-                                        <Border Background="{Binding NodeBackground}" BorderBrush="{Binding NodeBorderBrush}" BorderThickness="1" CornerRadius="2" Padding="4,2" Margin="0,1" HorizontalAlignment="Stretch">
+                                        <Border BorderThickness="1" CornerRadius="2" Padding="4,2" Margin="0,1" HorizontalAlignment="Stretch">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="Transparent"/>
+                                                    <Setter Property="BorderBrush" Value="Transparent"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsTargetNode}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource BrushTargetNodeBg}"/>
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource BrushAccent}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
                                             <DockPanel LastChildFill="True">
                                                 <!-- Right: Formatted Tabular Metrics Columns -->
                                                 <Grid DockPanel.Dock="Right" Margin="0,0,4,0">
@@ -494,7 +555,7 @@
             <TabItem Header="Handles">
                 <DataGrid x:Name="GridPropHandles" AutomationProperties.Name="Process Open Handles Table" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeaderWidth="0" RowHeight="22" Margin="4" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" EnableRowVirtualization="True">
                     <DataGrid.ContextMenu>
-                        <ContextMenu>
+                        <ContextMenu Style="{StaticResource ContextMenuStyle}">
                             <MenuItem x:Name="CtxPropCloseHandle" Header="Close Selected Handle..." InputGestureText="Del"/>
                             <Separator/>
                             <MenuItem x:Name="CtxPropCopyHandleName" Header="Copy Object Name" InputGestureText="Ctrl+C"/>
@@ -553,7 +614,7 @@
                 <Button x:Name="BtnSuspendResume" Content="Suspend" Width="82" Height="26" Margin="0,0,6,0" ToolTip="Suspend or Resume Process" AutomationProperties.Name="Suspend or Resume Process"/>
                 <Button x:Name="BtnPropCreateDump" Content="Create Dump..." Width="105" Height="26" Margin="0,0,6,0" ToolTip="Open Minidump / Full Memory Dump menu (%SystemRoot%\Temp\PSRPM_Dumps or %LOCALAPPDATA%\PSRPM\Dumps on Target Host)" AutomationProperties.Name="Create Process Memory Dump">
                     <Button.ContextMenu>
-                        <ContextMenu>
+                        <ContextMenu Style="{StaticResource ContextMenuStyle}">
                             <MenuItem x:Name="MenuPropMiniDump" Header="Create Minidump..."/>
                             <MenuItem x:Name="MenuPropFullDump" Header="Create Full Memory Dump..."/>
                         </ContextMenu>

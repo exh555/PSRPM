@@ -19,7 +19,7 @@ Every design decision is governed by four pillars, in strict priority order:
 2. **Performance Budget (`< 0.25%` Remote CPU, `< 1.5 KB/s` Steady-State Network)**:
    - Remote per-tick collection must complete in **`2 - 10 ms`** using a single kernel transition (`NtQuerySystemInformation`).
    - Steady-state network payloads must remain **`~1.1 - 1.8 KB/s`** by transmitting only differential changes compressed with GZIP.
-   - Local workstation memory for historical graphs must remain strictly bounded (`< 20 KB` via fixed-size circular ring buffers).
+   - Local workstation memory for historical graphs must remain strictly bounded (`< 25 KB` via fixed-size 360-sample circular ring buffers).
 3. **UX & Visual Fidelity (Process Explorer Ergonomics)**:
    - Single-surface hierarchical **Tree-Grid** with pixel-snapped vector connectors (`|`, `+-`, `\-`), semantic row colors across **6 themes**, instant ancestor-preserving search, auto-flat column sorting, a lazy-loaded **7-tab Process Properties Inspector**, a live **5-tab System Information** window (`Summary`, `CPU`, `Memory`, `I/O`, `Network`), and a real-time **Audit & Network Telemetry Console**.
 4. **100% Fileless In-Memory Architecture**:

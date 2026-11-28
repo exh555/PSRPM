@@ -1,4 +1,4 @@
-# Requires -Version 5.1
+#Requires -Version 5.1
 <#
 .SYNOPSIS
     Synchronizes the project release version across all PSRPM manifests, UI views, telemetry headers, and documentation.
@@ -38,7 +38,7 @@ $psd1Content = [System.IO.File]::ReadAllText($psd1Path, $utf8NoBom)
 $psd1Content = [System.Text.RegularExpressions.Regex]::Replace($psd1Content, "ModuleVersion\s*=\s*'[^']+'", "ModuleVersion     = '$NewVersion'")
 if (-not [string]::IsNullOrWhiteSpace($ReleaseNotes)) {
     $notesBlock = "ReleaseNotes = @'`n$ReleaseNotes`n'@"
-    $psd1Content = [System.Text.RegularExpressions.Regex]::Replace($psd1Content, "ReleaseNotes\s*=\s*@'[\s\S]*?'@", $notesBlock)
+    $psd1Content = [System.Text.RegularExpressions.Regex]::Replace($psd1Content, "ReleaseNotes\s*=\s*@'[\s\S]*?'@", $notesBlock.Replace('$', '$$'))
 }
 [System.IO.File]::WriteAllText($psd1Path, $psd1Content, $utf8NoBom)
 Write-Host "  [OK] Synchronized PSRPM\PSRPM.psd1 -> v$NewVersion" -ForegroundColor Green
@@ -78,6 +78,7 @@ Write-Host "  [OK] Synchronized PSRPM\UI\HelpWindow.xaml badges -> v$NewVersion"
 $collectorPath = Join-Path $repoRoot "PSRPM\Private\DataCollector.ps1"
 $colContent = [System.IO.File]::ReadAllText($collectorPath, $utf8NoBom)
 $colContent = [System.Text.RegularExpressions.Regex]::Replace($colContent, '"colVer":"[^"]+"', "`"colVer`":`"$NewVersion`"")
+$colContent = [System.Text.RegularExpressions.Regex]::Replace($colContent, 'colVer(\s*=\s*)"[^"]+"', "colVer`$1`"$NewVersion`"")
 [System.IO.File]::WriteAllText($collectorPath, $colContent, $utf8NoBom)
 Write-Host "  [OK] Synchronized PSRPM\Private\DataCollector.ps1 colVer -> $NewVersion" -ForegroundColor Green
 

@@ -1,4 +1,4 @@
-# Requires -Version 5.1
+#Requires -Version 5.1
 # PSRPM Differential & State-Cached Telemetry Collector
 # 100% Fileless In-Memory Reflection.Emit + NtQuerySystemInformation(5)
 # Zero Disk Writes, Zero csc.exe, Zero Steady-State WMI
@@ -8,7 +8,9 @@ $script:PSRPMCollectorScriptBlock = {
         [bool]$ForceFullSync = $false,
         [bool]$EnableNetEtw = $false,
         [string]$NetEtwAction = "",
-        [bool]$SkipCompression = $false
+        [bool]$SkipCompression = $false,
+        [bool]$ReturnRawObject = $false,
+        [bool]$SysOnly = $false
     )
 
     $swCol = [System.Diagnostics.Stopwatch]::StartNew()
@@ -141,6 +143,9 @@ $script:PSRPMCollectorScriptBlock = {
         $script:LastSysIdleTicks   = 0L
         $script:LastSysKernTicks   = 0L
         $script:LastSysUserTicks   = 0L
+        $script:LastFleetIdleTicks = 0L
+        $script:LastFleetKernTicks = 0L
+        $script:LastFleetUserTicks = 0L
         $script:LastSysInterrupts  = 0L
         $script:LastCoreIdle       = [long[]]::new($script:CoreCount)
         $script:LastCoreKern       = [long[]]::new($script:CoreCount)
@@ -248,7 +253,7 @@ $script:PSRPMCollectorScriptBlock = {
         $script:SysBufPtr      = [System.Runtime.InteropServices.Marshal]::AllocHGlobal($script:SysBufSize)
         $script:SvcBufSize     = 262144 # 256 KB initial buffer for EnumServicesStatusExW
         $script:SvcBufPtr      = [System.Runtime.InteropServices.Marshal]::AllocHGlobal($script:SvcBufSize)
-        $script:ScratchBufSize = 8192
+        $script:ScratchBufSize = 69632  # 68 KB covers max 65,534-byte UNICODE_STRING command lines without truncation
         $script:ScratchBufPtr  = [System.Runtime.InteropServices.Marshal]::AllocHGlobal($script:ScratchBufSize)
         $script:ExePathSb      = [System.Text.StringBuilder]::new(1024)
 
@@ -270,6 +275,7 @@ $script:PSRPMCollectorScriptBlock = {
         # Persistent Session Caches
         $script:ProcCpuCache   = @{} # Key: "PID_CreateTime" -> long (UserTime + KernelTime in 100ns ticks)
         $script:ProcCycleCache = @{} # Key: "PID_CreateTime" -> long (CycleTime for sub-tick CPU activity)
+        $script:ProcIoCache    = @{} # Key: "PID_CreateTime" -> long[] (ReadTransferCount, WriteTransferCount, PageFaultCount)
         $script:ProcMetaCache  = @{} # Key: "PID_CreateTime" -> Hashtable static metadata
         $script:PendingMetaMap = @{} # Key: "PID_CreateTime" -> @{ sid = string; path = string } for time-budgeted deferred lookups
         $script:SentMetaKeys   = [System.Collections.Generic.HashSet[string]]::new()
@@ -278,6 +284,7 @@ $script:PSRPMCollectorScriptBlock = {
         $script:ServicePidSet  = [System.Collections.Generic.HashSet[int]]::new()
         $script:LastSvcState   = @{}
         $script:SvcStaticCache = @{} # Key: ServiceName -> @{ sm; u; dep; rev; dsc; bin } (cached 10 min)
+        $script:SvcDisplayMuiCache = @{} # Key: raw @dll,-id -> resolved MUI DisplayName
         $script:LastSvcStaticRefresh = [DateTime]::MinValue
         $script:CachedServices = $null
         $script:FileMetaCache  = @{
@@ -309,6 +316,89 @@ $script:PSRPMCollectorScriptBlock = {
         $script:CollectorInitialized = $true
     }
 
+    # 1A. Stateless Lightweight System-Only Fleet Check (Zero Differential State / SeqNumber Mutation, < 2 ms)
+    if ($SysOnly -and $script:CollectorInitialized) {
+        $is64F = ($script:PtrSize -eq 8)
+        $fRamTotalMB = 0L
+        $fRamUsedMB  = 0L
+        $fProcs      = 0
+        $perfCbF     = if ($is64F) { 104 } else { 56 }
+        [System.Runtime.InteropServices.Marshal]::WriteInt32($script:ScratchBufPtr, 0, $perfCbF)
+        if ([PSRPM.NativeCollectorV3]::GetPerformanceInfo($script:ScratchBufPtr, [uint32]$perfCbF) -ne 0) {
+            if ($is64F) {
+                $pSzF      = [System.Runtime.InteropServices.Marshal]::ReadInt64($script:ScratchBufPtr, 80)
+                $pMulKBF   = if ($pSzF -gt 0L) { [long]($pSzF / 1024L) } else { 4L }
+                $pTotKBF   = [System.Runtime.InteropServices.Marshal]::ReadInt64($script:ScratchBufPtr, 32) * $pMulKBF
+                $pAvlKBF   = [System.Runtime.InteropServices.Marshal]::ReadInt64($script:ScratchBufPtr, 40) * $pMulKBF
+                $fProcs    = [int]([long][System.Runtime.InteropServices.Marshal]::ReadInt32($script:ScratchBufPtr, 92) -band 0xFFFFFFFFL)
+            } else {
+                $pSzF      = ([long][System.Runtime.InteropServices.Marshal]::ReadInt32($script:ScratchBufPtr, 40) -band 0xFFFFFFFFL)
+                $pMulKBF   = if ($pSzF -gt 0L) { [long]($pSzF / 1024L) } else { 4L }
+                $pTotKBF   = ([long][System.Runtime.InteropServices.Marshal]::ReadInt32($script:ScratchBufPtr, 16) -band 0xFFFFFFFFL) * $pMulKBF
+                $pAvlKBF   = ([long][System.Runtime.InteropServices.Marshal]::ReadInt32($script:ScratchBufPtr, 20) -band 0xFFFFFFFFL) * $pMulKBF
+                $fProcs    = [int]([long][System.Runtime.InteropServices.Marshal]::ReadInt32($script:ScratchBufPtr, 48) -band 0xFFFFFFFFL)
+            }
+            $fRamTotalMB = [long][Math]::Round($pTotKBF / 1024.0)
+            $fRamUsedMB  = [Math]::Max(0L, $fRamTotalMB - [long][Math]::Round($pAvlKBF / 1024.0))
+        } else {
+            $gmsArgsF = [object[]]@($script:MemStatInst)
+            [void]$script:GmsMethod.Invoke($null, $gmsArgsF)
+            $msOutF      = $gmsArgsF[0]
+            $fRamTotalMB = [long][Math]::Round([long]$script:F_TotalPhys.GetValue($msOutF) / 1MB)
+            $fRamUsedMB  = [Math]::Max(0L, $fRamTotalMB - [long][Math]::Round([long]$script:F_AvailPhys.GetValue($msOutF) / 1MB))
+        }
+        $fRamPct = if ($fRamTotalMB -gt 0L) { [Math]::Round(($fRamUsedMB / [double]$fRamTotalMB) * 100.0, 1) } else { 0.0 }
+
+        $fCpuPct = 0.0
+        $sppiLenF = $script:CoreCount * 48
+        $sppiRetF = 0
+        if ($sppiLenF -le $script:ScratchBufSize -and [PSRPM.NativeCollectorV3]::NtQuerySystemInformation(8, $script:ScratchBufPtr, $sppiLenF, [ref]$sppiRetF) -eq 0) {
+            $fIdle = 0L; $fKern = 0L; $fUser = 0L
+            for ($cf = 0; $cf -lt $script:CoreCount; $cf++) {
+                $cb = $cf * 48
+                $ci = [System.Runtime.InteropServices.Marshal]::ReadInt64($script:ScratchBufPtr, $cb)
+                $ck = [System.Runtime.InteropServices.Marshal]::ReadInt64($script:ScratchBufPtr, $cb + 8)
+                $cu = [System.Runtime.InteropServices.Marshal]::ReadInt64($script:ScratchBufPtr, $cb + 16)
+                $fIdle += $ci
+                $fKern += [Math]::Max(0L, $ck - $ci)
+                $fUser += $cu
+            }
+            # Read-only reference to existing baseline if this is the first fleet check on a warm tab
+            $baseIdle = if ($script:LastFleetIdleTicks -gt 0L -or $script:LastFleetKernTicks -gt 0L) { $script:LastFleetIdleTicks } elseif ($script:HasKernelBaseline) { $script:LastSysIdleTicks } else { 0L }
+            $baseKern = if ($script:LastFleetIdleTicks -gt 0L -or $script:LastFleetKernTicks -gt 0L) { $script:LastFleetKernTicks } elseif ($script:HasKernelBaseline) { $script:LastSysKernTicks } else { 0L }
+            $baseUser = if ($script:LastFleetIdleTicks -gt 0L -or $script:LastFleetKernTicks -gt 0L) { $script:LastFleetUserTicks } elseif ($script:HasKernelBaseline) { $script:LastSysUserTicks } else { 0L }
+            if ($baseIdle -gt 0L -or $baseKern -gt 0L) {
+                $dI = [Math]::Max(0L, $fIdle - $baseIdle)
+                $dK = [Math]::Max(0L, $fKern - $baseKern)
+                $dU = [Math]::Max(0L, $fUser - $baseUser)
+                $dA = $dI + $dK + $dU
+                if ($dA -gt 0L) {
+                    $fCpuPct = [Math]::Min(100.0, [Math]::Round((($dK + $dU) / [double]$dA) * 100.0, 1))
+                }
+            }
+            $script:LastFleetIdleTicks = $fIdle
+            $script:LastFleetKernTicks = $fKern
+            $script:LastFleetUserTicks = $fUser
+        }
+
+        $swCol.Stop()
+        $fColMs = [int]$swCol.ElapsedMilliseconds
+        if ($ReturnRawObject) {
+            return @{
+                ver        = 1
+                sysOnly    = 1
+                cpu        = $fCpuPct
+                ramPct     = $fRamPct
+                ramUsedMB  = $fRamUsedMB
+                ramTotalMB = $fRamTotalMB
+                procs      = $fProcs
+                colMs      = $fColMs
+            }
+        }
+        $invF = [System.Globalization.CultureInfo]::InvariantCulture
+        return ('{"ver":1,"sysOnly":1,"cpu":' + $fCpuPct.ToString($invF) + ',"ramPct":' + $fRamPct.ToString($invF) + ',"ramUsedMB":' + $fRamUsedMB + ',"ramTotalMB":' + $fRamTotalMB + ',"procs":' + $fProcs + ',"colMs":' + $fColMs + '}')
+    }
+
     if ($ForceFullSync -and $script:CollectorInitialized) {
         $script:SentMetaKeys.Clear()
         $script:LastDynState.Clear()
@@ -320,12 +410,12 @@ $script:PSRPMCollectorScriptBlock = {
 
     # 1B. Lazy Opt-In Per-Process Network ETW Manager (0 overhead if never enabled)
     $ensureEtwConsumerType = {
-        if (-not ('PSRPM.EtwNetConsumerV1' -as [type])) {
+        if (-not ('PSRPM.EtwNetConsumerV2' -as [type])) {
             $eAsm = [AppDomain]::CurrentDomain.DefineDynamicAssembly(
-                [System.Reflection.AssemblyName]::new("PSRPMEtwNetConsumerV1Asm"),
+                [System.Reflection.AssemblyName]::new("PSRPMEtwNetConsumerV2Asm"),
                 [System.Reflection.Emit.AssemblyBuilderAccess]::Run
             )
-            $eMod = $eAsm.DefineDynamicModule("PSRPMEtwNetConsumerV1Mod")
+            $eMod = $eAsm.DefineDynamicModule("PSRPMEtwNetConsumerV2Mod")
 
             # Unmanaged Winapi callback delegate for ProcessTrace
             $delTb = $eMod.DefineType(
@@ -350,7 +440,7 @@ $script:PSRPMCollectorScriptBlock = {
             $delInv.SetImplementationFlags([System.Reflection.MethodImplAttributes]"Runtime,Managed")
             [void]$delTb.CreateType()
 
-            $etwTb = $eMod.DefineType("PSRPM.EtwNetConsumerV1", [System.Reflection.TypeAttributes]"Public,Abstract,Sealed")
+            $etwTb = $eMod.DefineType("PSRPM.EtwNetConsumerV2", [System.Reflection.TypeAttributes]"Public,Abstract,Sealed")
             $fSlotPids   = $etwTb.DefineField("SlotPids",          [int[]],  [System.Reflection.FieldAttributes]"Public,Static")
             $fSlotRx     = $etwTb.DefineField("SlotRx",            [long[]], [System.Reflection.FieldAttributes]"Public,Static")
             $fSlotTx     = $etwTb.DefineField("SlotTx",            [long[]], [System.Reflection.FieldAttributes]"Public,Static")
@@ -365,6 +455,10 @@ $script:PSRPMCollectorScriptBlock = {
             $fTotalEv    = $etwTb.DefineField("TotalEvents",       [int],    [System.Reflection.FieldAttributes]"Public,Static")
             $fTraceHnd   = $etwTb.DefineField("ActiveTraceHandle", [uint64], [System.Reflection.FieldAttributes]"Public,Static")
             $fSessName   = $etwTb.DefineField("SessionName",       [string], [System.Reflection.FieldAttributes]"Public,Static")
+            $fLastDrain  = $etwTb.DefineField("LastDrainTick64",   [long],   [System.Reflection.FieldAttributes]"Public,Static")
+            $fMaxUndr    = $etwTb.DefineField("MaxUndrainedEvents",[int],    [System.Reflection.FieldAttributes]"Public,Static")
+            $fMaxStale   = $etwTb.DefineField("MaxStaleDrainMs",   [long],   [System.Reflection.FieldAttributes]"Public,Static")
+            $fAutoTrip   = $etwTb.DefineField("AutoTripped",       [int],    [System.Reflection.FieldAttributes]"Public,Static")
 
             $dllCtor  = [System.Runtime.InteropServices.DllImportAttribute].GetConstructor([type[]]@([string]))
             $fLastErr = [System.Runtime.InteropServices.DllImportAttribute].GetField("SetLastError")
@@ -373,11 +467,11 @@ $script:PSRPMCollectorScriptBlock = {
             $fEntry   = [System.Runtime.InteropServices.DllImportAttribute].GetField("EntryPoint")
 
             $addEtwPInvoke = {
-                param($name, $retType, [type[]]$pTypes)
+                param($name, $retType, [type[]]$pTypes, [string]$dll = "advapi32.dll")
                 $mb = $etwTb.DefineMethod($name, [System.Reflection.MethodAttributes]"Public,Static,PinvokeImpl", $retType, $pTypes)
                 $mb.SetImplementationFlags([System.Reflection.MethodImplAttributes]::PreserveSig)
                 $mb.SetCustomAttribute([System.Reflection.Emit.CustomAttributeBuilder]::new(
-                    $dllCtor, @("advapi32.dll"),
+                    $dllCtor, @($dll),
                     @($fLastErr, $fCSet, $fCConv, $fEntry),
                     @([bool]$true, [System.Runtime.InteropServices.CharSet]::Unicode, [System.Runtime.InteropServices.CallingConvention]::Winapi, $name)
                 ))
@@ -390,6 +484,7 @@ $script:PSRPMCollectorScriptBlock = {
             [void](&$addEtwPInvoke "OpenTraceW"     ([uint64]) @([IntPtr]))
             $mProcTrace  = &$addEtwPInvoke "ProcessTrace" ([uint32]) @([uint64[]], [uint32], [IntPtr], [IntPtr])
             $mCloseTrace = &$addEtwPInvoke "CloseTrace"     ([uint32]) @([uint64])
+            $mGetTick64  = &$addEtwPInvoke "GetTickCount64" ([long])   @() "kernel32.dll"
 
             # Pure-IL OnProcessExit(object sender, EventArgs e) so AppDomain.ProcessExit runs with zero PowerShell runspace
             $mProcExit = $etwTb.DefineMethod("OnProcessExit", [System.Reflection.MethodAttributes]"Public,Static", [void], [type[]]@([object], [EventArgs]))
@@ -535,6 +630,7 @@ $script:PSRPMCollectorScriptBlock = {
             [void]$il.DeclareLocal([int[]])  # 10: pArr
             [void]$il.DeclareLocal([long[]]) # 11: rArr
             [void]$il.DeclareLocal([long[]]) # 12: tArr
+            [void]$il.DeclareLocal([int])    # 13: evCount
 
             $mPtrEq    = [IntPtr].GetMethod("op_Equality", [type[]]@([IntPtr], [IntPtr]))
             $mReadByte = [System.Runtime.InteropServices.Marshal].GetMethod("ReadByte",   [type[]]@([IntPtr], [int]))
@@ -566,6 +662,9 @@ $script:PSRPMCollectorScriptBlock = {
             $lblNextProbe  = $il.DefineLabel()
             $lblFound      = $il.DefineLabel()
             $lblAddTx      = $il.DefineLabel()
+            $lblCheckStale = $il.DefineLabel()
+            $lblSelfTrip   = $il.DefineLabel()
+            $lblAfterGuard = $il.DefineLabel()
 
             $tcpGuidBytes = ([Guid]"9a280ac0-c8e0-11d1-84e2-00c04fb998a2").ToByteArray()
             $udpGuidBytes = ([Guid]"bf3a50c5-a9c9-4988-a005-2df0b7c80f80").ToByteArray()
@@ -582,10 +681,54 @@ $script:PSRPMCollectorScriptBlock = {
             $il.Emit([System.Reflection.Emit.OpCodes]::Call, $mPtrEq)
             $il.Emit([System.Reflection.Emit.OpCodes]::Brtrue, $lblRet)
 
-            # Count every ETW record reaching OnEventRecord so connect/disconnect storms still trip the circuit breaker
+            # Count every ETW record reaching OnEventRecord and self-trip if undrained storm or stale orphaned WinRM session exceeds safety ceiling
             $il.Emit([System.Reflection.Emit.OpCodes]::Ldsflda, $fTotalEv)
             $il.Emit([System.Reflection.Emit.OpCodes]::Call, $mIncInt)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Stloc, 13)
+
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ldsfld, $fMaxUndr)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4_0)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ble, $lblCheckStale)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ldloc, 13)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ldsfld, $fMaxUndr)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Bgt, $lblSelfTrip)
+
+            $il.MarkLabel($lblCheckStale)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ldloc, 13)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4, 1023)
+            $il.Emit([System.Reflection.Emit.OpCodes]::And)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Brtrue, $lblAfterGuard)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ldsfld, $fLastDrain)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ldc_I8, 0L)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ble, $lblAfterGuard)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ldsfld, $fMaxStale)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ldc_I8, 0L)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ble, $lblAfterGuard)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Call, $mGetTick64)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ldsfld, $fLastDrain)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Sub)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ldsfld, $fMaxStale)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ble, $lblAfterGuard)
+
+            $il.MarkLabel($lblSelfTrip)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ldsflda, $fActive)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4_0)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Call, $mExchInt)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Brfalse, $lblRet)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4_1)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Stsfld, $fAutoTrip)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ldsfld, $fTraceHnd)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ldc_I8, 0L)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Beq, $lblRet)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ldsfld, $fTraceHnd)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ldc_I8, -1L)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Beq, $lblRet)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Ldsfld, $fTraceHnd)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Call, $mCloseTrace)
             $il.Emit([System.Reflection.Emit.OpCodes]::Pop)
+            $il.Emit([System.Reflection.Emit.OpCodes]::Br, $lblRet)
+
+            $il.MarkLabel($lblAfterGuard)
 
             # Match classic MOF + Kernel-Network opcodes:
             # TX = 10 (TCP/UDP v4), 26 (TCP/UDP v6), 42 (KernelNet UDP v4), 58 (KernelNet UDP v6)
@@ -879,6 +1022,10 @@ $script:PSRPMCollectorScriptBlock = {
             $ilD.Emit([System.Reflection.Emit.OpCodes]::Call, $mExchInt)
             $ilD.Emit([System.Reflection.Emit.OpCodes]::Stind_I4)
 
+            # Stamp LastDrainTick64 so OnEventRecord knows collector is actively polling
+            $ilD.Emit([System.Reflection.Emit.OpCodes]::Call, $mGetTick64)
+            $ilD.Emit([System.Reflection.Emit.OpCodes]::Stsfld, $fLastDrain)
+
             # Swap ActiveBank atomically, drain the quiesced previous bank, and reclaim its slots
             $ilD.Emit([System.Reflection.Emit.OpCodes]::Ldsfld, $fActiveBank)
             $ilD.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4_1)
@@ -1026,20 +1173,24 @@ $script:PSRPMCollectorScriptBlock = {
             [void]$etwTb.CreateType()
         }
 
-        if ($null -eq [PSRPM.EtwNetConsumerV1]::SlotPids) {
-            [PSRPM.EtwNetConsumerV1]::SlotPids  = [int[]]::new(4096)
-            [PSRPM.EtwNetConsumerV1]::SlotRx    = [long[]]::new(4096)
-            [PSRPM.EtwNetConsumerV1]::SlotTx    = [long[]]::new(4096)
-            [PSRPM.EtwNetConsumerV1]::SlotPids2 = [int[]]::new(4096)
-            [PSRPM.EtwNetConsumerV1]::SlotRx2   = [long[]]::new(4096)
-            [PSRPM.EtwNetConsumerV1]::SlotTx2   = [long[]]::new(4096)
-            [PSRPM.EtwNetConsumerV1]::SlotMask  = 4095
-            [PSRPM.EtwNetConsumerV1]::Active    = 0
-            [PSRPM.EtwNetConsumerV1]::ActiveBank = 0
-            [PSRPM.EtwNetConsumerV1]::InFlight0  = 0
-            [PSRPM.EtwNetConsumerV1]::InFlight1  = 0
-            [PSRPM.EtwNetConsumerV1]::TotalEvents = 0
-            [PSRPM.EtwNetConsumerV1]::ActiveTraceHandle = [uint64]::MaxValue
+        if ($null -eq [PSRPM.EtwNetConsumerV2]::SlotPids) {
+            [PSRPM.EtwNetConsumerV2]::SlotPids  = [int[]]::new(4096)
+            [PSRPM.EtwNetConsumerV2]::SlotRx    = [long[]]::new(4096)
+            [PSRPM.EtwNetConsumerV2]::SlotTx    = [long[]]::new(4096)
+            [PSRPM.EtwNetConsumerV2]::SlotPids2 = [int[]]::new(4096)
+            [PSRPM.EtwNetConsumerV2]::SlotRx2   = [long[]]::new(4096)
+            [PSRPM.EtwNetConsumerV2]::SlotTx2   = [long[]]::new(4096)
+            [PSRPM.EtwNetConsumerV2]::SlotMask  = 4095
+            [PSRPM.EtwNetConsumerV2]::Active    = 0
+            [PSRPM.EtwNetConsumerV2]::ActiveBank = 0
+            [PSRPM.EtwNetConsumerV2]::InFlight0  = 0
+            [PSRPM.EtwNetConsumerV2]::InFlight1  = 0
+            [PSRPM.EtwNetConsumerV2]::TotalEvents = 0
+            [PSRPM.EtwNetConsumerV2]::ActiveTraceHandle = [uint64]::MaxValue
+            [PSRPM.EtwNetConsumerV2]::MaxUndrainedEvents = 250000
+            [PSRPM.EtwNetConsumerV2]::MaxStaleDrainMs    = 15000L
+            [PSRPM.EtwNetConsumerV2]::AutoTripped        = 0
+            [PSRPM.EtwNetConsumerV2]::LastDrainTick64    = [PSRPM.EtwNetConsumerV2]::GetTickCount64()
         }
         if (-not $script:EtwDrainPids) {
             $script:EtwDrainPids = [int[]]::new(4096)
@@ -1050,18 +1201,18 @@ $script:PSRPMCollectorScriptBlock = {
     }
 
     $stopNetEtw = {
-        if (-not ('PSRPM.EtwNetConsumerV1' -as [type])) {
+        if (-not ('PSRPM.EtwNetConsumerV2' -as [type])) {
             $script:EtwNetActive = $false
             if ($script:EtwNetCap -eq 1) { $script:EtwNetCap = 0 }
             if ($script:EtwNetRates) { $script:EtwNetRates.Clear() }
             return
         }
-        [PSRPM.EtwNetConsumerV1]::Active = 0
+        [PSRPM.EtwNetConsumerV2]::Active = 0
 
         if ($script:EtwTraceHandle -and $script:EtwTraceHandle -ne [uint64]::MaxValue -and $script:EtwTraceHandle -ne [uint64]0) {
-            try { [void][PSRPM.EtwNetConsumerV1]::CloseTrace($script:EtwTraceHandle) } catch {}
+            try { [void][PSRPM.EtwNetConsumerV2]::CloseTrace($script:EtwTraceHandle) } catch {}
             $script:EtwTraceHandle = [uint64]::MaxValue
-            [PSRPM.EtwNetConsumerV1]::ActiveTraceHandle = [uint64]::MaxValue
+            [PSRPM.EtwNetConsumerV2]::ActiveTraceHandle = [uint64]::MaxValue
         }
 
         # Stop kernel session by handle and/or session name (EVENT_TRACE_CONTROL_STOP = 1)
@@ -1078,11 +1229,11 @@ $script:PSRPMCollectorScriptBlock = {
         [System.Runtime.InteropServices.Marshal]::WriteInt32($script:EtwPropsPtr, 108 + [IntPtr]::Size, $propBase)
 
         if ($script:EtwSessionHandle -and $script:EtwSessionHandle -ne [uint64]0) {
-            try { [void][PSRPM.EtwNetConsumerV1]::ControlTraceW($script:EtwSessionHandle, $null, $script:EtwPropsPtr, [uint32]1) } catch {}
+            try { [void][PSRPM.EtwNetConsumerV2]::ControlTraceW($script:EtwSessionHandle, $null, $script:EtwPropsPtr, [uint32]1) } catch {}
             $script:EtwSessionHandle = [uint64]0
         }
         if ($script:EtwSessionName) {
-            try { [void][PSRPM.EtwNetConsumerV1]::ControlTraceW([uint64]0, $script:EtwSessionName, $script:EtwPropsPtr, [uint32]1) } catch {}
+            try { [void][PSRPM.EtwNetConsumerV2]::ControlTraceW([uint64]0, $script:EtwSessionName, $script:EtwPropsPtr, [uint32]1) } catch {}
         }
 
         if ($script:EtwConsumerThread) {
@@ -1102,8 +1253,8 @@ $script:PSRPMCollectorScriptBlock = {
             $script:EtwPropsPtr = [IntPtr]::Zero
         }
 
-        [PSRPM.EtwNetConsumerV1]::ClearSlots()
-        [PSRPM.EtwNetConsumerV1]::TotalEvents = 0
+        [PSRPM.EtwNetConsumerV2]::ClearSlots()
+        [PSRPM.EtwNetConsumerV2]::TotalEvents = 0
         if ($script:EtwNetRates) { $script:EtwNetRates.Clear() }
         $script:EtwNetActive = $false
         $script:EtwHighRateTicks = 0
@@ -1112,11 +1263,11 @@ $script:PSRPMCollectorScriptBlock = {
 
     $startNetEtw = {
         &$ensureEtwConsumerType
-        [PSRPM.EtwNetConsumerV1]::SessionName = $script:EtwSessionName
+        [PSRPM.EtwNetConsumerV2]::SessionName = $script:EtwSessionName
         if (-not $script:EtwExitHooked) {
             $script:EtwExitHooked = $true
             try {
-                $exitDel = [Delegate]::CreateDelegate([EventHandler], ([PSRPM.EtwNetConsumerV1]).GetMethod("OnProcessExit"))
+                $exitDel = [Delegate]::CreateDelegate([EventHandler], ([PSRPM.EtwNetConsumerV2]).GetMethod("OnProcessExit"))
                 [AppDomain]::CurrentDomain.add_ProcessExit($exitDel)
             } catch {}
         }
@@ -1155,27 +1306,27 @@ $script:PSRPMCollectorScriptBlock = {
         $useSysLogger = $true
         &$initProps 0x02000100 0x00010000
         $sHandle = [uint64]0
-        $errStart = [PSRPM.EtwNetConsumerV1]::StartTraceW([ref]$sHandle, $script:EtwSessionName, $script:EtwPropsPtr)
+        $errStart = [PSRPM.EtwNetConsumerV2]::StartTraceW([ref]$sHandle, $script:EtwSessionName, $script:EtwPropsPtr)
         if ($errStart -eq 183) {
             # ERROR_ALREADY_EXISTS: stop orphan and retry once
             &$initProps 0x02000100 0x00010000
-            [void][PSRPM.EtwNetConsumerV1]::ControlTraceW([uint64]0, $script:EtwSessionName, $script:EtwPropsPtr, [uint32]1)
+            [void][PSRPM.EtwNetConsumerV2]::ControlTraceW([uint64]0, $script:EtwSessionName, $script:EtwPropsPtr, [uint32]1)
             &$initProps 0x02000100 0x00010000
             $sHandle = [uint64]0
-            $errStart = [PSRPM.EtwNetConsumerV1]::StartTraceW([ref]$sHandle, $script:EtwSessionName, $script:EtwPropsPtr)
+            $errStart = [PSRPM.EtwNetConsumerV2]::StartTraceW([ref]$sHandle, $script:EtwSessionName, $script:EtwPropsPtr)
         }
         if ($errStart -ne 0 -and $errStart -ne 5) {
             # Fallback for pre-Win8 or saturated 8-slot System Logger limit: standard real-time session + EnableTraceEx2
             $useSysLogger = $false
             &$initProps 0x00000100 0
             $sHandle = [uint64]0
-            $errStart = [PSRPM.EtwNetConsumerV1]::StartTraceW([ref]$sHandle, $script:EtwSessionName, $script:EtwPropsPtr)
+            $errStart = [PSRPM.EtwNetConsumerV2]::StartTraceW([ref]$sHandle, $script:EtwSessionName, $script:EtwPropsPtr)
             if ($errStart -eq 183) {
                 &$initProps 0x00000100 0
-                [void][PSRPM.EtwNetConsumerV1]::ControlTraceW([uint64]0, $script:EtwSessionName, $script:EtwPropsPtr, [uint32]1)
+                [void][PSRPM.EtwNetConsumerV2]::ControlTraceW([uint64]0, $script:EtwSessionName, $script:EtwPropsPtr, [uint32]1)
                 &$initProps 0x00000100 0
                 $sHandle = [uint64]0
-                $errStart = [PSRPM.EtwNetConsumerV1]::StartTraceW([ref]$sHandle, $script:EtwSessionName, $script:EtwPropsPtr)
+                $errStart = [PSRPM.EtwNetConsumerV2]::StartTraceW([ref]$sHandle, $script:EtwSessionName, $script:EtwPropsPtr)
             }
         }
 
@@ -1197,7 +1348,7 @@ $script:PSRPMCollectorScriptBlock = {
         if (-not $useSysLogger) {
             # Enable Microsoft-Windows-Kernel-Network {7dd42a49-5329-4832-8dfd-43d979153a88} on fallback session
             $netGuid = [Guid]"7dd42a49-5329-4832-8dfd-43d979153a88"
-            $errEn = [PSRPM.EtwNetConsumerV1]::EnableTraceEx2(
+            $errEn = [PSRPM.EtwNetConsumerV2]::EnableTraceEx2(
                 $script:EtwSessionHandle,
                 [ref]$netGuid,
                 [uint32]1,      # EVENT_CONTROL_CODE_ENABLE_PROVIDER
@@ -1218,7 +1369,7 @@ $script:PSRPMCollectorScriptBlock = {
         # Prepare rooted Winapi delegate for ProcessTrace
         if ($null -eq $script:EtwEventDelegate) {
             $delType = 'PSRPM.EtwEventRecordCallback' -as [type]
-            $onEvMethod = ([PSRPM.EtwNetConsumerV1]).GetMethod("OnEventRecord")
+            $onEvMethod = ([PSRPM.EtwNetConsumerV2]).GetMethod("OnEventRecord")
             $script:EtwEventDelegate = [Delegate]::CreateDelegate($delType, $onEvMethod)
         }
         $cbPtr = [System.Runtime.InteropServices.Marshal]::GetFunctionPointerForDelegate($script:EtwEventDelegate)
@@ -1236,7 +1387,7 @@ $script:PSRPMCollectorScriptBlock = {
         [System.Runtime.InteropServices.Marshal]::WriteInt32($script:EtwLogFilePtr, $offProcMode, 0x10000100) # REAL_TIME | EVENT_RECORD
         [System.Runtime.InteropServices.Marshal]::WriteIntPtr($script:EtwLogFilePtr, $offCallback, $cbPtr)
 
-        $tHandle = [PSRPM.EtwNetConsumerV1]::OpenTraceW($script:EtwLogFilePtr)
+        $tHandle = [PSRPM.EtwNetConsumerV2]::OpenTraceW($script:EtwLogFilePtr)
         $openErr = [System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
         $invTraceHnd = if ($is64) { [uint64]::MaxValue } else { [uint64]0xFFFFFFFFL }
         if ($tHandle -eq $invTraceHnd -or $tHandle -eq [uint64]0) {
@@ -1246,13 +1397,17 @@ $script:PSRPMCollectorScriptBlock = {
             return
         }
 
-        [PSRPM.EtwNetConsumerV1]::ClearSlots()
-        [PSRPM.EtwNetConsumerV1]::ActiveBank = 0
-        [PSRPM.EtwNetConsumerV1]::InFlight0  = 0
-        [PSRPM.EtwNetConsumerV1]::InFlight1  = 0
-        [PSRPM.EtwNetConsumerV1]::TotalEvents = 0
-        [PSRPM.EtwNetConsumerV1]::Active = 1
-        [PSRPM.EtwNetConsumerV1]::ActiveTraceHandle = $tHandle
+        [PSRPM.EtwNetConsumerV2]::ClearSlots()
+        [PSRPM.EtwNetConsumerV2]::ActiveBank = 0
+        [PSRPM.EtwNetConsumerV2]::InFlight0  = 0
+        [PSRPM.EtwNetConsumerV2]::InFlight1  = 0
+        [PSRPM.EtwNetConsumerV2]::TotalEvents = 0
+        [PSRPM.EtwNetConsumerV2]::AutoTripped = 0
+        [PSRPM.EtwNetConsumerV2]::MaxUndrainedEvents = 250000
+        [PSRPM.EtwNetConsumerV2]::MaxStaleDrainMs    = 30000L
+        [PSRPM.EtwNetConsumerV2]::LastDrainTick64    = [PSRPM.EtwNetConsumerV2]::GetTickCount64()
+        [PSRPM.EtwNetConsumerV2]::Active = 1
+        [PSRPM.EtwNetConsumerV2]::ActiveTraceHandle = $tHandle
         $script:EtwTraceHandle = $tHandle
         $script:EtwNetActive = $true
         $script:EtwNetCap = 1
@@ -1260,14 +1415,14 @@ $script:PSRPMCollectorScriptBlock = {
         $script:EtwHighRateTicks = 0
         $script:EtwLastDrainTicks = [DateTime]::UtcNow.Ticks
 
-        $ts = [System.Threading.ThreadStart]::CreateDelegate([System.Threading.ThreadStart], ([PSRPM.EtwNetConsumerV1]).GetMethod("TraceThreadMain"))
+        $ts = [System.Threading.ThreadStart]::CreateDelegate([System.Threading.ThreadStart], ([PSRPM.EtwNetConsumerV2]).GetMethod("TraceThreadMain"))
         $script:EtwConsumerThread = [System.Threading.Thread]::new($ts)
         $script:EtwConsumerThread.IsBackground = $true
         $script:EtwConsumerThread.Name = "PSRPM_ETW_Net"
         $script:EtwConsumerThread.Start()
 
         [System.Threading.Thread]::Sleep(15)
-        $tsErr = [PSRPM.EtwNetConsumerV1]::LastTraceStatus
+        $tsErr = [PSRPM.EtwNetConsumerV2]::LastTraceStatus
         if ((-not $script:EtwConsumerThread.IsAlive) -and $tsErr -ne 0 -and $tsErr -ne 1223) {
             &$stopNetEtw
             $script:EtwLastErr = "ProcessTrace=$tsErr"
@@ -1314,6 +1469,7 @@ $script:PSRPMCollectorScriptBlock = {
         }
         if ($script:ProcCpuCache)   { $script:ProcCpuCache.Clear() }
         if ($script:ProcCycleCache) { $script:ProcCycleCache.Clear() }
+        if ($script:ProcIoCache)    { $script:ProcIoCache.Clear() }
         if ($script:ProcMetaCache)  { $script:ProcMetaCache.Clear() }
         if ($script:PendingMetaMap) { $script:PendingMetaMap.Clear() }
         if ($script:SentMetaKeys)   { $script:SentMetaKeys.Clear() }
@@ -1321,6 +1477,7 @@ $script:PSRPMCollectorScriptBlock = {
         if ($script:ActivePidToKey) { $script:ActivePidToKey.Clear() }
         if ($script:LastSvcState)   { $script:LastSvcState.Clear() }
         if ($script:SvcStaticCache) { $script:SvcStaticCache.Clear() }
+        if ($script:SvcDisplayMuiCache) { $script:SvcDisplayMuiCache.Clear() }
         if ($script:FileMetaCache)  { $script:FileMetaCache.Clear() }
         if ($script:SidCache)       { $script:SidCache.Clear() }
         $script:CachedServices = $null
@@ -1374,6 +1531,12 @@ $script:PSRPMCollectorScriptBlock = {
     $nowUtc          = [DateTime]::UtcNow
 
     try {
+        if ([bool][AppDomain]::CurrentDomain.GetData("PSRPM_ForceSvcStaticRefresh")) {
+            [AppDomain]::CurrentDomain.SetData("PSRPM_ForceSvcStaticRefresh", $false)
+            $script:LastSvcStaticRefresh = [DateTime]::MinValue
+            $script:LastSvcRefresh       = [DateTime]::MinValue
+            $script:LastSvcState.Clear()
+        }
         if ([bool][AppDomain]::CurrentDomain.GetData("PSRPM_ForceSvcRefresh")) {
             [AppDomain]::CurrentDomain.SetData("PSRPM_ForceSvcRefresh", $false)
             $script:LastSvcRefresh = [DateTime]::MinValue
@@ -1417,9 +1580,10 @@ $script:PSRPMCollectorScriptBlock = {
                                     }
                                 }
 
-                                $startVal = $sKey.GetValue("Start")
+                                $startVal   = $sKey.GetValue("Start")
+                                $delayedVal = $sKey.GetValue("DelayedAutostart")
                                 $sm = switch ($startVal) {
-                                    2 { "Auto" }
+                                    2 { if ($null -ne $delayedVal -and [int]$delayedVal -eq 1) { "Auto (Delayed)" } else { "Auto" } }
                                     3 { "Manual" }
                                     4 { "Disabled" }
                                     0 { "Boot" }
@@ -1529,9 +1693,16 @@ $script:PSRPMCollectorScriptBlock = {
                         $sDisp = if ($pDisp -ne [IntPtr]::Zero) { [System.Runtime.InteropServices.Marshal]::PtrToStringUni($pDisp) } else { $sName }
                         if ([string]::IsNullOrWhiteSpace($sDisp)) { $sDisp = $sName }
                         if ($sDisp.StartsWith("@")) {
-                            $dispMuiSb = [System.Text.StringBuilder]::new(512)
-                            if ([PSRPM.NativeMuiV1]::SHLoadIndirectString($sDisp, $dispMuiSb, [uint32]512, [IntPtr]::Zero) -eq 0 -and $dispMuiSb.Length -gt 0) {
-                                $sDisp = $dispMuiSb.ToString()
+                            if ($script:SvcDisplayMuiCache.ContainsKey($sDisp)) {
+                                $sDisp = $script:SvcDisplayMuiCache[$sDisp]
+                            } else {
+                                $rawDispKey = $sDisp
+                                $dispMuiSb = [System.Text.StringBuilder]::new(512)
+                                if ([PSRPM.NativeMuiV1]::SHLoadIndirectString($sDisp, $dispMuiSb, [uint32]512, [IntPtr]::Zero) -eq 0 -and $dispMuiSb.Length -gt 0) {
+                                    $sDisp = $dispMuiSb.ToString()
+                                }
+                                if ($script:SvcDisplayMuiCache.Count -ge 2048) { $script:SvcDisplayMuiCache.Clear() }
+                                $script:SvcDisplayMuiCache[$rawDispKey] = $sDisp
                             }
                         }
 
@@ -1618,11 +1789,12 @@ $script:PSRPMCollectorScriptBlock = {
     $nowTicks = [DateTime]::UtcNow.Ticks
     $wallDeltaTicks = $nowTicks - $script:LastSnapTicks
     if ($wallDeltaTicks -le 0L) { $wallDeltaTicks = 10000000L } # 1s fallback in 100ns units
+    $wallDeltaSec = [Math]::Max(0.1, [double]$wallDeltaTicks / 10000000.0)
     $totalCapacityTicks = [double]($wallDeltaTicks * $script:CoreCount)
 
     # 1C. Opt-In Kernel Network ETW Drain & 25k ev/s Circuit Breaker
     $netEvRate = 0
-    if ($script:EtwNetActive -and ('PSRPM.EtwNetConsumerV1' -as [type])) {
+    if ($script:EtwNetActive -and ('PSRPM.EtwNetConsumerV2' -as [type])) {
         $etwDeltaTicks = $nowTicks - $script:EtwLastDrainTicks
         if ($etwDeltaTicks -le 0L) { $etwDeltaTicks = $wallDeltaTicks }
         $etwDtSec = [double]$etwDeltaTicks / 10000000.0
@@ -1630,13 +1802,13 @@ $script:PSRPMCollectorScriptBlock = {
         $script:EtwLastDrainTicks = $nowTicks
 
         $totalEv = 0
-        $drainedCount = [PSRPM.EtwNetConsumerV1]::DrainAndReset(
+        $drainedCount = [PSRPM.EtwNetConsumerV2]::DrainAndReset(
             $script:EtwDrainPids, $script:EtwDrainRx, $script:EtwDrainTx, [ref]$totalEv
         )
         $netEvRate = [int][Math]::Round([double]$totalEv / $etwDtSec)
 
-        # Circuit breaker: immediate spike >50k/s OR 2 consecutive ticks >25k/s -> auto-pause
-        $tripBreaker = $false
+        # Circuit breaker: native IL watchdog self-trip OR immediate spike >50k/s OR 2 consecutive ticks >25k/s -> auto-pause
+        $tripBreaker = ([PSRPM.EtwNetConsumerV2]::AutoTripped -ne 0)
         if ($netEvRate -gt 50000) {
             $tripBreaker = $true
         } elseif ($netEvRate -gt 25000) {
@@ -1663,7 +1835,7 @@ $script:PSRPMCollectorScriptBlock = {
                 }
             }
             if ($drainedCount -gt 2048) {
-                [PSRPM.EtwNetConsumerV1]::ClearSlots()
+                [PSRPM.EtwNetConsumerV2]::ClearSlots()
             }
         }
     }
@@ -1698,6 +1870,8 @@ $script:PSRPMCollectorScriptBlock = {
     $currPids     = [System.Collections.Generic.HashSet[int]]::new()
     $newMetaList  = [System.Collections.Generic.List[Object]]::new()
     $dynDeltaList = [System.Collections.Generic.List[string]]::new()
+    $dynRawList   = $null
+    if ($ReturnRawObject) { $dynRawList = [System.Collections.Generic.List[Object]]::new() }
 
     $totalProcs   = 0
     $totalThreads = 0
@@ -1715,6 +1889,9 @@ $script:PSRPMCollectorScriptBlock = {
     $offSession   = if ($is64) { 100 } else { 80 }
     $offWsBytes   = if ($is64) { 144 } else { 104 } # Fixed: x86 WorkingSetSize is at offset 104
     $offPrivBytes = if ($is64) { 184 } else { 132 }
+    $offPfCount   = if ($is64) { 128 } else { 96 }
+    $offIoRead    = if ($is64) { 232 } else { 160 }
+    $offIoWrite   = if ($is64) { 240 } else { 168 }
     $spiSize      = if ($is64) { 256 } else { 184 }
     $stiSize      = if ($is64) { 80 }  else { 64 }
     $offThState   = if ($is64) { 68 }  else { 52 }
@@ -1753,6 +1930,29 @@ $script:PSRPMCollectorScriptBlock = {
             $basePrio  = [System.Runtime.InteropServices.Marshal]::ReadInt32($curPtr, $offBasePrio)
             $wsBytes   = if ($is64) { [System.Runtime.InteropServices.Marshal]::ReadInt64($curPtr, $offWsBytes) } else { ([long][System.Runtime.InteropServices.Marshal]::ReadInt32($curPtr, $offWsBytes) -band 0xFFFFFFFFL) }
             $privBytes = if ($is64) { [System.Runtime.InteropServices.Marshal]::ReadInt64($curPtr, $offPrivBytes) } else { ([long][System.Runtime.InteropServices.Marshal]::ReadInt32($curPtr, $offPrivBytes) -band 0xFFFFFFFFL) }
+            $curPfCnt  = ([long][System.Runtime.InteropServices.Marshal]::ReadInt32($curPtr, $offPfCount) -band 0xFFFFFFFFL)
+            $curIoRead = [System.Runtime.InteropServices.Marshal]::ReadInt64($curPtr, $offIoRead)
+            $curIoWr   = [System.Runtime.InteropServices.Marshal]::ReadInt64($curPtr, $offIoWrite)
+
+            $ioReadBps  = 0L
+            $ioWriteBps = 0L
+            $pfRate     = 0L
+            if ($script:ProcIoCache.ContainsKey($compKey)) {
+                $prevIo = $script:ProcIoCache[$compKey]
+                if ($curIoRead -gt $prevIo[0]) {
+                    $rRate = [long][Math]::Round(($curIoRead - $prevIo[0]) / $wallDeltaSec)
+                    if ($rRate -ge 1024L) { $ioReadBps = $rRate }
+                }
+                if ($curIoWr -gt $prevIo[1]) {
+                    $wRate = [long][Math]::Round(($curIoWr - $prevIo[1]) / $wallDeltaSec)
+                    if ($wRate -ge 1024L) { $ioWriteBps = $wRate }
+                }
+                if ($curPfCnt -ge $prevIo[2]) {
+                    $pRate = [long][Math]::Round(($curPfCnt - $prevIo[2]) / $wallDeltaSec)
+                    if ($pRate -ge 25L) { $pfRate = $pRate }
+                }
+            }
+            $script:ProcIoCache[$compKey] = [long[]]@($curIoRead, $curIoWr, $curPfCnt)
 
             $totalThreads += $numThreads
             $totalHandles += $handles
@@ -1805,7 +2005,7 @@ $script:PSRPMCollectorScriptBlock = {
 
             # 3. Static Metadata Enrichment (Executed ONLY ONCE when a new PID+CreateTime spawns; slow SID/FileVersionInfo time-budgeted)
             if (-not $script:ProcMetaCache.ContainsKey($compKey)) {
-                $nameLen = [System.Runtime.InteropServices.Marshal]::ReadInt16($curPtr, 56)
+                $nameLen = ([int][System.Runtime.InteropServices.Marshal]::ReadInt16($curPtr, 56) -band 0xFFFF)
                 $namePtr = [System.Runtime.InteropServices.Marshal]::ReadIntPtr($curPtr, $offNamePtr)
                 $pName   = if ($namePtr -ne [IntPtr]::Zero -and $nameLen -gt 0) {
                     [System.Runtime.InteropServices.Marshal]::PtrToStringUni($namePtr, [int]($nameLen / 2))
@@ -1841,10 +2041,21 @@ $script:PSRPMCollectorScriptBlock = {
                                 $exePath = $script:ExePathSb.ToString()
                             }
 
-                            # B. Command Line via NtQueryInformationProcess(ProcessCommandLineInformation = 60)
+                            # B. Command Line via NtQueryInformationProcess(ProcessCommandLineInformation = 60, up to 68 KB buffer)
                             $cmdRet = 0
-                            if ([PSRPM.NativeCollectorV3]::NtQueryInformationProcess($hProc, 60, $script:ScratchBufPtr, 8192, [ref]$cmdRet) -eq 0) {
-                                $cLen = [System.Runtime.InteropServices.Marshal]::ReadInt16($script:ScratchBufPtr, 0)
+                            $cmdQSt = [PSRPM.NativeCollectorV3]::NtQueryInformationProcess($hProc, 60, $script:ScratchBufPtr, $script:ScratchBufSize, [ref]$cmdRet)
+                            if (($cmdQSt -eq -1073741820 -or $cmdQSt -eq -2147483643) -and $cmdRet -gt $script:ScratchBufSize -and $cmdRet -le 131072) {
+                                $newScrPtr = [IntPtr]::Zero
+                                try {
+                                    $newScrPtr = [System.Runtime.InteropServices.Marshal]::AllocHGlobal($cmdRet + 512)
+                                    [System.Runtime.InteropServices.Marshal]::FreeHGlobal($script:ScratchBufPtr)
+                                    $script:ScratchBufPtr  = $newScrPtr
+                                    $script:ScratchBufSize = $cmdRet + 512
+                                    $cmdQSt = [PSRPM.NativeCollectorV3]::NtQueryInformationProcess($hProc, 60, $script:ScratchBufPtr, $script:ScratchBufSize, [ref]$cmdRet)
+                                } catch {}
+                            }
+                            if ($cmdQSt -eq 0) {
+                                $cLen = ([int][System.Runtime.InteropServices.Marshal]::ReadInt16($script:ScratchBufPtr, 0) -band 0xFFFF)
                                 $cPtr = [System.Runtime.InteropServices.Marshal]::ReadIntPtr($script:ScratchBufPtr, $script:PtrSize)
                                 if ($cPtr -ne [IntPtr]::Zero -and $cLen -gt 0) {
                                     $cmdLine = [System.Runtime.InteropServices.Marshal]::PtrToStringUni($cPtr, [int]($cLen / 2))
@@ -2032,7 +2243,7 @@ $script:PSRPMCollectorScriptBlock = {
             }
 
             # 4. Differential Dynamic State Comparison
-            # Only emit dynamic row if CPU, WorkingSet (>4KB), PrivateBytes (>4KB), Threads, Handles, Status (or Net when ETW active) changed
+            # Only emit dynamic row if CPU, WorkingSet (>4KB), PrivateBytes (>4KB), Threads, Handles, Status, Net (ETW), or Disk I/O / PF changed
             $rxBps = 0L
             $txBps = 0L
             if ($etwRateActive -and $script:EtwNetRates.ContainsKey($pidVal)) {
@@ -2041,9 +2252,18 @@ $script:PSRPMCollectorScriptBlock = {
                 $txBps = $nr[1]
             }
 
-            $emitDyn = $true
+            $hasIoNow = ($ioReadBps -gt 0L -or $ioWriteBps -gt 0L -or $pfRate -gt 0L)
+            $prevIoR  = 0L
+            $prevIoW  = 0L
+            $prevPfR  = 0L
+            $emitDyn  = $true
             if ($script:LastDynState.ContainsKey($compKey)) {
                 $prev = $script:LastDynState[$compKey]
+                if ($prev.Count -ge 11) {
+                    $prevIoR = $prev[8]
+                    $prevIoW = $prev[9]
+                    $prevPfR = $prev[10]
+                }
                 $baseUnchanged = (
                     $prev[0] -eq $cpuPct -and
                     [Math]::Abs($wsBytes - $prev[1]) -lt 4096L -and
@@ -2052,9 +2272,17 @@ $script:PSRPMCollectorScriptBlock = {
                     $prev[4] -eq $handles -and
                     $prev[5] -eq $statusFlags
                 )
-                if ($baseUnchanged) {
+                $ioUnchanged = (
+                    (($prevIoR -eq 0L) -eq ($ioReadBps -eq 0L)) -and
+                    (($prevIoW -eq 0L) -eq ($ioWriteBps -eq 0L)) -and
+                    (($prevPfR -eq 0L) -eq ($pfRate -eq 0L)) -and
+                    [Math]::Abs($ioReadBps - $prevIoR) -lt 4096L -and
+                    [Math]::Abs($ioWriteBps - $prevIoW) -lt 4096L -and
+                    [Math]::Abs($pfRate - $prevPfR) -lt 25L
+                )
+                if ($baseUnchanged -and $ioUnchanged) {
                     if (-not $etwRateActive) {
-                        if ($prev.Count -eq 6) { $emitDyn = $false }
+                        if ($prev.Count -eq 6 -or ($prev.Count -ge 11 -and $prev[6] -eq 0L -and $prev[7] -eq 0L)) { $emitDyn = $false }
                     } else {
                         if ($prev.Count -ge 8) {
                             $prevRx = $prev[6]
@@ -2071,13 +2299,31 @@ $script:PSRPMCollectorScriptBlock = {
                 }
             }
             if ($emitDyn) {
-                $cpuStr = $cpuPct.ToString([System.Globalization.CultureInfo]::InvariantCulture)
-                if ($etwRateActive) {
+                $emitIoTail = $hasIoNow -or ($prevIoR -gt 0L) -or ($prevIoW -gt 0L) -or ($prevPfR -gt 0L)
+                if ($emitIoTail) {
+                    $script:LastDynState[$compKey] = @($cpuPct, $wsBytes, $privBytes, $numThreads, $handles, $statusFlags, $rxBps, $txBps, $ioReadBps, $ioWriteBps, $pfRate)
+                    if ($ReturnRawObject) {
+                        $dynRawList.Add([Object[]]@($pidVal, $cpuPct, $wsBytes, $privBytes, $numThreads, $handles, $statusFlags, $rxBps, $txBps, $ioReadBps, $ioWriteBps, $pfRate))
+                    } else {
+                        $cpuStr = $cpuPct.ToString([System.Globalization.CultureInfo]::InvariantCulture)
+                        $dynDeltaList.Add("[$pidVal,$cpuStr,$wsBytes,$privBytes,$numThreads,$handles,$statusFlags,$rxBps,$txBps,$ioReadBps,$ioWriteBps,$pfRate]")
+                    }
+                } elseif ($etwRateActive) {
                     $script:LastDynState[$compKey] = @($cpuPct, $wsBytes, $privBytes, $numThreads, $handles, $statusFlags, $rxBps, $txBps)
-                    $dynDeltaList.Add("[$pidVal,$cpuStr,$wsBytes,$privBytes,$numThreads,$handles,$statusFlags,$rxBps,$txBps]")
+                    if ($ReturnRawObject) {
+                        $dynRawList.Add([Object[]]@($pidVal, $cpuPct, $wsBytes, $privBytes, $numThreads, $handles, $statusFlags, $rxBps, $txBps))
+                    } else {
+                        $cpuStr = $cpuPct.ToString([System.Globalization.CultureInfo]::InvariantCulture)
+                        $dynDeltaList.Add("[$pidVal,$cpuStr,$wsBytes,$privBytes,$numThreads,$handles,$statusFlags,$rxBps,$txBps]")
+                    }
                 } else {
                     $script:LastDynState[$compKey] = @($cpuPct, $wsBytes, $privBytes, $numThreads, $handles, $statusFlags)
-                    $dynDeltaList.Add("[$pidVal,$cpuStr,$wsBytes,$privBytes,$numThreads,$handles,$statusFlags]")
+                    if ($ReturnRawObject) {
+                        $dynRawList.Add([Object[]]@($pidVal, $cpuPct, $wsBytes, $privBytes, $numThreads, $handles, $statusFlags))
+                    } else {
+                        $cpuStr = $cpuPct.ToString([System.Globalization.CultureInfo]::InvariantCulture)
+                        $dynDeltaList.Add("[$pidVal,$cpuStr,$wsBytes,$privBytes,$numThreads,$handles,$statusFlags]")
+                    }
                 }
             }
         }
@@ -2095,6 +2341,7 @@ $script:PSRPMCollectorScriptBlock = {
     foreach ($sk in $staleKeys) {
         $script:ProcCpuCache.Remove($sk)
         $script:ProcCycleCache.Remove($sk)
+        $script:ProcIoCache.Remove($sk)
         $script:ProcMetaCache.Remove($sk)
         $script:PendingMetaMap.Remove($sk)
         $script:LastDynState.Remove($sk)
@@ -2179,6 +2426,8 @@ $script:PSRPMCollectorScriptBlock = {
     $kernelCpu = 0.0
     $intrDelta = 0L
     $coreTuples = [System.Collections.Generic.List[string]]::new()
+    $coreRawList = $null
+    if ($ReturnRawObject) { $coreRawList = [System.Collections.Generic.List[Object]]::new() }
     $inv = [System.Globalization.CultureInfo]::InvariantCulture
 
     # A. SystemProcessorPerformanceInformation (Class 8: 48 bytes per logical CPU)
@@ -2225,7 +2474,11 @@ $script:PSRPMCollectorScriptBlock = {
             $script:LastCoreIdle[$c] = $cIdle
             $script:LastCoreKern[$c] = $cKern
             $script:LastCoreUser[$c] = $cUser
-            $coreTuples.Add("[$($coreTotPct.ToString($inv)),$($coreKernPct.ToString($inv))]")
+            if ($ReturnRawObject) {
+                $coreRawList.Add([double[]]@($coreTotPct, $coreKernPct))
+            } else {
+                $coreTuples.Add("[$($coreTotPct.ToString($inv)),$($coreKernPct.ToString($inv))]")
+            }
         }
 
         if ($script:HasKernelBaseline) {
@@ -2365,27 +2618,60 @@ $script:PSRPMCollectorScriptBlock = {
 
     $script:LastSnapTicks = $nowTicks
 
+    $swCol.Stop()
+    $colMs        = [int]$swCol.ElapsedMilliseconds
+    $metaPendCnt  = $script:PendingMetaMap.Count
+    $isFullNum    = if ($script:SeqNumber -eq 1 -or $ForceFullSync) { 1 } else { 0 }
+    $timelineNowFt = [DateTime]::UtcNow.ToFileTimeUtc()
+
+    if ($ReturnRawObject) {
+        $outObj = @{
+            ver         = 1
+            colVer      = "2.0.0"
+            seq         = $script:SeqNumber
+            full        = $isFullNum
+            timelineNow = $timelineNowFt
+            colMs       = $colMs
+            svcMs       = $svcMs
+            svcFull     = $svcFullNum
+            metaPend    = $metaPendCnt
+            sys         = [Object[]]@($systemCpu, $ramUsedMB, $ramTotalMB, $totalProcs, $totalThreads, $totalHandles, $commitUsedMB, $commitLimitMB, $kernelCpu, $commitCurKB, $commitLimKB, $commitPeakKB, $physTotalKB, $physAvailKB, $sysCacheKB, $kernelPagedKB, $kernelNonPagedKB, $pfDelta, $prDelta, $pfwDelta, $mfwDelta, $csDelta, $intrDelta, $scDelta, $ioReadDelta, $ioWriteDelta, $ioOtherDelta, $netRxKBs, $netTxKBs, $diskReadKBs, $diskWriteKBs, $diskQueueDepth)
+            cores       = $coreRawList
+            hw          = if ($isFullNum -eq 1) { $script:CachedHwInfo } else { $null }
+            dead        = $deadPids
+            meta        = $newMetaList
+            svc         = $servicesPayload
+            svcDead     = $deadSvcNames
+            dyn         = $dynRawList
+        }
+        if ($script:EtwNetCap -ne 0 -or $script:EtwLastSentCap -ne 0) {
+            $outObj['netCap'] = $script:EtwNetCap
+            $outObj['netEv']  = $netEvRate
+            if ($script:EtwNetCap -ge 2 -and -not [string]::IsNullOrEmpty($script:EtwLastErr)) {
+                $outObj['netErr'] = [string]$script:EtwLastErr
+            }
+            $script:EtwLastSentCap = $script:EtwNetCap
+        }
+        return $outObj
+    }
+
     # 7. Fast Compact JSON Construction + GZip Compression
     $jss = if ($script:Jss) { $script:Jss } else {
         Add-Type -AssemblyName System.Web.Extensions -ErrorAction SilentlyContinue
         [System.Web.Script.Serialization.JavaScriptSerializer]::new()
     }
 
-    $sysCpuStr  = $systemCpu.ToString($inv)
-    $kernCpuStr = $kernelCpu.ToString($inv)
-    $isFullNum  = if ($script:SeqNumber -eq 1 -or $ForceFullSync) { 1 } else { 0 }
-    $hwJson     = if ($isFullNum -eq 1) { $jss.Serialize($script:CachedHwInfo) } else { 'null' }
+    $sysCpuStr   = $systemCpu.ToString($inv)
+    $kernCpuStr  = $kernelCpu.ToString($inv)
+    $hwJson      = if ($isFullNum -eq 1) { $jss.Serialize($script:CachedHwInfo) } else { 'null' }
     $metaJson    = if ($newMetaList.Count -gt 0) { $jss.Serialize($newMetaList) } else { '[]' }
     $svcJson     = if ($null -ne $servicesPayload) { $jss.Serialize($servicesPayload) } else { 'null' }
     $svcDeadJson = if ($deadSvcNames.Count -gt 0) { $jss.Serialize($deadSvcNames) } else { '[]' }
 
-    $swCol.Stop()
-    $colMs        = [int]$swCol.ElapsedMilliseconds
-    $metaPendCnt  = $script:PendingMetaMap.Count
-
     $sb = [System.Text.StringBuilder]::new(8192)
-    [void]$sb.Append('{"ver":1,"colVer":"1.18.0","seq":').Append($script:SeqNumber)
+    [void]$sb.Append('{"ver":1,"colVer":"2.0.0","seq":').Append($script:SeqNumber)
     [void]$sb.Append(',"full":').Append($isFullNum)
+    [void]$sb.Append(',"timelineNow":').Append($timelineNowFt.ToString($inv))
     [void]$sb.Append(',"colMs":').Append($colMs)
     [void]$sb.Append(',"svcMs":').Append($svcMs)
     [void]$sb.Append(',"svcFull":').Append($svcFullNum)

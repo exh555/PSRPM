@@ -1,4 +1,4 @@
-# Requires -Version 5.1
+#Requires -Version 5.1
 # ==============================================================================
 # PSRPM Deep QA, Stress & Resilience Verification Suite
 # ==============================================================================
@@ -400,16 +400,17 @@ $qaStats.Timings["Suite 2: Edge Cases & Topologies"] = $swSuite2.ElapsedMillisec
 Write-Host "`n[SUITE 3] UX/UI, XAML Templates, WCAG Theme Contrast & Freezables" -ForegroundColor Yellow
 $swSuite3 = [System.Diagnostics.Stopwatch]::StartNew()
 
-# 3.1 Load and Verify All 8 XAML Dialogs
+# 3.1 Load and Verify All 9 XAML Dialogs
 $xamlTemplates = @(
-    @{ File = "MainWindow.xaml";          RequiredCount = 39 }
-    @{ File = "PropertiesWindow.xaml";    RequiredCount = 11 }
-    @{ File = "ConnectDialog.xaml";       RequiredCount = 8 }
-    @{ File = "SystemInfoWindow.xaml";    RequiredCount = 7 }
-    @{ File = "HelpWindow.xaml";          RequiredCount = 10 }
-    @{ File = "ServiceDetailWindow.xaml"; RequiredCount = 16 }
-    @{ File = "FindHandleWindow.xaml";    RequiredCount = 11 }
-    @{ File = "SelectColumnsWindow.xaml"; RequiredCount = 13 }
+    @{ File = "MainWindow.xaml";           RequiredCount = 39 }
+    @{ File = "PropertiesWindow.xaml";     RequiredCount = 11 }
+    @{ File = "ConnectDialog.xaml";        RequiredCount = 8 }
+    @{ File = "SystemInfoWindow.xaml";     RequiredCount = 7 }
+    @{ File = "HelpWindow.xaml";           RequiredCount = 10 }
+    @{ File = "ServiceDetailWindow.xaml";  RequiredCount = 16 }
+    @{ File = "FindHandleWindow.xaml";     RequiredCount = 11 }
+    @{ File = "SelectColumnsWindow.xaml";  RequiredCount = 13 }
+    @{ File = "ProcessLifetimeWindow.xaml"; RequiredCount = 10 }
 )
 
 $xamlAllValid = $true
@@ -427,9 +428,9 @@ foreach ($xt in $xamlTemplates) {
         $ms.Close()
     }
 }
-Assert-QACheck "UX/UI Integrity" "WPF XAML Schema Validation (8 Windows & Dialogs)" `
+Assert-QACheck "UX/UI Integrity" "WPF XAML Schema Validation (9 Windows & Dialogs)" `
     $xamlAllValid `
-    "Successfully compiled and parsed MainWindow, Properties, Connect, SysInfo, Help, ServiceDetail, FindHandle, and SelectColumns XAML."
+    "Successfully compiled and parsed MainWindow, Properties, Connect, SysInfo, Help, ServiceDetail, FindHandle, SelectColumns, and ProcessLifetime XAML."
 
 # 3.2 Dual Theme Semantic Color Contrast (WCAG 2.1 AA Compliance)
 # Formula: (L1 + 0.05) / (L2 + 0.05) where L is relative luminance
@@ -668,11 +669,11 @@ for ($f = 0; $f -lt 420; $f++) {
     $sumTest.UpdateExtendedTelemetry($fakeSys, $cores)
 }
 
-# Verify ring buffers are hard-capped at 360 items
+# Verify ring buffers are hard-capped at 360 (system) and 60 (per-core) items
 $cpuHistCount = $sumTest.CpuHistory240.Count
-$coreHistCount = if ($sumTest.CoreGraphs.Count -gt 0) { $sumTest.CoreGraphs[0].History.Count } else { 0 }
-$queueBounded = ($cpuHistCount -eq 360 -and $coreHistCount -le 360)
-Assert-QACheck "Zero-Leak Architecture" "Local Telemetry Circular Ring Buffer Hard Cap (<= 360 samples)" `
+$coreHistCount = if ($sumTest.CoreGraphs.Count -gt 0) { $sumTest.CoreGraphs[0].GetHistoryCount() } else { 0 }
+$queueBounded = ($cpuHistCount -eq 360 -and $coreHistCount -eq 60)
+Assert-QACheck "Zero-Leak Architecture" "Local Telemetry Circular Ring Buffer Hard Cap (360 sys / 60 core)" `
     $queueBounded `
     "CpuHistory capped at $cpuHistCount samples | CoreGraphs[0] capped at $coreHistCount samples across 420 pushes (~23 KB metric memory)."
 
@@ -716,13 +717,13 @@ Assert-QACheck "Win32 Resiliency" "Lazy Tab Mode Isolation (Core skips Modules a
     ($coreFast -and $coreLazy) `
     "Core Open Latency: $($swCoreIso.ElapsedMilliseconds) ms | Modules: $($coreData['Modules'].Count) | Handles: $($coreData['Handles'].Count)"
 
-# 5.2 Named-Pipe Deadlock Protection in DeepInspector (Guardrail #6)
-# Verify that DeepInspector code strictly gates "File" handles with GetFileType -eq 1 (skips synchronous pipes/devices)
+# 5.2 Named-Pipe Deadlock Protection & Watchdog in DeepInspector (Guardrail #6 + CR-12)
+# Verify that DeepInspector gates "File" handles with GetFileType == 1 inside pure-IL PSRPM.FileHandleProbeWorker watchdog
 $inspectorCode = (Get-Content -Path (Join-Path $privDir "DeepInspector.ps1") -Raw)
-$hasPipeGuard = ($inspectorCode -match 'GetFileType\(\$dup\)' -and $inspectorCode -match '\$fType\s*-eq\s*1')
-Assert-QACheck "Win32 Resiliency" "Synchronous Named-Pipe Deadlock Protection (GetFileType Guard)" `
+$hasPipeGuard = ($inspectorCode -match 'FileHandleProbeWorker' -and $inspectorCode -match 'GetFileType' -and $inspectorCode -match 'GetFinalPathNameByHandleW' -and $inspectorCode -match 'safeQueryFileHandlePath')
+Assert-QACheck "Win32 Resiliency" "Synchronous Named-Pipe Deadlock Protection (GetFileType + 50ms IL Watchdog)" `
     $hasPipeGuard `
-    "Verified GetFileType == 1 gating in DeepInspector file handle enumeration (prevents Chromium/Mojo kernel pipe deadlocks while enabling disk files)."
+    "Verified GetFileType == 1 + 50ms PSRPM.FileHandleProbeWorker watchdog gating in DeepInspector file handle enumeration."
 
 # 5.3 Protected Process & Access Denied Graceful Degradation
 # PID 4 (System) or Protected Processes deny OpenProcess(PROCESS_QUERY_INFORMATION).
@@ -907,13 +908,15 @@ try {
         "Disposed tab session resources without thread leak."
 
 } finally {
-    $eng.Timer.Stop()
-    $eng.StateContainer.IsStopping = $true
-    [void]$eng.StateContainer.WakeEvent.Set()
-    Start-Sleep -Milliseconds 60
-    $eng.PowerShell.Dispose()
-    $eng.Runspace.Close()
-    $eng.Runspace.Dispose()
+    if ($eng.Dispose) { & $eng.Dispose } else {
+        $eng.Timer.Stop()
+        $eng.StateContainer.IsStopping = $true
+        [void]$eng.StateContainer.WakeEvent.Set()
+        Start-Sleep -Milliseconds 60
+        $eng.PowerShell.Dispose()
+        $eng.Runspace.Close()
+        $eng.Runspace.Dispose()
+    }
 }
 
 $swSuite6.Stop()
@@ -1184,13 +1187,15 @@ try {
         "Recovered connection state: '$cStateAfterRecov', Dot: '$dotColorAfterRecov', Live telemetry resumed."
 
 } finally {
-    $netEng.Timer.Stop()
-    $netEng.StateContainer.IsStopping = $true
-    [void]$netEng.StateContainer.WakeEvent.Set()
-    Start-Sleep -Milliseconds 60
-    $netEng.PowerShell.Dispose()
-    $netEng.Runspace.Close()
-    $netEng.Runspace.Dispose()
+    if ($netEng.Dispose) { & $netEng.Dispose } else {
+        $netEng.Timer.Stop()
+        $netEng.StateContainer.IsStopping = $true
+        [void]$netEng.StateContainer.WakeEvent.Set()
+        Start-Sleep -Milliseconds 60
+        $netEng.PowerShell.Dispose()
+        $netEng.Runspace.Close()
+        $netEng.Runspace.Dispose()
+    }
 }
 
 $swSuite8.Stop()

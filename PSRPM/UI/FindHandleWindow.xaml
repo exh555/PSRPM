@@ -22,6 +22,10 @@
         <SolidColorBrush x:Key="BrushRowHover" Color="#F1F5F9"/>
         <SolidColorBrush x:Key="BrushRowSelectedBg" Color="#006CBE"/>
         <SolidColorBrush x:Key="BrushRowSelectedFg" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="BrushMenuBg" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="BrushMenuBorder" Color="#CBD5E1"/>
+        <SolidColorBrush x:Key="BrushMenuHover" Color="#F1F5F9"/>
+        <SolidColorBrush x:Key="BrushAccent" Color="#0369A1"/>
 
         <Style x:Key="RightTabularText" TargetType="TextBlock">
             <Setter Property="TextAlignment" Value="Right"/>
@@ -51,6 +55,77 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="CaretBrush" Value="{DynamicResource BrushTextPrimary}"/>
+        </Style>
+
+        <!-- Theme-Aware ContextMenu &amp; MenuItem Styles -->
+        <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Margin" Value="24,3,4,3"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Separator">
+                        <Border Height="1" Background="{DynamicResource BrushBorderSubtle}"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <ControlTemplate x:Key="FindSubmenuItemTemplate" TargetType="MenuItem">
+            <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="2" Padding="2,4" Margin="1">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="20" SharedSizeGroup="MenuItemIconColumnGroup"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="MenuItemGestureColumnGroup"/>
+                        <ColumnDefinition Width="10"/>
+                    </Grid.ColumnDefinitions>
+                    <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" Margin="4,0,14,0"/>
+                    <TextBlock x:Name="GestureText" Grid.Column="2" Text="{TemplateBinding InputGestureText}" FontWeight="Normal" FontSize="11" Foreground="{DynamicResource BrushTextMuted}" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="12,0,4,0"/>
+                </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+                <MultiTrigger>
+                    <MultiTrigger.Conditions>
+                        <Condition Property="IsHighlighted" Value="True"/>
+                        <Condition Property="IsEnabled" Value="True"/>
+                    </MultiTrigger.Conditions>
+                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BrushMenuHover}"/>
+                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BrushBorderSubtle}"/>
+                    <Setter TargetName="GestureText" Property="Foreground" Value="{DynamicResource BrushTextSecondary}"/>
+                </MultiTrigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}"/>
+                    <Setter TargetName="GestureText" Property="Opacity" Value="0.4"/>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+        <Style TargetType="MenuItem">
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Template" Value="{StaticResource FindSubmenuItemTemplate}"/>
+        </Style>
+        <Style x:Key="ContextMenuStyle" TargetType="ContextMenu">
+            <Setter Property="Background" Value="{DynamicResource BrushMenuBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushMenuBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="2"/>
+            <Setter Property="Grid.IsSharedSizeScope" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContextMenu">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="3" Padding="{TemplateBinding Padding}">
+                            <ItemsPresenter SnapsToDevicePixels="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ContextMenu" BasedOn="{StaticResource ContextMenuStyle}"/>
     </Window.Resources>
 
     <Grid Margin="10">
@@ -147,7 +222,7 @@
                 <DataGridTextColumn Header="Object Name / Path" Binding="{Binding Name}" Width="*" ElementStyle="{StaticResource EllipsisCellText}"/>
             </DataGrid.Columns>
             <DataGrid.ContextMenu>
-                <ContextMenu>
+                <ContextMenu Style="{StaticResource ContextMenuStyle}">
                     <MenuItem x:Name="CtxCloseHandle" Header="Close Selected Handle..." InputGestureText="Del"/>
                     <MenuItem x:Name="CtxGoToProcess" Header="Go to Process in Tree" InputGestureText="Enter" FontWeight="Bold"/>
                     <Separator/>
@@ -157,11 +232,13 @@
         </DataGrid>
 
         <!-- Bottom Action Strip -->
-        <DockPanel Grid.Row="2" Margin="0,8,0,0">
-            <Button x:Name="BtnCloseHandle" DockPanel.Dock="Left" Content="Close Selected Handle" Style="{StaticResource ActionButtonStyle}" ToolTip="Forcibly close the selected handle in the target process (Del)" AutomationProperties.Name="Close Selected Handle"/>
-            <Button x:Name="BtnGoToProcess" DockPanel.Dock="Left" Content="Go to Process in Tree" Style="{StaticResource ActionButtonStyle}" ToolTip="Select this process in the main process tree (Enter)" AutomationProperties.Name="Go to Process in Tree"/>
-            <Button x:Name="BtnCopyPath" DockPanel.Dock="Left" Content="Copy Object Path" Style="{StaticResource ActionButtonStyle}" ToolTip="Copy selected object path to clipboard (Ctrl+C)" AutomationProperties.Name="Copy Object Path"/>
-            <Button x:Name="BtnCloseDlg" DockPanel.Dock="Right" Content="Close" Width="75" Style="{StaticResource ActionButtonStyle}" AutomationProperties.Name="Close Find Handle Window"/>
+        <DockPanel Grid.Row="2" Margin="0,8,0,0" LastChildFill="True">
+            <Button x:Name="BtnCloseDlg" DockPanel.Dock="Right" Content="Close" Width="75" VerticalAlignment="Top" Style="{StaticResource ActionButtonStyle}" AutomationProperties.Name="Close Find Handle Window"/>
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="BtnCloseHandle" Content="Close Selected Handle" Margin="0,1,6,1" Style="{StaticResource ActionButtonStyle}" ToolTip="Forcibly close the selected handle in the target process (Del)" AutomationProperties.Name="Close Selected Handle"/>
+                <Button x:Name="BtnGoToProcess" Content="Go to Process in Tree" Margin="0,1,6,1" Style="{StaticResource ActionButtonStyle}" ToolTip="Select this process in the main process tree (Enter)" AutomationProperties.Name="Go to Process in Tree"/>
+                <Button x:Name="BtnCopyPath" Content="Copy Object Path" Margin="0,1,6,1" Style="{StaticResource ActionButtonStyle}" ToolTip="Copy selected object path to clipboard (Ctrl+C)" AutomationProperties.Name="Copy Object Path"/>
+            </WrapPanel>
         </DockPanel>
     </Grid>
 </Window>

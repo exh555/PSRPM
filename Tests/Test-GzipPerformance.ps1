@@ -1,4 +1,4 @@
-# Requires -Version 5.1
+#Requires -Version 5.1
 <#
 .SYNOPSIS
     Standalone benchmark and verification test for PSRPM GZIP telemetry performance on client and remote target.

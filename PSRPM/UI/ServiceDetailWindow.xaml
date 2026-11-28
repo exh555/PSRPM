@@ -116,6 +116,22 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+
+        <Style TargetType="TextBox">
+            <Setter Property="CaretBrush" Value="{DynamicResource BrushTextPrimary}"/>
+        </Style>
+
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Background" Value="{DynamicResource BrushSurfaceBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}"/>
+            <Setter Property="Padding" Value="6,3"/>
+            <Style.Triggers>
+                <Trigger Property="IsHighlighted" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource BrushRowSelectedBg}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource BrushRowSelectedFg}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
 
     <Grid Margin="14">
@@ -176,7 +192,16 @@
                                 <TextBox Grid.Row="0" Grid.Column="1" x:Name="TxtDlgPath" AutomationProperties.Name="Service Executable Path" IsReadOnly="True" Padding="5,3" Margin="0,5" BorderBrush="{DynamicResource BrushBorderSubtle}" Background="Transparent" Foreground="{DynamicResource BrushTextPrimary}"/>
 
                                 <TextBlock Grid.Row="1" Grid.Column="0" Text="Startup Type:" Foreground="{DynamicResource BrushTextMuted}" VerticalAlignment="Center" Margin="0,5"/>
-                                <TextBox Grid.Row="1" Grid.Column="1" x:Name="TxtDlgStartup" AutomationProperties.Name="Service Startup Type" IsReadOnly="True" Padding="5,3" Margin="0,5" BorderBrush="{DynamicResource BrushBorderSubtle}" Background="Transparent" Foreground="{DynamicResource BrushTextPrimary}"/>
+                                <DockPanel Grid.Row="1" Grid.Column="1" Margin="0,5">
+                                    <Button x:Name="BtnDlgApplyStartup" DockPanel.Dock="Right" Content="Apply" AutomationProperties.Name="Apply Service Startup Type" Padding="10,2" Margin="6,0,0,0" IsEnabled="False" Style="{StaticResource DialogButtonStyle}"/>
+                                    <ComboBox x:Name="CmbDlgStartup" AutomationProperties.Name="Edit Service Startup Type" Padding="6,3" VerticalContentAlignment="Center" Background="{DynamicResource BrushSurfaceBg}" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushBorderSubtle}">
+                                        <ComboBoxItem Content="Auto"/>
+                                        <ComboBoxItem Content="Auto (Delayed)"/>
+                                        <ComboBoxItem Content="Manual"/>
+                                        <ComboBoxItem Content="Disabled"/>
+                                    </ComboBox>
+                                    <TextBox x:Name="TxtDlgStartup" AutomationProperties.Name="Service Startup Type" IsReadOnly="True" Visibility="Collapsed"/>
+                                </DockPanel>
 
                                 <TextBlock Grid.Row="2" Grid.Column="0" Text="Log On As:" Foreground="{DynamicResource BrushTextMuted}" VerticalAlignment="Center" Margin="0,5"/>
                                 <TextBox Grid.Row="2" Grid.Column="1" x:Name="TxtDlgAccount" AutomationProperties.Name="Service Log On Account" IsReadOnly="True" Padding="5,3" Margin="0,5" BorderBrush="{DynamicResource BrushBorderSubtle}" Background="Transparent" Foreground="{DynamicResource BrushTextPrimary}"/>
@@ -313,16 +338,73 @@
                     </GroupBox>
                 </Grid>
             </TabItem>
+
+            <!-- Tab 3: Failure Recovery Actions (Lazy Loaded On-Demand) -->
+            <TabItem x:Name="TabSvcRecovery" Header="Recovery">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="10">
+                    <StackPanel>
+                        <TextBlock x:Name="TxtRecStatus" Text="Select this tab to inspect and edit service failure recovery actions." FontSize="11" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,8" TextWrapping="Wrap"/>
+                        <GroupBox Header="Failure Actions (On Service Crash)" BorderBrush="{DynamicResource BrushBorderSubtle}" Padding="10,8" Margin="0,0,0,10">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="165"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="First failure:" Foreground="{DynamicResource BrushTextMuted}" VerticalAlignment="Center" Margin="0,5"/>
+                                <ComboBox x:Name="CmbRecFirst" Grid.Row="0" Grid.Column="1" AutomationProperties.Name="First Failure Action" Margin="0,4" Padding="6,3" Background="{DynamicResource BrushSurfaceBg}" Foreground="{DynamicResource BrushTextPrimary}">
+                                    <ComboBoxItem Content="Take No Action" Tag="0"/>
+                                    <ComboBoxItem Content="Restart the Service" Tag="1"/>
+                                    <ComboBoxItem Content="Run a Program" Tag="3"/>
+                                    <ComboBoxItem Content="Restart the Computer" Tag="2"/>
+                                </ComboBox>
+
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="Second failure:" Foreground="{DynamicResource BrushTextMuted}" VerticalAlignment="Center" Margin="0,5"/>
+                                <ComboBox x:Name="CmbRecSecond" Grid.Row="1" Grid.Column="1" AutomationProperties.Name="Second Failure Action" Margin="0,4" Padding="6,3" Background="{DynamicResource BrushSurfaceBg}" Foreground="{DynamicResource BrushTextPrimary}">
+                                    <ComboBoxItem Content="Take No Action" Tag="0"/>
+                                    <ComboBoxItem Content="Restart the Service" Tag="1"/>
+                                    <ComboBoxItem Content="Run a Program" Tag="3"/>
+                                    <ComboBoxItem Content="Restart the Computer" Tag="2"/>
+                                </ComboBox>
+
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Subsequent failures:" Foreground="{DynamicResource BrushTextMuted}" VerticalAlignment="Center" Margin="0,5"/>
+                                <ComboBox x:Name="CmbRecSubseq" Grid.Row="2" Grid.Column="1" AutomationProperties.Name="Subsequent Failures Action" Margin="0,4" Padding="6,3" Background="{DynamicResource BrushSurfaceBg}" Foreground="{DynamicResource BrushTextPrimary}">
+                                    <ComboBoxItem Content="Take No Action" Tag="0"/>
+                                    <ComboBoxItem Content="Restart the Service" Tag="1"/>
+                                    <ComboBoxItem Content="Run a Program" Tag="3"/>
+                                    <ComboBoxItem Content="Restart the Computer" Tag="2"/>
+                                </ComboBox>
+
+                                <TextBlock Grid.Row="3" Grid.Column="0" Text="Reset fail count after (days):" Foreground="{DynamicResource BrushTextMuted}" VerticalAlignment="Center" Margin="0,5"/>
+                                <TextBox x:Name="TxtRecResetDays" Grid.Row="3" Grid.Column="1" AutomationProperties.Name="Reset Fail Count Days" Width="90" HorizontalAlignment="Left" Text="0" Padding="5,3" Margin="0,4" Background="{DynamicResource BrushSurfaceBg}" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushBorderSubtle}"/>
+
+                                <TextBlock Grid.Row="4" Grid.Column="0" Text="Restart service after (min):" Foreground="{DynamicResource BrushTextMuted}" VerticalAlignment="Center" Margin="0,5"/>
+                                <TextBox x:Name="TxtRecDelayMin" Grid.Row="4" Grid.Column="1" AutomationProperties.Name="Restart Service Delay Minutes" Width="90" HorizontalAlignment="Left" Text="1" Padding="5,3" Margin="0,4" Background="{DynamicResource BrushSurfaceBg}" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushBorderSubtle}"/>
+                            </Grid>
+                        </GroupBox>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button x:Name="BtnDlgApplyRecovery" Content="Apply Recovery Settings" AutomationProperties.Name="Apply Service Recovery Settings" IsEnabled="False" Style="{StaticResource DialogButtonStyle}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
         </TabControl>
 
         <!-- Bottom Action Buttons -->
-        <DockPanel Grid.Row="2">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                <Button x:Name="BtnDlgStart" Content="Start Service" AutomationProperties.Name="Start Service" Style="{StaticResource DialogButtonStyle}"/>
-                <Button x:Name="BtnDlgStop" Content="Stop Service" AutomationProperties.Name="Stop Service" Style="{StaticResource DialogButtonStyle}"/>
-                <Button x:Name="BtnDlgRestart" Content="Restart Service" AutomationProperties.Name="Restart Service" Style="{StaticResource DialogButtonStyle}"/>
-            </StackPanel>
-            <Button x:Name="BtnDlgClose" DockPanel.Dock="Right" Content="Close" AutomationProperties.Name="Close Service Details" Width="80" Height="26" IsCancel="True" HorizontalAlignment="Right" Margin="0" Style="{StaticResource DialogButtonStyle}"/>
+        <DockPanel Grid.Row="2" LastChildFill="True">
+            <Button x:Name="BtnDlgClose" DockPanel.Dock="Right" Content="Close" AutomationProperties.Name="Close Service Details" Width="80" Height="26" IsCancel="True" VerticalAlignment="Top" Margin="6,1,0,1" Style="{StaticResource DialogButtonStyle}"/>
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="BtnDlgStart" Content="Start Service" AutomationProperties.Name="Start Service" Margin="0,1,6,1" Style="{StaticResource DialogButtonStyle}"/>
+                <Button x:Name="BtnDlgStop" Content="Stop Service" AutomationProperties.Name="Stop Service" Margin="0,1,6,1" Style="{StaticResource DialogButtonStyle}"/>
+                <Button x:Name="BtnDlgRestart" Content="Restart Service" AutomationProperties.Name="Restart Service" Margin="0,1,6,1" Style="{StaticResource DialogButtonStyle}"/>
+            </WrapPanel>
         </DockPanel>
     </Grid>
 </Window>

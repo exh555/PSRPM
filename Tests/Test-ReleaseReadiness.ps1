@@ -1,4 +1,4 @@
-# Requires -Version 5.1
+#Requires -Version 5.1
 # Test-ReleaseReadiness.ps1 - Validates that PSRPM is fully documented, synchronized, and ready for publication
 
 $ErrorActionPreference = "Stop"

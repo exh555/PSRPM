@@ -177,14 +177,11 @@
         <Border Grid.Row="0" Background="{DynamicResource BrushToolbarBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" CornerRadius="4" Padding="12,10" Margin="0,0,0,10">
             <DockPanel>
                 <Border DockPanel.Dock="Right" Background="{DynamicResource BrushBadgeBg}" CornerRadius="3" Padding="8,3" VerticalAlignment="Center">
-                    <TextBlock x:Name="TxtHeaderBadge" Text="v1.18.0" Foreground="{DynamicResource BrushBadgeFg}" FontSize="11" FontWeight="Bold"/>
+                    <TextBlock x:Name="TxtHeaderBadge" Text="v2.0.0" Foreground="{DynamicResource BrushBadgeFg}" FontSize="11" FontWeight="Bold"/>
                 </Border>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <!-- Tachometer Vector Icon -->
-                    <Grid Width="28" Height="28" Margin="0,0,10,0" VerticalAlignment="Center">
-                        <Path Data="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4A8,8 0 0,1 20,12C20,14.4 18.9,16.5 17.2,17.9L15.8,16.5C17.2,15.3 18,13.7 18,12A6,6 0 0,0 12,6A6,6 0 0,0 6,12C6,13.7 6.8,15.3 8.2,16.5L6.8,17.9C5.1,16.5 4,14.4 4,12A8,8 0 0,1 12,4M12,8A4,4 0 0,0 8,12C8,13.1 8.5,14.1 9.3,14.7L13.4,10.6C13.2,10.2 13,9.8 13,9.4A1.4,1.4 0 0,1 14.4,8C14.8,8 15.2,8.2 15.6,8.4L17,7C15.6,5.8 13.9,5 12,5V8Z"
-                              Fill="{DynamicResource BrushAccent}" Stretch="Uniform"/>
-                    </Grid>
+                    <!-- PSRPM App Logo -->
+                    <Image x:Name="ImgHelpHeaderIcon" Width="28" Height="28" Margin="0,0,10,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" Stretch="Uniform"/>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="PSRPM - PowerShell Remote Process Manager" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource BrushTextPrimary}"/>
                         <TextBlock Text="Sysinternals Process Explorer Ergonomics over Fileless WinRM &amp; Local PowerShell" Foreground="{DynamicResource BrushTextSecondary}" FontSize="11" Margin="0,1,0,0"/>
@@ -221,6 +218,7 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
 
                                 <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+T" Style="{StaticResource KeyBadgeText}"/></Border>
@@ -244,23 +242,26 @@
                                 <Border Grid.Row="6" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+I" Style="{StaticResource KeyBadgeText}"/></Border>
                                 <TextBlock Grid.Row="6" Grid.Column="1" Text="Open 5-Tab System Information window (Summary, CPU, Memory, I/O, Network)" Style="{StaticResource ShortcutDescText}"/>
 
-                                <Border Grid.Row="7" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+L" Style="{StaticResource KeyBadgeText}"/></Border>
-                                <TextBlock Grid.Row="7" Grid.Column="1" Text="Toggle bottom Audit Trail &amp; Network Telemetry Console pane" Style="{StaticResource ShortcutDescText}"/>
+                                <Border Grid.Row="7" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+Shift+L" Style="{StaticResource KeyBadgeText}"/></Border>
+                                <TextBlock Grid.Row="7" Grid.Column="1" Text="Open modeless Process Lifetime Tree window (live &amp; exited history, Focus Subtree, CSV/JSON export)" Style="{StaticResource ShortcutDescText}"/>
 
-                                <Border Grid.Row="8" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+Shift+N" Style="{StaticResource KeyBadgeText}"/></Border>
-                                <TextBlock Grid.Row="8" Grid.Column="1" Text="Toggle opt-in Per-Process Kernel Network Monitoring (ETW)" Style="{StaticResource ShortcutDescText}"/>
+                                <Border Grid.Row="8" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+L" Style="{StaticResource KeyBadgeText}"/></Border>
+                                <TextBlock Grid.Row="8" Grid.Column="1" Text="Toggle bottom Audit Trail &amp; Network Telemetry Console pane" Style="{StaticResource ShortcutDescText}"/>
 
-                                <Border Grid.Row="9" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+D" Style="{StaticResource KeyBadgeText}"/></Border>
-                                <TextBlock Grid.Row="9" Grid.Column="1" Text="Cycle through themes: Clean Light, Dark Mode, Tokyo Night, Tokyo Night Light, Classic, and High-Contrast" Style="{StaticResource ShortcutDescText}"/>
+                                <Border Grid.Row="9" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+Shift+N" Style="{StaticResource KeyBadgeText}"/></Border>
+                                <TextBlock Grid.Row="9" Grid.Column="1" Text="Toggle opt-in Per-Process Kernel Network Monitoring (ETW)" Style="{StaticResource ShortcutDescText}"/>
 
-                                <Border Grid.Row="10" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+Shift+C" Style="{StaticResource KeyBadgeText}"/></Border>
-                                <TextBlock Grid.Row="10" Grid.Column="1" Text="Toggle Compact Density mode (14px ultra-compact rows, slim toolbar &amp; headers, auto-hidden single-host tab strip)" Style="{StaticResource ShortcutDescText}"/>
+                                <Border Grid.Row="10" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+D" Style="{StaticResource KeyBadgeText}"/></Border>
+                                <TextBlock Grid.Row="10" Grid.Column="1" Text="Cycle through themes: Clean Light, Dark Mode, Tokyo Night, Tokyo Night Light, Classic, and High-Contrast" Style="{StaticResource ShortcutDescText}"/>
 
-                                <Border Grid.Row="11" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+Shift+M" Style="{StaticResource KeyBadgeText}"/></Border>
-                                <TextBlock Grid.Row="11" Grid.Column="1" Text="Toggle Mini Monitor mode (chromeless pinned always-on-top widget with live CPU/RAM HUD)" Style="{StaticResource ShortcutDescText}"/>
+                                <Border Grid.Row="11" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+Shift+C" Style="{StaticResource KeyBadgeText}"/></Border>
+                                <TextBlock Grid.Row="11" Grid.Column="1" Text="Toggle Compact Density mode (16px compact rows, slim toolbar &amp; headers, auto-hidden single-host tab strip)" Style="{StaticResource ShortcutDescText}"/>
 
-                                <Border Grid.Row="12" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl++ / - / 0" Style="{StaticResource KeyBadgeText}"/></Border>
-                                <TextBlock Grid.Row="12" Grid.Column="1" Text="Scale UI zoom up/down (75%, 100%, 125%, 150%, 175%, 200%) or reset to 100%" Style="{StaticResource ShortcutDescText}"/>
+                                <Border Grid.Row="12" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+Shift+M" Style="{StaticResource KeyBadgeText}"/></Border>
+                                <TextBlock Grid.Row="12" Grid.Column="1" Text="Toggle Mini Monitor mode (chromeless pinned always-on-top widget with live CPU/RAM HUD)" Style="{StaticResource ShortcutDescText}"/>
+
+                                <Border Grid.Row="13" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl++ / - / 0" Style="{StaticResource KeyBadgeText}"/></Border>
+                                <TextBlock Grid.Row="13" Grid.Column="1" Text="Scale UI zoom up/down (75%, 100%, 125%, 150%, 175%, 200%) or reset to 100%" Style="{StaticResource ShortcutDescText}"/>
                             </Grid>
                         </Border>
 
@@ -327,27 +328,35 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
 
                                 <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+K" Style="{StaticResource KeyBadgeText}"/></Border>
-                                <TextBlock Grid.Row="0" Grid.Column="1" Text="Open Connect modal to switch the active host target or switch to Local mode" Style="{StaticResource ShortcutDescText}"/>
+                                <TextBlock Grid.Row="0" Grid.Column="1" Text="Open Connect modal to switch the active host target, pick Recent/Saved Groups, or run WinRM Diagnostics" Style="{StaticResource ShortcutDescText}"/>
 
                                 <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+Shift+K" Style="{StaticResource KeyBadgeText}"/></Border>
                                 <TextBlock Grid.Row="1" Grid.Column="1" Text="Open Connect modal in 'New Tab' mode (keep current target warm in standby)" Style="{StaticResource ShortcutDescText}"/>
 
-                                <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+W" Style="{StaticResource KeyBadgeText}"/></Border>
-                                <TextBlock Grid.Row="2" Grid.Column="1" Text="Close the current host session tab and switch to the nearest tab" Style="{StaticResource ShortcutDescText}"/>
+                                <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+F5" Style="{StaticResource KeyBadgeText}"/></Border>
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="One-shot Fleet Check across all warm host tabs (preserves 0 KB/s standby)" Style="{StaticResource ShortcutDescText}"/>
 
-                                <Border Grid.Row="3" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+Tab" Style="{StaticResource KeyBadgeText}"/></Border>
-                                <TextBlock Grid.Row="3" Grid.Column="1" Text="Cycle forward to next open host session tab (&lt; 5ms in-place swap)" Style="{StaticResource ShortcutDescText}"/>
+                                <Border Grid.Row="3" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+Shift+P" Style="{StaticResource KeyBadgeText}"/></Border>
+                                <TextBlock Grid.Row="3" Grid.Column="1" Text="Open external interactive PowerShell console connected to the active host (Enter-PSSession)" Style="{StaticResource ShortcutDescText}"/>
 
-                                <Border Grid.Row="4" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+Shift+Tab" Style="{StaticResource KeyBadgeText}"/></Border>
-                                <TextBlock Grid.Row="4" Grid.Column="1" Text="Cycle backward to previous open host session tab" Style="{StaticResource ShortcutDescText}"/>
+                                <Border Grid.Row="4" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+W" Style="{StaticResource KeyBadgeText}"/></Border>
+                                <TextBlock Grid.Row="4" Grid.Column="1" Text="Close the current host session tab and switch to the nearest tab" Style="{StaticResource ShortcutDescText}"/>
+
+                                <Border Grid.Row="5" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+Tab" Style="{StaticResource KeyBadgeText}"/></Border>
+                                <TextBlock Grid.Row="5" Grid.Column="1" Text="Cycle forward to next open host session tab (&lt; 5ms in-place swap)" Style="{StaticResource ShortcutDescText}"/>
+
+                                <Border Grid.Row="6" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+Shift+Tab" Style="{StaticResource KeyBadgeText}"/></Border>
+                                <TextBlock Grid.Row="6" Grid.Column="1" Text="Cycle backward to previous open host session tab" Style="{StaticResource ShortcutDescText}"/>
                             </Grid>
                         </Border>
 
                         <!-- Section: Application & Exports -->
-                        <TextBlock Text="File &amp; Application" Style="{StaticResource SectionHeader}"/>
+                        <TextBlock Text="File, Triage &amp; Search Syntax" Style="{StaticResource SectionHeader}"/>
                         <Border Background="{DynamicResource BrushSurfaceBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" CornerRadius="3" Padding="8,4">
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -358,16 +367,24 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
 
-                                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+S" Style="{StaticResource KeyBadgeText}"/></Border>
-                                <TextBlock Grid.Row="0" Grid.Column="1" Text="Export current process snapshot to CSV format" Style="{StaticResource ShortcutDescText}"/>
+                                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+Alt+C" Style="{StaticResource KeyBadgeText}"/></Border>
+                                <TextBlock Grid.Row="0" Grid.Column="1" Text="Copy ticket-ready Markdown Triage Summary (CPU, RAM, Disk, Net, Top Processes, Stopped Auto Services)" Style="{StaticResource ShortcutDescText}"/>
 
-                                <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="F1" Style="{StaticResource KeyBadgeText}"/></Border>
-                                <TextBlock Grid.Row="1" Grid.Column="1" Text="Open this Help, Keyboard Shortcuts &amp; Reference modal" Style="{StaticResource ShortcutDescText}"/>
+                                <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+S" Style="{StaticResource KeyBadgeText}"/></Border>
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="Export current process snapshot to CSV format" Style="{StaticResource ShortcutDescText}"/>
 
-                                <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Alt+F4" Style="{StaticResource KeyBadgeText}"/></Border>
-                                <TextBlock Grid.Row="2" Grid.Column="1" Text="Close and cleanly terminate PSRPM sessions and runspaces" Style="{StaticResource ShortcutDescText}"/>
+                                <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Search Syntax" Style="{StaticResource KeyBadgeText}"/></Border>
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="Space=AND, a|b=OR, !term=Exclude, fields: user: pid: session: svc: cat: status: start: state: proto:" Style="{StaticResource ShortcutDescText}" TextWrapping="Wrap"/>
+
+                                <Border Grid.Row="3" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="F1" Style="{StaticResource KeyBadgeText}"/></Border>
+                                <TextBlock Grid.Row="3" Grid.Column="1" Text="Open this Help, Keyboard Shortcuts &amp; Reference modal" Style="{StaticResource ShortcutDescText}"/>
+
+                                <Border Grid.Row="4" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Alt+F4" Style="{StaticResource KeyBadgeText}"/></Border>
+                                <TextBlock Grid.Row="4" Grid.Column="1" Text="Close and cleanly terminate PSRPM sessions and runspaces" Style="{StaticResource ShortcutDescText}"/>
                             </Grid>
                         </Border>
                     </StackPanel>
@@ -411,7 +428,7 @@
                         <Border Background="{DynamicResource BrushSurfaceBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" CornerRadius="4" Padding="10" Margin="0,0,0,8">
                             <StackPanel>
                                 <TextBlock Text="Zero-Leak Memory Architecture &amp; In-Place Reconciler" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource BrushHelpVioletFg}"/>
-                                <TextBlock Text="- Telemetry sparkline and system information histories stored in strictly bounded Queue[double] circular ring buffers (240 samples = &lt; 20 KB per session).&#x0a;- Live UI DataGrids reconcile in-place via dirty-checked INotifyPropertyChanged. The collection is never cleared, ensuring scroll position, selected rows, and expanders remain solid.&#x0a;- Inactive tabs in the Multi-Host session bar drop to 0 KB/s wire and 0% CPU in standby."
+                                <TextBlock Text="- Telemetry sparkline and 6-minute System Information histories are stored in strictly bounded Queue[double] circular ring buffers (360 samples = &lt; 25 KB per session), alongside a 10,000-record FIFO ProcessLifetimeStore and 2,000-event off-tab ETW ring queue.&#x0a;- Live UI DataGrids reconcile in-place via dirty-checked INotifyPropertyChanged and atomic ReplaceOrder. The collection is never cleared, ensuring scroll position, selected rows, and expanders remain solid.&#x0a;- Inactive tabs in the Multi-Host session bar drop to 0 KB/s wire and 0% CPU in standby."
                                            Foreground="{DynamicResource BrushTextPrimary}" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="18"/>
                             </StackPanel>
                         </Border>
@@ -420,7 +437,7 @@
                         <Border Background="{DynamicResource BrushSurfaceBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" CornerRadius="4" Padding="10">
                             <StackPanel>
                                 <TextBlock Text="Kernel Named-Pipe Deadlock Prevention" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource BrushKillFg}"/>
-                                <TextBlock Text="- When inspecting open kernel handles, File handles are pre-checked via kernel32!GetFileType and resolved safely with GetFinalPathNameByHandleW only for disk files (FILE_TYPE_DISK = 1).&#x0a;- Synchronous named-pipe, socket, and character device handles are bypassed before NtQueryObject(ObjectNameInformation), eliminating kernel deadlocks on Chromium / msedgewebview2.exe Mojo IPC pipes."
+                                <TextBlock Text="- When inspecting open kernel handles, File handles are gated on non-SYNCHRONIZE-only access masks, pre-checked via kernel32!GetFileType inside a 50 ms watchdog, and resolved safely with GetFinalPathNameByHandleW only for disk files (FILE_TYPE_DISK = 1).&#x0a;- Synchronous named-pipe, socket, and character device handles are bypassed before NtQueryObject(ObjectNameInformation), eliminating kernel deadlocks on Chromium / msedgewebview2.exe Mojo IPC pipes."
                                            Foreground="{DynamicResource BrushTextPrimary}" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="18"/>
                             </StackPanel>
                         </Border>
@@ -437,10 +454,10 @@
                         <!-- Remote WinRM Guide -->
                         <GroupBox Header="1. Remote Computer via WinRM (-ComputerName)" BorderBrush="{DynamicResource BrushBorderSubtle}" Padding="10" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="PSRPM establishes a single persistent PowerShell PSSession over WinRM (TCP 5985 for HTTP or 5986 for HTTPS/SSL). No secondary RPC, DCOM, or SMB ports are opened." TextWrapping="Wrap"/>
+                                <TextBlock Text="PSRPM establishes a single persistent PowerShell PSSession over WinRM (TCP 5985 for HTTP or 5986 for HTTPS/SSL). Pass up to 10 hostnames to open multi-host tabs (additional tabs connect lazily when selected), save Host Groups in Ctrl+K, or run async WinRM Preflight Diagnostics on connection failures." TextWrapping="Wrap"/>
                                 <TextBlock Text="Target Host Configuration Requirements:" FontWeight="SemiBold" Margin="0,6,0,2"/>
                                 <Border Background="{DynamicResource BrushToolbarBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" Padding="6" CornerRadius="3">
-                                    <TextBlock Text="# Enable PowerShell Remoting on the remote computer (run as Administrator):&#x0a;Enable-PSRemoting -Force" FontFamily="Consolas" FontSize="11"/>
+                                    <TextBlock Text="# Enable PowerShell Remoting on the remote computer (run as Administrator):&#x0a;Enable-PSRemoting -Force&#x0a;# Launch against one or multiple hosts:&#x0a;psrpm -ComputerName 'SRV-01','SRV-02' -UseSSL" FontFamily="Consolas" FontSize="11"/>
                                 </Border>
                                 <TextBlock Text="Workgroup or Non-Domain Endpoints:" FontWeight="SemiBold" Margin="0,6,0,2"/>
                                 <Border Background="{DynamicResource BrushToolbarBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" Padding="6" CornerRadius="3">
@@ -512,20 +529,17 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
 
-                                <!-- App Vector Logo -->
-                                <Grid Grid.Column="0" Width="48" Height="48" HorizontalAlignment="Left" VerticalAlignment="Top">
-                                    <Path Data="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4A8,8 0 0,1 20,12C20,14.4 18.9,16.5 17.2,17.9L15.8,16.5C17.2,15.3 18,13.7 18,12A6,6 0 0,0 12,6A6,6 0 0,0 6,12C6,13.7 6.8,15.3 8.2,16.5L6.8,17.9C5.1,16.5 4,14.4 4,12A8,8 0 0,1 12,4M12,8A4,4 0 0,0 8,12C8,13.1 8.5,14.1 9.3,14.7L13.4,10.6C13.2,10.2 13,9.8 13,9.4A1.4,1.4 0 0,1 14.4,8C14.8,8 15.2,8.2 15.6,8.4L17,7C15.6,5.8 13.9,5 12,5V8Z"
-                                          Fill="{DynamicResource BrushAccent}" Stretch="Uniform"/>
-                                </Grid>
+                                <!-- PSRPM App Logo -->
+                                <Image x:Name="ImgHelpAboutIcon" Grid.Column="0" Width="48" Height="48" HorizontalAlignment="Left" VerticalAlignment="Top" RenderOptions.BitmapScalingMode="HighQuality" Stretch="Uniform"/>
 
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="PowerShell Remote Process Manager" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource BrushTextPrimary}"/>
                                         <Border Background="{DynamicResource BrushToolbarBg}" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1" CornerRadius="2" Padding="4,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                            <TextBlock x:Name="TxtAboutVersion" Text="1.18.0" Foreground="{DynamicResource BrushAccent}" FontSize="11" FontWeight="Bold"/>
+                                            <TextBlock x:Name="TxtAboutVersion" Text="2.0.0" Foreground="{DynamicResource BrushAccent}" FontSize="11" FontWeight="Bold"/>
                                         </Border>
                                     </StackPanel>
-                                    <TextBlock Text="100% Fileless Sysinternals Process Explorer over WinRM &amp; Localhost" Foreground="{DynamicResource BrushTextSecondary}" FontSize="11" Margin="0,2,0,4"/>
+                                    <TextBlock Text="100% Fileless Process Explorer, TCPView &amp; Forensic Triage over WinRM &amp; Localhost" Foreground="{DynamicResource BrushTextSecondary}" FontSize="11" Margin="0,2,0,4"/>
                                     <TextBlock Text="Copyright (c) 2026 exh555. Licensed under the MIT License." Foreground="{DynamicResource BrushTextMuted}" FontSize="10.5"/>
                                     <TextBlock Text="Project &amp; Documentation: https://github.com/exh555/psrpm" Foreground="{DynamicResource BrushAccent}" FontSize="10.5" Margin="0,2,0,0"/>
                                 </StackPanel>

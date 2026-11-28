@@ -31,6 +31,7 @@
         <Style TargetType="TextBox">
             <Setter Property="Background" Value="{DynamicResource BrushSurfaceBg}"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource BrushTextPrimary}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderSubtle}"/>
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
@@ -48,7 +49,7 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderSubtle}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="9,3"/>
-            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Margin" Value="0,1,6,1"/>
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -66,7 +67,7 @@
         <!-- Header -->
         <DockPanel Grid.Row="0" Margin="0,0,0,10">
             <Border DockPanel.Dock="Right" Background="{DynamicResource BrushHeaderBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" CornerRadius="3" Padding="8,3" VerticalAlignment="Center">
-                <TextBlock x:Name="TxtSelectedCount" Text="10 of 31 visible" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSecondary}"/>
+                <TextBlock x:Name="TxtSelectedCount" Text="10 of 37 visible" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSecondary}"/>
             </Border>
             <StackPanel>
                 <TextBlock Text="Select Process Columns" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource BrushTextPrimary}"/>
@@ -78,11 +79,12 @@
         <Border Grid.Row="1" Background="{DynamicResource BrushToolbarBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" CornerRadius="3" Padding="8,6" Margin="0,0,0,10">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Left" Text="Presets:" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSecondary}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <StackPanel Orientation="Horizontal">
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="BtnPresetDefault" Content="Default (10)" AutomationProperties.Name="Preset Default 10 Columns" Style="{StaticResource PresetButtonStyle}" ToolTip="Restore the standard PSRPM 10-column layout"/>
                     <Button x:Name="BtnPresetProcExp" Content="Process Explorer" AutomationProperties.Name="Preset Process Explorer Layout" Style="{StaticResource PresetButtonStyle}" ToolTip="Default layout plus Version and Command Line"/>
                     <Button x:Name="BtnPresetForensic" Content="Forensic / Security" AutomationProperties.Name="Preset Forensic and Security Layout" Style="{StaticResource PresetButtonStyle}" ToolTip="PID, Parent PID, User, Session, Architecture, Start Time, Version, Image Path, Command Line"/>
-                </StackPanel>
+                    <Button x:Name="BtnPresetDiskIo" Content="Disk / I/O" AutomationProperties.Name="Preset Disk IO Triage Layout" Style="{StaticResource PresetButtonStyle}" ToolTip="Process, CPU, I/O Total, Tree I/O, I/O Read, I/O Write, Page Faults/s, Private Bytes, PID, User"/>
+                </WrapPanel>
             </DockPanel>
         </Border>
 
@@ -138,23 +140,22 @@
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                                 <Setter Property="Padding" Value="6,3"/>
                                 <Setter Property="Visibility" Value="{Binding RowVisibility}"/>
-                                <Setter Property="Focusable" Value="False"/>
                             </Style>
                         </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <Grid Margin="0,1">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <CheckBox Grid.Column="0" IsChecked="{Binding IsChecked, Mode=TwoWay}" IsEnabled="{Binding IsCheckEnabled}" AutomationProperties.Name="{Binding Header}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                                    <StackPanel Grid.Column="1" Orientation="Vertical" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Header}" FontWeight="SemiBold" FontSize="11.5" Foreground="{DynamicResource BrushTextPrimary}"/>
-                                        <TextBlock Text="{Binding Hint}" FontSize="10" Foreground="{DynamicResource BrushTextMuted}" TextTrimming="CharacterEllipsis"/>
-                                    </StackPanel>
-                                    <Border Grid.Column="2" Background="{DynamicResource BrushToolbarBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" CornerRadius="2" Padding="5,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                    <CheckBox Grid.Column="0" IsChecked="{Binding IsChecked, Mode=TwoWay}" IsEnabled="{Binding IsCheckEnabled}" AutomationProperties.Name="{Binding Header}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center" Cursor="Hand" Focusable="False">
+                                        <StackPanel Orientation="Vertical" VerticalAlignment="Center" Margin="4,0,0,0">
+                                            <TextBlock Text="{Binding Header}" FontWeight="SemiBold" FontSize="11.5" Foreground="{DynamicResource BrushTextPrimary}"/>
+                                            <TextBlock Text="{Binding Hint}" FontSize="10" Foreground="{DynamicResource BrushTextMuted}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </CheckBox>
+                                    <Border Grid.Column="1" Background="{DynamicResource BrushToolbarBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" CornerRadius="2" Padding="5,1" Margin="6,0,0,0" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding Group}" FontSize="9.5" Foreground="{DynamicResource BrushTextSecondary}"/>
                                     </Border>
                                 </Grid>

@@ -1,4 +1,4 @@
-# Requires -Version 5.1
+#Requires -Version 5.1
 <#
 .SYNOPSIS
     Proof of Concept (PoC) benchmarking WinRM ScriptBlock compilation overhead vs Session-Cached Invoker.

@@ -1,4 +1,4 @@
-# Requires -Version 5.1
+#Requires -Version 5.1
 # PSRPM Marketing & Documentation Screenshot Generator
 # Generates crisp native-DPI screenshots of PSRPM in Clean Light Mode
 # Strict 7-bit ASCII, 100% in-memory WPF RenderTargetBitmap, zero csc.exe.
@@ -7,14 +7,11 @@ $ErrorActionPreference = 'Stop'
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot  = Split-Path -Parent $scriptDir
-$outDir    = Join-Path $repoRoot "screenshots"
 $docsOut   = Join-Path $repoRoot "docs\screenshots"
 
-if (-not (Test-Path $outDir))  { [void](New-Item -ItemType Directory -Path $outDir) }
 if (-not (Test-Path $docsOut)) { [void](New-Item -ItemType Directory -Path $docsOut) }
 
 # Clean old screenshots to ensure only fresh Light Mode assets exist
-Get-ChildItem -Path $outDir -Filter "*.png" | Remove-Item -Force -ErrorAction SilentlyContinue
 Get-ChildItem -Path $docsOut -Filter "*.png" | Remove-Item -Force -ErrorAction SilentlyContinue
 
 Write-Host "================================================================" -ForegroundColor Cyan
@@ -32,6 +29,7 @@ Add-Type -AssemblyName System.Web.Extensions -ErrorAction SilentlyContinue
 # Dot-source Module Components
 $privDir = Join-Path $repoRoot "PSRPM\Private"
 . (Join-Path $privDir "ViewModelClasses.ps1")
+. (Join-Path $privDir "ProcessLifetime.ps1")
 . (Join-Path $privDir "DataCollector.ps1")
 . (Join-Path $privDir "DeepInspector.ps1")
 . (Join-Path $privDir "ProcessActions.ps1")
@@ -231,16 +229,13 @@ function Export-ElementToPng {
     $enc = [System.Windows.Media.Imaging.PngBitmapEncoder]::new()
     $enc.Frames.Add([System.Windows.Media.Imaging.BitmapFrame]::Create($rtb))
 
-    $target1 = Join-Path $outDir $fileName
-    $target2 = Join-Path $docsOut $fileName
+    $target = Join-Path $docsOut $fileName
 
-    $fs1 = [System.IO.FileStream]::new($target1, [System.IO.FileMode]::Create)
+    $fs1 = [System.IO.FileStream]::new($target, [System.IO.FileMode]::Create)
     $enc.Save($fs1)
     $fs1.Close()
 
-    [System.IO.File]::Copy($target1, $target2, $true)
-
-    $sizeKB = [Math]::Round((Get-Item $target1).Length / 1024.0, 1)
+    $sizeKB = [Math]::Round((Get-Item $target).Length / 1024.0, 1)
     Write-Host "  [SAVED] $fileName ($sizeKB KB, ${pxW}x${pxH} @ $([int]$dpi) DPI)" -ForegroundColor Green
 }
 
@@ -572,24 +567,21 @@ function Build-ObservableTree {
 
         $opacity = if ($filter -and $isAnc -and -not $isMatch) { 0.62 } else { 1.0 }
 
-        $geom = [System.Text.StringBuilder]::new()
-        for ($k = 0; $k -lt $depth; $k++) {
-            $bx = 7.5 + ($k * 16.0)
-            if ($k -eq ($depth - 1)) {
-                $isLast = $isLastArr[$k]
-                if ($isLast) {
-                    [void]$geom.Append("M $bx,0 L $bx,11.5 L $($bx + 7.5),11.5 ")
-                } else {
-                    [void]$geom.Append("M $bx,0 L $bx,23 M $bx,11.5 L $($bx + 7.5),11.5 ")
-                }
-            } else {
+        $ancMask = 0
+        $isLast  = $false
+        if ($depth -gt 0) {
+            for ($k = 0; $k -lt ($depth - 1); $k++) {
                 if (-not $isLastArr[$k]) {
-                    [void]$geom.Append("M $bx,0 L $bx,23 ")
+                    if ($k -lt 30) { $ancMask = $ancMask -bor (1 -shl $k) }
                 }
             }
+            $isLast = [bool]$isLastArr[$depth - 1]
         }
+        $guideEntry = [PSRPMTreeGuideCache]::GetGuideEntry($depth, $ancMask, $isLast, $false, 1.0)
+        $guideKey   = if ($guideEntry) { $guideEntry.Key } else { "" }
+        $guideGeom  = if ($guideEntry) { $guideEntry.Geometry } else { $null }
 
-        $node.UpdateTreeState($depth, $true, ($node.Children.Count -gt 0), $geom.ToString().Trim(), $opacity)
+        $node.UpdateTreeStatePrebuilt($depth, $true, ($node.Children.Count -gt 0), $guideKey, $guideGeom, $opacity, $false)
         $col.Add($node)
 
         $children = @($node.Children)
@@ -626,6 +618,8 @@ $tree1 = Build-ObservableTree $pMap1 "" $true
 
 $grid1 = $win1.FindName("GridProcesses")
 $grid1.ItemsSource = $tree1
+$ov1 = $win1.FindName("ProcLoadingOverlay")
+if ($ov1) { $ov1.Visibility = "Collapsed" }
 
 $sumBar1 = $win1.FindName("SummaryBar")
 $sumBar1.DataContext = $sumVm
@@ -664,6 +658,8 @@ $tree2 = Build-ObservableTree $pMap2 "powershell" $true
 
 $grid2 = $win2.FindName("GridProcesses")
 $grid2.ItemsSource = $tree2
+$ov2 = $win2.FindName("ProcLoadingOverlay")
+if ($ov2) { $ov2.Visibility = "Collapsed" }
 
 $sumBar2 = $win2.FindName("SummaryBar")
 $sumBar2.DataContext = $sumVm
@@ -900,6 +896,8 @@ $pMap7 = Build-ProcessMapLight
 $tree7 = Build-ObservableTree $pMap7 "" $true
 
 $win7.FindName("GridProcesses").ItemsSource = $tree7
+$ov7 = $win7.FindName("ProcLoadingOverlay")
+if ($ov7) { $ov7.Visibility = "Collapsed" }
 $win7.FindName("SummaryBar").DataContext    = $sumVm
 if ($win7.FindName("HostTabsList")) { $win7.FindName("HostTabsList").ItemsSource = $hostTabs }
 
@@ -1162,6 +1160,107 @@ $frame12 = New-ModernWindowFrame $win12.Content "PSRPM - PowerShell Remote Proce
 Export-ElementToPng $frame12 "12_network_activity_sockets_etw_light.png" 1520 840 96.0
 
 # ------------------------------------------------------------------
+# SCREENSHOT 13: Process Lifetime Tree (Ctrl+Shift+L, 1140x680 @ 96 DPI)
+# ------------------------------------------------------------------
+Write-Host "`n[SCREENSHOT 13] Capturing Process Lifetime Tree Window (96 DPI)..." -ForegroundColor Yellow
+
+$ltBytes = [System.IO.File]::ReadAllBytes((Join-Path $uiDir "ProcessLifetimeWindow.xaml"))
+$msLt = [System.IO.MemoryStream]::new($ltBytes)
+$winLt = [System.Windows.Markup.XamlReader]::Load($msLt)
+$msLt.Close()
+
+Apply-WindowThemeLight $winLt
+
+$nowUtc   = [DateTime]::new(2026, 11, 28, 18, 45, 0, [DateTimeKind]::Utc)
+$nowFt    = $nowUtc.ToFileTimeUtc()
+$capStart = $nowUtc.AddMinutes(-12).ToFileTimeUtc()
+
+$ltStore = [ProcessLifetimeStore]::new("tab_1", 1000)
+$ltStore.CaptureStartFt = $capStart
+$ltStore.LastSeenFt     = $nowFt
+
+$ltLiveMap = [System.Collections.Generic.Dictionary[int, Object]]::new()
+$ltLiveDefs = @(
+    @{ id = 4;     p = 0;     ct = $nowUtc.AddHours(-38).ToFileTimeUtc();   n = "System";           u = "NT AUTHORITY\SYSTEM";        path = "System"; cmd = "System"; cpu = 0.35; pb = 240000L; svc = "" }
+    @{ id = 836;   p = 4;     ct = $nowUtc.AddHours(-38).ToFileTimeUtc();   n = "services.exe";     u = "NT AUTHORITY\SYSTEM";        path = "C:\Windows\System32\services.exe"; cmd = "C:\Windows\System32\services.exe"; cpu = 0.12; pb = 8920000L; svc = "" }
+    @{ id = 3680;  p = 836;   ct = $nowUtc.AddHours(-38).ToFileTimeUtc();   n = "sqlservr.exe";     u = "NT SERVICE\MSSQLSERVER";     path = "C:\Program Files\Microsoft SQL Server\MSSQL16.MSSQLSERVER\Binn\sqlservr.exe"; cmd = "sqlservr.exe -sMSSQLSERVER"; cpu = 1.84; pb = 1420000000L; svc = "MSSQLSERVER" }
+    @{ id = 5410;  p = 836;   ct = $nowUtc.AddMinutes(-10).ToFileTimeUtc(); n = "w3wp.exe";         u = "IIS APPPOOL\DefaultAppPool"; path = "C:\Windows\System32\inetsrv\w3wp.exe"; cmd = "w3wp.exe -ap DefaultAppPool -v v4.0 -l webengine4.dll"; cpu = 0.65; pb = 312000000L; svc = "W3SVC" }
+    @{ id = 4820;  p = 4;     ct = $nowUtc.AddHours(-6).ToFileTimeUtc();    n = "explorer.exe";     u = "CONTOSO\svc-monitor";        path = "C:\Windows\explorer.exe"; cmd = "C:\Windows\explorer.exe"; cpu = 0.72; pb = 88000000L; svc = "" }
+    @{ id = 11200; p = 4820;  ct = $nowUtc.AddMinutes(-11).ToFileTimeUtc(); n = "WindowsTerminal.exe"; u = "CONTOSO\svc-monitor";     path = "C:\Program Files\WindowsApps\Microsoft.WindowsTerminal\WindowsTerminal.exe"; cmd = "WindowsTerminal.exe"; cpu = 0.12; pb = 48200000L; svc = "" }
+    @{ id = 12260; p = 11200; ct = $nowUtc.AddMinutes(-9).ToFileTimeUtc();  n = "powershell.exe";   u = "CONTOSO\svc-monitor";        path = "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"; cmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Scripts\Deploy-Release.ps1 -Target Prod"; cpu = 1.42; pb = 64400000L; svc = "" }
+    @{ id = 12940; p = 12260; ct = $nowUtc.AddMinutes(-9).ToFileTimeUtc();  n = "conhost.exe";      u = "CONTOSO\svc-monitor";        path = "C:\Windows\System32\conhost.exe"; cmd = "conhost.exe 0xffffffff -ForceV1"; cpu = 0.02; pb = 9200000L; svc = "" }
+)
+
+foreach ($d in $ltLiveDefs) {
+    $vm = [ProcessItemViewModel]::new()
+    $vm.SetStaticMetadata(@{
+        id = $d.id; p = $d.p; ct = $d.ct; n = $d.n; u = $d.u; arch = "x64"
+        path = $d.path; cmd = $d.cmd; desc = $d.n; comp = "Microsoft Corporation"; prio = 8; cat = "Own"; svc = $d.svc
+    }, $false)
+    $vm.UpdateDynamic([double]$d.cpu, [long]($d.pb + 12000000L), [long]$d.pb, 14, 420, 0)
+    $ltLiveMap[$d.id] = $vm
+}
+
+$ltExitedDefs = @(
+    @{ id = 13104; p = 12260; startMin = -8.5; endMin = -5.2; n = "msbuild.exe";   u = "CONTOSO\svc-monitor"; path = "C:\Program Files\Microsoft Visual Studio\MSBuild\Current\Bin\MSBuild.exe"; cmd = "MSBuild.exe C:\Build\ApiGateway.sln /p:Configuration=Release /m"; peakCpu = 42.6; peakPb = 284000000L }
+    @{ id = 13412; p = 13104; startMin = -8.2; endMin = -6.1; n = "csc.exe";       u = "CONTOSO\svc-monitor"; path = "C:\Program Files\Microsoft Visual Studio\MSBuild\Current\Bin\Roslyn\csc.exe"; cmd = "csc.exe /noconfig /optimize+ /target:library ApiGateway.cs"; peakCpu = 31.4; peakPb = 168000000L }
+    @{ id = 13880; p = 12260; startMin = -4.8; endMin = -2.4; n = "robocopy.exe";  u = "CONTOSO\svc-monitor"; path = "C:\Windows\System32\robocopy.exe"; cmd = "robocopy.exe C:\Build\Out \\SRV-APP-03\Deploy$ /MIR /MT:8"; peakCpu = 6.2; peakPb = 18400000L }
+    @{ id = 14120; p = 12260; startMin = -2.1; endMin = -2.05; n = "whoami.exe";   u = "CONTOSO\svc-monitor"; path = "C:\Windows\System32\whoami.exe"; cmd = "whoami.exe /groups /priv"; peakCpu = 0.8; peakPb = 4200000L }
+    @{ id = 14288; p = 5410;  startMin = -3.4; endMin = -1.2; n = "cmd.exe";       u = "IIS APPPOOL\DefaultAppPool"; path = "C:\Windows\System32\cmd.exe"; cmd = "cmd.exe /c appcmd.exe recycle apppool /apppool.name:DefaultAppPool"; peakCpu = 1.1; peakPb = 6400000L }
+)
+
+foreach ($ex in $ltExitedDefs) {
+    $rec = [ProcessLifetimeRecord]::new()
+    $rec.PID              = $ex.id
+    $rec.ParentPID        = $ex.p
+    $rec.CreateTime       = $nowUtc.AddMinutes($ex.startMin).ToFileTimeUtc()
+    $rec.ExitFt           = $nowUtc.AddMinutes($ex.endMin).ToFileTimeUtc()
+    $rec.ExitLoFt         = $rec.ExitFt - 10000000L
+    $rec.Key              = "$($rec.PID)_$($rec.CreateTime)"
+    $rec.Name             = $ex.n
+    $rec.User             = $ex.u
+    $rec.Path             = $ex.path
+    $rec.CommandLine      = $ex.cmd
+    $rec.PeakCPU          = $ex.peakCpu
+    $rec.PeakPrivateBytes = $ex.peakPb
+    $rec.ExitReason       = "Dead"
+    $rec.Approx           = (($rec.ExitFt - $rec.CreateTime) -lt 50000000L)
+    $ltStore.Exited[$rec.Key] = $rec
+}
+
+$ltRes = Get-PSRPMLifetimeRows -ProcessMap $ltLiveMap -Store $ltStore -SearchText "" -OnlyRunning $false -ScaleToDisplayed $true -FocusKey "" -HostNowFt $nowFt -IsCompactRows $false -PixelsPerDip 1.0
+$gridLt = $winLt.FindName("GridProcessLifetime")
+if ($gridLt) {
+    $gridLt.ItemsSource = $ltRes.Rows
+    if ($ltRes.Rows.Count -gt 9) { $gridLt.SelectedIndex = 9 }
+}
+$colLtAxis = $winLt.FindName("ColLifetimeTimeline")
+if ($colLtAxis) {
+    $colLtAxis.Header = [PSCustomObject]@{
+        AxisStart = $ltRes.AxisStart
+        AxisEnd   = $ltRes.AxisEnd
+        AxisTitle = "Timeline (12m 00s capture window)"
+    }
+}
+$txtLtSum = $winLt.FindName("TxtLifetimeSummary")
+if ($txtLtSum) {
+    $txtLtSum.Text = "SRV-PROD-01.contoso.corp  |  Captured: 12m 00s  |  Showing 13 processes (8 running, 5 exited)"
+}
+$txtLtCmd = $winLt.FindName("TxtLifetimeDetailCmd")
+if ($txtLtCmd) {
+    $txtLtCmd.Text = "MSBuild.exe C:\Build\ApiGateway.sln /p:Configuration=Release /m"
+}
+$txtLtMeta = $winLt.FindName("TxtLifetimeDetailMeta")
+if ($txtLtMeta) {
+    $txtLtMeta.Text = "Path: C:\Program Files\Microsoft Visual Studio\MSBuild\Current\Bin\MSBuild.exe  |  Status: Exited (Dead)  |  Duration: 3m 18s  |  Peak CPU: 42.6%  |  Peak Private: 277,344 K"
+}
+$btnLtFocus = $winLt.FindName("BtnLifetimeFocus")
+if ($btnLtFocus) { $btnLtFocus.IsEnabled = $true }
+
+$frame13 = New-ModernWindowFrame $winLt.Content "PSRPM - Process Lifetime Tree [SRV-PROD-01.contoso.corp]" 1140 680
+Export-ElementToPng $frame13 "13_process_lifetime_tree_light.png" 1140 680 96.0
+
+# ------------------------------------------------------------------
 # Generate Gallery Markdown Index
 # ------------------------------------------------------------------
 Write-Host "`n[STEP 2] Generating Screenshots Catalog & Review Document..." -ForegroundColor Yellow
@@ -1204,7 +1303,7 @@ This gallery contains native-resolution documentation screenshots for **PSRPM (P
 ### 3. System Information Dashboard - Summary & Hardware
 **File**: [`03_system_information_dashboard.png`](03_system_information_dashboard.png) (920 x 700 @ 96 DPI)
 - Hardware metadata: `Dell PowerEdge R750 Enterprise Cloud Node` (16 Cores, 32 Threads, 64 GB RAM)
-- 240-sample real-time CPU chart with kernel time red overlay and green grid
+- 360-sample (6-minute) real-time CPU chart with kernel time red overlay and green grid
 - Memory commit charge gauge, physical memory meters, and I/O delta charts
 - Kernel performance counters: Context switches/s, Interrupts/s, System calls/s, DPCs/s, Page faults/s
 
@@ -1289,6 +1388,14 @@ This gallery contains native-resolution documentation screenshots for **PSRPM (P
 
 ![Network Activity Active Sockets and Opt-In Kernel ETW](12_network_activity_sockets_etw_light.png)
 
+### 13. Process Lifetime Tree & Forensic Timeline (`Ctrl+Shift+L`)
+**File**: [`13_process_lifetime_tree_light.png`](13_process_lifetime_tree_light.png) (1140 x 680 @ 96 DPI)
+- Modeless historical parent-child lineage combining running processes and exited short-lived child spawns (`msbuild.exe`, `csc.exe`, `robocopy.exe`, `whoami.exe`, `cmd.exe`)
+- Proportional Gantt lifetime bars with semantic status coloring (Running, Exited, Short `<5s` / Approx, Pre-capture left-edge fade)
+- **Focus Subtree** / **Show All (`Esc`)** timeline rescaling, ancestor-preserving search, bottom ProcMon-style forensic detail strip (`CommandLine`, `Path`, `Peak CPU`, `Peak Private`), and CSV/JSON export
+
+![Process Lifetime Tree and Forensic Timeline](13_process_lifetime_tree_light.png)
+
 ---
 
 ## How to Re-generate
@@ -1299,11 +1406,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Capture-Screenshots.
 ```
 '@
 
-Set-Content -Path (Join-Path $outDir "README.md") -Value $readmeContent -Encoding ASCII
 Set-Content -Path (Join-Path $docsOut "README.md") -Value $readmeContent -Encoding ASCII
 
 Write-Host "`n================================================================" -ForegroundColor Cyan
-Write-Host " ALL 12 LIGHT MODE SCREENSHOTS GENERATED SUCCESSFULLY!" -ForegroundColor Green
-Write-Host " Location: $outDir" -ForegroundColor Cyan
+Write-Host " ALL 13 LIGHT MODE SCREENSHOTS GENERATED SUCCESSFULLY!" -ForegroundColor Green
+Write-Host " Location: $docsOut" -ForegroundColor Cyan
 Write-Host " Scale: 96 DPI (1:1 Native Crisp)" -ForegroundColor Cyan
 Write-Host "================================================================" -ForegroundColor Cyan

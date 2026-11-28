@@ -3,7 +3,7 @@
     RootModule        = 'PSRPM.psm1'
 
     # Version number of this module.
-    ModuleVersion     = '1.18.0'
+    ModuleVersion     = '2.0.0'
 
     # Supported PSEditions
     CompatiblePSEditions = @('Desktop')
@@ -45,6 +45,7 @@
         'Private\DataCollector.ps1',
         'Private\DeepInspector.ps1',
         'Private\ProcessActions.ps1',
+        'Private\ProcessLifetime.ps1',
         'Private\RunspaceEngine.ps1',
         'Private\ViewModelClasses.ps1',
         'UI\MainWindow.xaml',
@@ -55,6 +56,9 @@
         'UI\ServiceDetailWindow.xaml',
         'UI\FindHandleWindow.xaml',
         'UI\SelectColumnsWindow.xaml',
+        'UI\ProcessLifetimeWindow.xaml',
+        'UI\AffinityDialog.xaml',
+        'UI\DumpManagerWindow.xaml',
         'Assets\psrpm.ico',
         'Assets\psrpm.png',
         'Assets\psrpm.svg',
@@ -78,11 +82,12 @@
             LicenseUri   = 'https://github.com/exh555/psrpm/blob/main/LICENSE'
             IconUri      = 'https://raw.githubusercontent.com/exh555/psrpm/main/PSRPM/Assets/psrpm_256.png'
             ReleaseNotes = @'
-v1.18.0 - Host PC CPU & Dynamic Sorting Performance Optimization:
-- Added pure PowerShell 5.1 PSRPMProcessCollection.ReplaceOrder() for atomic silent-swap + Replace reconciliation during bulk flat-mode dynamic sorting (cutting WPF frame time by ~74% while preserving selection, multi-select, CurrentItem, and scroll position).
-- Added pre-frozen native WPF brush, geometry, visibility, font-weight, and sparkline PointCollection properties across ProcessItemViewModel, HostTabItemViewModel, and SystemSummaryViewModel, and removed redundant DataGridCell.Foreground bindings.
-- Fixed background coordinator 10 ms busy-spin when paused, disconnected, dormant, or waiting on payload handoff (dropping idle paused host CPU to ~0%).
-- Dirty-checked HostTabItemViewModel.UpdateVisualState() and SystemSummaryViewModel.UpdateSummary(), tracked active flashing and TreeCPU/TreeNet PIDs with multi-tab resync guards, and added Suite 12W regression tests.
+v2.0.0 - Process Lifetime Tree, Full Service Admin, Resource Throttling, Dump Streaming, Fleet Productivity & Brand Refresh:
+- Added modeless View > Process Lifetime Tree (Ctrl+Shift+L) with poll-derived per-host ProcessLifetimeStore (10,000-record FIFO cap, Dead/PidReuse/ResyncPruned exit tracking, gap detection), Focus Subtree / Show All (Esc), ProcMon-style forensic detail strip, Select in Main Grid / Properties actions, CSV/JSON export, and opt-in inline Process Timeline column.
+- Added per-process zero-WMI Disk I/O & Page Faults/s columns (with Disk I/O preset), advanced search grammar (AND/OR/! exclusions and scoped field prefixes), and Ctrl+Alt+C Markdown Triage Summary (0 WinRM roundtrips).
+- Added full Windows Service Administration (Startup Type including Auto Delayed, lazy-loaded Failure Recovery rules, Stopped Auto / Pending chips, Kill Hung Service Process with co-hosted svchost.exe blast-radius warning) and Process Resource Throttling (interactive CPU Affinity dialog, I/O Priority, Trim Working Set).
+- Added modeless Memory Dump Manager with isolated WinRM chunked GZIP streaming, end-to-end SHA-256 verification, optional delete-after-verify, and Admin UNC copy; plus Recent Hosts, Saved Host Groups (zero stored credentials), async WinRM Preflight Diagnostics, Fleet Check (Ctrl+F5), and PowerShell Console (Ctrl+Shift+P).
+- Upgraded to 1-physical-pixel DPI-snapped filled tree geometry, whole-pixel grid typography (24px Standard / 16px Compact & Mini), 200% zoom Ideal clarity, off-thread icon extraction, ProcLoadingOverlay, redesigned PSRPM brand logo, comprehensive v2.0 README & Operator User Guide, and 13 crisp 96 DPI screenshots.
 '@
         }
     }

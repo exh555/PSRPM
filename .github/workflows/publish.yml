@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       force_publish:
-        description: 'Bypass minor-only filter and force publish'
+        description: 'Bypass minor-only filter and force publish (main branch only)'
         required: false
         type: boolean
         default: false
@@ -17,26 +17,39 @@ permissions:
   contents: read
 
 jobs:
-  test-and-publish:
-    name: Test & Publish PSRPM
+  verify:
+    name: Verify PSRPM (Readiness & Extended QA)
     runs-on: windows-latest
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      - name: Validate Module Manifest
+      - name: Run Release Readiness & Engine Verification Suite
         shell: powershell
         run: |
-          Test-ModuleManifest -Path .\PSRPM\PSRPM.psd1
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\Tests\Test-ReleaseReadiness.ps1
 
-      - name: Run PSRPM Engine Verification Suite
+      - name: Run Extended QA Verification Suite
         shell: powershell
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File .\Tests\Test-PSRPMEngine.ps1
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\Tests\Test-PSRPMExtendedQA.ps1
+
+  publish:
+    name: Publish PSRPM to PowerShell Gallery
+    needs: verify
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    environment: psgallery
+    concurrency:
+      group: psgallery-publish
+      cancel-in-progress: false
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Check Gallery Version & Publish
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         shell: powershell
         env:
           PSGALLERY_API_KEY: ${{ secrets.PSGALLERY_API_KEY }}
@@ -58,11 +71,18 @@ jobs:
 
           $galleryVersion = $null
           try {
-              $pkg = Find-Module -Name PSRPM -ErrorAction Stop
+              $pkg = Find-Module -Name PSRPM -Repository PSGallery -ErrorAction Stop
               $galleryVersion = [version]$pkg.Version
               Write-Host "PowerShell Gallery current version: $galleryVersion"
           } catch {
-              Write-Host "PSRPM is not yet published on PowerShell Gallery (initial release)."
+              $fqid = [string]$_.FullyQualifiedErrorId
+              $msg  = [string]$_.Exception.Message
+              if ($fqid -match 'NoMatchFound' -or $msg -match 'No match was found') {
+                  Write-Host "PSRPM is not yet published on PowerShell Gallery (initial release)."
+              } else {
+                  Write-Error "Failed to query PowerShell Gallery (transient network/service error): $msg"
+                  exit 1
+              }
           }
 
           $forcePublish = ($env:FORCE_PUBLISH -eq 'true')

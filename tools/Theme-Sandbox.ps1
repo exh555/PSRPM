@@ -1,4 +1,4 @@
-# Requires -Version 5.1
+#Requires -Version 5.1
 <#
 .SYNOPSIS
     Interactive Theme Sandbox & Live Preview App for PSRPM.
@@ -415,20 +415,24 @@ function Read-VsCodeThemeRecursive {
     if (-not ($spec -is [hashtable])) { return @{} }
 
     if ($spec.ContainsKey("include") -and -not [string]::IsNullOrWhiteSpace([string]$spec["include"])) {
-        $incRel = [string]$spec["include"]
-        $incPath = Join-Path (Split-Path -Parent $full) $incRel
-        if (Test-Path -LiteralPath $incPath) {
-            $parentSpec = Read-VsCodeThemeRecursive -Path $incPath -Visited $Visited
-            $mergedColors = @{}
-            if ($parentSpec["colors"] -is [hashtable]) {
-                foreach ($k in $parentSpec["colors"].Keys) { $mergedColors[$k] = $parentSpec["colors"][$k] }
+        $incRel = ([string]$spec["include"]).Trim()
+        if (-not $incRel.StartsWith("\\") -and -not [System.IO.Path]::IsPathRooted($incRel)) {
+            $baseDir = [System.IO.Path]::GetFullPath((Split-Path -Parent $full))
+            $basePrefix = $baseDir.TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+            $incPath = [System.IO.Path]::GetFullPath((Join-Path $baseDir $incRel))
+            if ($incPath.StartsWith($basePrefix, [System.StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $incPath -PathType Leaf)) {
+                $parentSpec = Read-VsCodeThemeRecursive -Path $incPath -Visited $Visited
+                $mergedColors = @{}
+                if ($parentSpec["colors"] -is [hashtable]) {
+                    foreach ($k in $parentSpec["colors"].Keys) { $mergedColors[$k] = $parentSpec["colors"][$k] }
+                }
+                if ($spec["colors"] -is [hashtable]) {
+                    foreach ($k in $spec["colors"].Keys) { $mergedColors[$k] = $spec["colors"][$k] }
+                }
+                $spec["colors"] = $mergedColors
+                if (-not $spec.ContainsKey("type") -and $parentSpec.ContainsKey("type")) { $spec["type"] = $parentSpec["type"] }
+                if (-not $spec.ContainsKey("tokenColors") -and $parentSpec.ContainsKey("tokenColors")) { $spec["tokenColors"] = $parentSpec["tokenColors"] }
             }
-            if ($spec["colors"] -is [hashtable]) {
-                foreach ($k in $spec["colors"].Keys) { $mergedColors[$k] = $spec["colors"][$k] }
-            }
-            $spec["colors"] = $mergedColors
-            if (-not $spec.ContainsKey("type") -and $parentSpec.ContainsKey("type")) { $spec["type"] = $parentSpec["type"] }
-            if (-not $spec.ContainsKey("tokenColors") -and $parentSpec.ContainsKey("tokenColors")) { $spec["tokenColors"] = $parentSpec["tokenColors"] }
         }
     }
     return $spec

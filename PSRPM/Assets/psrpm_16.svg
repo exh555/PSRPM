@@ -1,38 +1,10 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 256 256" fill="none">
-  <defs>
-    <linearGradient id="bgGrad16" x1="12" y1="12" x2="244" y2="244" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#091326"/>
-      <stop offset="100%" stop-color="#020306"/>
-    </linearGradient>
-    <linearGradient id="tachFlowGrad16" x1="40" y1="210" x2="210" y2="40" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#10b981"/>
-      <stop offset="35%" stop-color="#06b6d4"/>
-      <stop offset="70%" stop-color="#f59e0b"/>
-      <stop offset="100%" stop-color="#ff0055"/>
-    </linearGradient>
-  </defs>
-
-  <!-- 1. High-Visibility 16px Squircle Tile -->
-  <rect x="8" y="8" width="240" height="240" rx="60" fill="url(#bgGrad16)"/>
-  <rect x="8" y="8" width="240" height="240" rx="60" stroke="url(#tachFlowGrad16)" stroke-width="12"/>
-
-  <!-- 2. Bold Tachometer Arc for 16px Window Title Bar (Centered Offset +14px) -->
-  <g transform="translate(0, 14)">
-    <path d="M 64 192 A 92 92 0 1 1 192 192" stroke="#1e293b" stroke-width="24" stroke-linecap="round" fill="none"/>
-    <path d="M 64 192 A 92 92 0 1 1 192 192" stroke="url(#tachFlowGrad16)" stroke-width="18" stroke-linecap="round" fill="none"/>
-    <path d="M 220 128 A 92 92 0 0 1 192 192" stroke="#ff0055" stroke-width="20" stroke-linecap="round" fill="none"/>
-
-    <!-- 3. High-Visibility Bold Turbine Blades (4-Way Cross) -->
-    <g stroke="url(#tachFlowGrad16)" stroke-width="20" stroke-linecap="round" fill="none">
-      <path d="M 152 128 C 174 116 192 108 206 102"/>
-      <path d="M 128 152 C 116 174 108 192 102 206"/>
-      <path d="M 104 128 C 82 140 64 148 50 154"/>
-      <path d="M 128 104 C 140 82 148 64 154 50"/>
-    </g>
-
-    <!-- 4. Large Solid Center Core -->
-    <circle cx="128" cy="128" r="38" fill="#0f172a" stroke="#94a3b8" stroke-width="8"/>
-    <circle cx="128" cy="128" r="16" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 256 256">
+  <rect x="4" y="4" width="248" height="248" rx="54.6" fill="#18181B" stroke="#3F3F46" stroke-width="4"/>
+  <g fill="none" stroke="#94A3B8" stroke-width="13" stroke-linecap="butt" stroke-linejoin="round">
+    <path d="M 60.4 90 L 60.4 119 Q 60.4 128 69.4 128 L 97 128"/>
+    <path d="M 128.0 159 L 128.0 188 Q 128.0 197 137.0 197 L 165 197"/>
   </g>
+  <rect x="24.3" y="23.3" width="71" height="71" rx="12.4" fill="#0EA5E9"/>
+  <rect x="92.5" y="92.5" width="71" height="71" rx="12.4" fill="#22C55E"/>
+  <rect x="160.7" y="161.7" width="71" height="71" rx="12.4" fill="#F97316"/>
 </svg>

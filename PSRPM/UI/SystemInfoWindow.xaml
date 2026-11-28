@@ -531,48 +531,54 @@
                             </Viewbox>
                         </Border>
 
-                        <!-- Per-CPU UniformGrid Charts (When 'Show one graph per CPU' is checked) -->
-                        <ItemsControl x:Name="ItemsCoreGraphs" Grid.Row="0" Grid.Column="2" ItemsSource="{Binding CoreGraphs}" Visibility="{Binding PerCpuGridVisibility}" Background="Transparent">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <UniformGrid/>
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Tag="CoreChartBorder" Style="{StaticResource ChartBorder}" Margin="2">
-                                        <Grid Background="Transparent">
-                                            <Viewbox Stretch="Fill">
-                                                <Canvas Width="180" Height="80" ClipToBounds="True" Tag="CoreCanvas" Background="Transparent">
-                                                    <Line X1="0" Y1="16" X2="180" Y2="16" Stroke="{DynamicResource BrushSparkGrid}" StrokeThickness="0.5" IsHitTestVisible="False"/>
-                                                    <Line X1="0" Y1="32" X2="180" Y2="32" Stroke="{DynamicResource BrushSparkGrid}" StrokeThickness="0.5" IsHitTestVisible="False"/>
-                                                    <Line X1="0" Y1="48" X2="180" Y2="48" Stroke="{DynamicResource BrushSparkGrid}" StrokeThickness="0.5" IsHitTestVisible="False"/>
-                                                    <Line X1="0" Y1="64" X2="180" Y2="64" Stroke="{DynamicResource BrushSparkGrid}" StrokeThickness="0.5" IsHitTestVisible="False"/>
-                                                    <Polygon Points="{Binding TotalFillPoints}" Fill="{DynamicResource BrushGaugeCpuArea}" IsHitTestVisible="False"/>
-                                                    <Polyline Points="{Binding TotalPoints}" Stroke="{DynamicResource BrushGaugeCpuStroke}" StrokeThickness="1.0" IsHitTestVisible="False"/>
-                                                    <Polygon Points="{Binding KernelFillPoints}" Fill="{DynamicResource BrushGaugeKernelArea}" IsHitTestVisible="False"/>
-                                                    <Polyline Points="{Binding KernelPoints}" Stroke="{DynamicResource BrushGaugeKernelStroke}" StrokeThickness="1.0" IsHitTestVisible="False"/>
-                                                    <Line Tag="CoreCrosshair" X1="0" Y1="0" X2="0" Y2="80" Stroke="{DynamicResource BrushAccent}" StrokeThickness="1.2" Opacity="0.85" Visibility="Collapsed" IsHitTestVisible="False"/>
-                                                </Canvas>
-                                            </Viewbox>
-                                            <TextBlock Text="{Binding CoreLabel}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSecondary}" Margin="5,2,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" IsHitTestVisible="False"/>
-                                            <TextBlock Text="{Binding UsageFormatted}" FontSize="10" Foreground="{DynamicResource BrushTextPrimary}" Margin="0,2,5,0" VerticalAlignment="Top" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular" IsHitTestVisible="False"/>
-                                        </Grid>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <!-- Per-CPU UniformGrid Charts (When 'Show one graph per CPU' is checked; scrollable for >16 logical CPUs) -->
+                        <ScrollViewer x:Name="ScrollCoreGraphs" Grid.Row="0" Grid.Column="2"
+                                      Visibility="{Binding PerCpuGridVisibility}"
+                                      VerticalScrollBarVisibility="{Binding CoreGridScrollBarVis}"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      Background="Transparent" BorderThickness="0" Padding="0">
+                            <ItemsControl x:Name="ItemsCoreGraphs" ItemsSource="{Binding CoreGraphs}" Background="Transparent">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="{Binding CoreGridColumns}"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Tag="CoreChartBorder" Style="{StaticResource ChartBorder}" Margin="2"
+                                                Height="{Binding DataContext.CoreTileHeight, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+                                            <Grid Background="Transparent">
+                                                <Viewbox Stretch="Fill">
+                                                    <Canvas Width="180" Height="80" ClipToBounds="True" Tag="CoreCanvas" Background="Transparent">
+                                                        <Line X1="0" Y1="16" X2="180" Y2="16" Stroke="{DynamicResource BrushSparkGrid}" StrokeThickness="0.5" IsHitTestVisible="False"/>
+                                                        <Line X1="0" Y1="32" X2="180" Y2="32" Stroke="{DynamicResource BrushSparkGrid}" StrokeThickness="0.5" IsHitTestVisible="False"/>
+                                                        <Line X1="0" Y1="48" X2="180" Y2="48" Stroke="{DynamicResource BrushSparkGrid}" StrokeThickness="0.5" IsHitTestVisible="False"/>
+                                                        <Line X1="0" Y1="64" X2="180" Y2="64" Stroke="{DynamicResource BrushSparkGrid}" StrokeThickness="0.5" IsHitTestVisible="False"/>
+                                                        <Polygon Points="{Binding TotalFillPoints}" Fill="{DynamicResource BrushGaugeCpuArea}" IsHitTestVisible="False"/>
+                                                        <Polyline Points="{Binding TotalPoints}" Stroke="{DynamicResource BrushGaugeCpuStroke}" StrokeThickness="1.0" IsHitTestVisible="False"/>
+                                                        <Polygon Points="{Binding KernelFillPoints}" Fill="{DynamicResource BrushGaugeKernelArea}" IsHitTestVisible="False"/>
+                                                        <Polyline Points="{Binding KernelPoints}" Stroke="{DynamicResource BrushGaugeKernelStroke}" StrokeThickness="1.0" IsHitTestVisible="False"/>
+                                                        <Line Tag="CoreCrosshair" X1="0" Y1="0" X2="0" Y2="80" Stroke="{DynamicResource BrushAccent}" StrokeThickness="1.2" Opacity="0.85" Visibility="Collapsed" IsHitTestVisible="False"/>
+                                                    </Canvas>
+                                                </Viewbox>
+                                                <TextBlock Text="{Binding CoreLabel}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextSecondary}" Margin="5,2,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" IsHitTestVisible="False"/>
+                                                <TextBlock Text="{Binding UsageFormatted}" FontSize="10" Foreground="{DynamicResource BrushTextPrimary}" Margin="0,2,5,0" VerticalAlignment="Top" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular" IsHitTestVisible="False"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
                     </Grid>
 
                     <!-- Bottom GroupBoxes: Totals, CPU, Topology -->
                     <Grid Grid.Row="2" Margin="0,8,0,6">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="185"/>
-                            <ColumnDefinition Width="12"/>
-                            <ColumnDefinition Width="210"/>
-                            <ColumnDefinition Width="12"/>
-                            <ColumnDefinition Width="195"/>
-                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="1*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="1.15*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="1.05*"/>
                         </Grid.ColumnDefinitions>
 
                         <GroupBox Grid.Column="0" Header="Totals" BorderBrush="{DynamicResource BrushBorderSubtle}" Padding="8,4">
@@ -924,10 +930,9 @@
 
                     <Grid Grid.Row="2">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="260"/>
+                            <ColumnDefinition Width="1*"/>
                             <ColumnDefinition Width="12"/>
-                            <ColumnDefinition Width="260"/>
-                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="1*"/>
                         </Grid.ColumnDefinitions>
 
                         <GroupBox Grid.Column="0" Header="I/O Transfer Delta (Per Tick)" BorderBrush="{DynamicResource BrushBorderSubtle}" Padding="8,4">
@@ -1061,10 +1066,9 @@
                     <!-- Bottom GroupBoxes: Live Throughput & Scaling/Session Totals -->
                     <Grid Grid.Row="2">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="270"/>
+                            <ColumnDefinition Width="1*"/>
                             <ColumnDefinition Width="12"/>
-                            <ColumnDefinition Width="280"/>
-                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="1.05*"/>
                         </Grid.ColumnDefinitions>
 
                         <GroupBox Grid.Column="0" Header="Interface Throughput (Per Second)" BorderBrush="{DynamicResource BrushBorderSubtle}" Padding="8,4">

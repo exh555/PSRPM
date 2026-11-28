@@ -26,7 +26,7 @@ Traditional remote administration on Windows forced operators into severe trade-
 | **Windows Systems & Domain Admins** | Multi-server triage, hung service diagnostics, runaway resource troubleshooting. | Multi-Host Tabbed Session Bar, Service Process mapping, Windows Service control (Start/Stop/Restart), CPU Priority adjustment. |
 | **Incident Responders & Threat Hunters** | Live incident response, anomalous process tree detection, unauthorized persistence verification. | Parent-child Tree-Grid, Authenticode signature verification, PEB CurrentDirectory/Environment inspection, TCP/IP socket tables, Two-Phase Atomic `KillTree`. |
 | **Desktop Support & Fleet Engineers** | End-user workstation troubleshooting without interrupting user sessions or screen sharing. | WinRM remoting (`-ComputerName`), `-LocalOnly` zero-privilege mode, default non-blocking background terminal execution (`-Wait` to block), Packaged/WebView2 semantic grouping. |
-| **DevOps & Windows SREs** | Diagnosing production microservices, CI/CD runner bottlenecks, memory leakage verification. | 5-Tab System Information graphs, 240-sample circular ring buffers, GZIP wire telemetry monitoring, CSV/JSON forensic snapshots. |
+| **DevOps & Windows SREs** | Diagnosing production microservices, CI/CD runner bottlenecks, memory leakage verification. | 5-Tab System Information graphs, 360-sample (6-minute) circular ring buffers, GZIP wire telemetry monitoring, CSV/JSON forensic snapshots. |
 
 ---
 
@@ -51,7 +51,7 @@ flowchart TD
    - Static metadata (`Path`, `CommandLine`, `User`, `Description`, `Company`, `Architecture`) is sent **only once** upon process spawn.
    - Subsequent ticks transmit only changed numeric delta tuples for processes whose metrics changed, compressed in-memory with GZIP (passing `< 256`-byte payloads through as raw UTF-8 JSON to avoid GZIP framing inflation).
 3. **Zero-Leak Memory Architecture (`< 20 KB` RAM per Session)**:
-   - Historical metrics use fixed-capacity circular `Queue[double]` ring buffers (30 samples for sparklines, 240 samples for System Information), plus a `2,000`-event `PendingNetTimeline` ring queue for off-tab ETW bursts.
+   - Historical metrics use fixed-capacity circular `Queue[double]` ring buffers (30 samples for sparklines, 360 samples for System Information), plus a `2,000`-event `PendingNetTimeline` ring queue for off-tab ETW bursts.
    - Dead processes are evicted synchronously from tracking hashtables on every tick.
    - Closed modals generate zero background string or geometry allocations.
 4. **100% Fileless In-Memory Architecture**:

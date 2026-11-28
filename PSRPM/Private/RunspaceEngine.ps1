@@ -1,4 +1,4 @@
-# Requires -Version 5.1
+#Requires -Version 5.1
 # PSRPM Host Synchronization Engine & Single-Owner Runspace Coordinator
 # Features:
 # - Single-Owner PSSession Command Bus (ConcurrentQueue + AutoResetEvent <1ms wake)
@@ -6,6 +6,212 @@
 # - PID-Reuse-Safe Parent-Child Tree Builder with Pixel-Snapped Vector Guide Lines
 # - Ancestor-Preserving Tree Filter & Sibling-Aware Column Sorting
 # - Flicker-Free In-Place ObservableCollection Reconciliation (Zero .Clear() calls)
+
+function ConvertFrom-PSRPMFilterQuery {
+    param([string]$Query)
+    $raw = if ($null -eq $Query) { "" } else { $Query.Trim() }
+    if ($raw.Length -eq 0) { return $null }
+
+    $knownFields = @{
+        user    = $true; pid     = $true; session = $true; svc    = $true
+        cat     = $true; name    = $true; path    = $true; cmd    = $true
+        status  = $true; start   = $true; state   = $true; proto  = $true
+        local   = $true; remote  = $true
+    }
+
+    $includeGroups = [System.Collections.Generic.List[Object]]::new()
+    $excludeTerms  = [System.Collections.Generic.List[Object]]::new()
+
+    $parts = $raw.Split([char[]]@(' ', "`t"), [System.StringSplitOptions]::RemoveEmptyEntries)
+    foreach ($tok in $parts) {
+        $isNeg = $false
+        $body  = $tok
+        if ($body.Length -gt 1 -and $body[0] -eq '!') {
+            $isNeg = $true
+            $body  = $body.Substring(1)
+        }
+        $orParts = $body.Split([char[]]@('|'), [System.StringSplitOptions]::RemoveEmptyEntries)
+        if ($orParts.Count -eq 0) { continue }
+
+        $atoms = [System.Collections.Generic.List[Object]]::new()
+        foreach ($alt in $orParts) {
+            $field = ""
+            $val   = $alt
+            $colonIdx = $alt.IndexOf(':')
+            if ($colonIdx -gt 0 -and $colonIdx -lt ($alt.Length - 1)) {
+                $candField = $alt.Substring(0, $colonIdx).ToLowerInvariant()
+                if ($knownFields.ContainsKey($candField)) {
+                    $field = $candField
+                    $val   = $alt.Substring($colonIdx + 1)
+                }
+            }
+            if ($val.Length -eq 0) { continue }
+
+            $wc = $null
+            $hasWc = ($val.IndexOf('*') -ge 0 -or $val.IndexOf('?') -ge 0)
+            if ($hasWc) {
+                $safePat = "*" + $val.Replace('`', '``').Replace('[', '`[').Replace(']', '`]') + "*"
+                try {
+                    $wObj = [System.Management.Automation.WildcardPattern]::new($safePat, [System.Management.Automation.WildcardOptions]::IgnoreCase)
+                    [void]$wObj.IsMatch("")
+                    $wc = $wObj
+                } catch {
+                    $wc = $null
+                }
+            }
+            $atoms.Add(@{
+                Field   = $field
+                Value   = $val
+                Wc      = $wc
+                HasWc   = $hasWc
+            })
+        }
+
+        if ($atoms.Count -eq 0) { continue }
+        if ($isNeg) {
+            foreach ($a in $atoms) { $excludeTerms.Add($a) }
+        } else {
+            $includeGroups.Add($atoms)
+        }
+    }
+
+    if ($includeGroups.Count -eq 0 -and $excludeTerms.Count -eq 0) { return $null }
+    return @{
+        Raw           = $raw
+        IncludeGroups = $includeGroups
+        ExcludeTerms  = $excludeTerms
+    }
+}
+
+function Test-PSRPMFilterQuery {
+    param(
+        [hashtable]$ParsedQuery,
+        [Object]$Item,
+        [string]$Mode = "Process"
+    )
+    if ($null -eq $ParsedQuery -or $null -eq $Item) { return $true }
+
+    $testVal = {
+        param([string]$candidate, [hashtable]$atom, [bool]$exactNumeric)
+        if ($null -eq $candidate) { $candidate = "" }
+        if ($atom.Wc) { return $atom.Wc.IsMatch($candidate) }
+        if ($exactNumeric) { return $candidate.Equals($atom.Value, [System.StringComparison]::OrdinalIgnoreCase) }
+        return ($candidate.IndexOf($atom.Value, [System.StringComparison]::OrdinalIgnoreCase) -ge 0)
+    }
+
+    $matchAtom = {
+        param([hashtable]$atom)
+        $fld = $atom.Field
+        switch ($Mode) {
+            "Process" {
+                switch ($fld) {
+                    "user"    { return (& $testVal ([string]$Item.User) $atom $false) }
+                    "pid"     { return (& $testVal ([string]$Item.PIDDisplay) $atom (-not $atom.HasWc)) }
+                    "session" { return (& $testVal ([string]$Item.SessionId) $atom (-not $atom.HasWc)) }
+                    "svc"     { return (& $testVal ([string]$Item.HostedServices) $atom $false) }
+                    "cat"     { return (& $testVal ([string]$Item.Category) $atom $false) }
+                    "name"    { return (& $testVal ([string]$Item.Name) $atom $false) }
+                    "path"    { return (& $testVal ([string]$Item.Path) $atom $false) }
+                    "cmd"     { return (& $testVal ([string]$Item.CommandLine) $atom $false) }
+                    "status"  { return (& $testVal ([string]$Item.Status) $atom $false) }
+                    default {
+                        return (
+                            (& $testVal ([string]$Item.Name) $atom $false) -or
+                            (& $testVal ([string]$Item.PIDDisplay) $atom $false) -or
+                            (& $testVal ([string]$Item.Description) $atom $false) -or
+                            (& $testVal ([string]$Item.CompanyName) $atom $false) -or
+                            (& $testVal ([string]$Item.FileVersion) $atom $false) -or
+                            (& $testVal ([string]$Item.User) $atom $false) -or
+                            (& $testVal ([string]$Item.Path) $atom $false) -or
+                            (& $testVal ([string]$Item.CommandLine) $atom $false) -or
+                            (& $testVal ([string]$Item.HostedServices) $atom $false)
+                        )
+                    }
+                }
+            }
+            "Service" {
+                switch ($fld) {
+                    "name"   { return ((& $testVal ([string]$Item.Name) $atom $false) -or (& $testVal ([string]$Item.DisplayName) $atom $false)) }
+                    "pid"    { return (& $testVal ([string]$Item.PIDFormatted) $atom (-not $atom.HasWc)) }
+                    "status" { return (& $testVal ([string]$Item.Status) $atom $false) }
+                    "start"  { return (& $testVal ([string]$Item.StartType) $atom $false) }
+                    "user"   { return (& $testVal ([string]$Item.User) $atom $false) }
+                    "svc"    { return ((& $testVal ([string]$Item.Name) $atom $false) -or (& $testVal ([string]$Item.Dependencies) $atom $false)) }
+                    default {
+                        return (
+                            (& $testVal ([string]$Item.Name) $atom $false) -or
+                            (& $testVal ([string]$Item.DisplayName) $atom $false) -or
+                            (& $testVal ([string]$Item.PIDFormatted) $atom $false) -or
+                            (& $testVal ([string]$Item.Status) $atom $false) -or
+                            (& $testVal ([string]$Item.StartType) $atom $false) -or
+                            (& $testVal ([string]$Item.User) $atom $false) -or
+                            (& $testVal ([string]$Item.Dependencies) $atom $false)
+                        )
+                    }
+                }
+            }
+            "Socket" {
+                switch ($fld) {
+                    "name"   { return (& $testVal ([string]$Item.ProcessName) $atom $false) }
+                    "pid"    { return ((& $testVal ([string]$Item.PID) $atom (-not $atom.HasWc)) -or (& $testVal ([string]$Item.PIDDisplay) $atom (-not $atom.HasWc))) }
+                    "proto"  { return (& $testVal ([string]$Item.Protocol) $atom $false) }
+                    "state"  { return (& $testVal ([string]$Item.State) $atom $false) }
+                    "local"  { return ((& $testVal ([string]$Item.LocalEndpoint) $atom $false) -or (& $testVal ([string]$Item.LocalAddress) $atom $false)) }
+                    "remote" { return ((& $testVal ([string]$Item.RemoteEndpoint) $atom $false) -or (& $testVal ([string]$Item.RemoteAddress) $atom $false)) }
+                    "user"   { return (& $testVal ([string]$Item.User) $atom $false) }
+                    "svc"    { return ((& $testVal ([string]$Item.ModuleName) $atom $false) -or (& $testVal ([string]$Item.OwnerModule) $atom $false)) }
+                    default {
+                        return (
+                            (& $testVal ([string]$Item.ProcessName) $atom $false) -or
+                            (& $testVal ([string]$Item.PIDDisplay) $atom $false) -or
+                            (& $testVal ([string]$Item.PID) $atom $false) -or
+                            (& $testVal ([string]$Item.Protocol) $atom $false) -or
+                            (& $testVal ([string]$Item.State) $atom $false) -or
+                            (& $testVal ([string]$Item.LocalEndpoint) $atom $false) -or
+                            (& $testVal ([string]$Item.RemoteEndpoint) $atom $false) -or
+                            (& $testVal ([string]$Item.ModuleName) $atom $false) -or
+                            (& $testVal ([string]$Item.OwnerModule) $atom $false) -or
+                            (& $testVal ([string]$Item.User) $atom $false)
+                        )
+                    }
+                }
+            }
+            default {
+                switch ($fld) {
+                    "name"   { return (& $testVal ([string]$Item.ProcessName) $atom $false) }
+                    "pid"    { return (& $testVal ([string]$Item.PID) $atom (-not $atom.HasWc)) }
+                    "user"   { return (& $testVal ([string]$Item.User) $atom $false) }
+                    "cat"    { return (& $testVal ([string]$Item.Category) $atom $false) }
+                    default {
+                        return (
+                            (& $testVal ([string]$Item.ProcessName) $atom $false) -or
+                            (& $testVal ([string]$Item.PID) $atom $false) -or
+                            (& $testVal ([string]$Item.Operation) $atom $false) -or
+                            (& $testVal ([string]$Item.Detail) $atom $false) -or
+                            (& $testVal ([string]$Item.Category) $atom $false) -or
+                            (& $testVal ([string]$Item.User) $atom $false)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    foreach ($ex in $ParsedQuery.ExcludeTerms) {
+        if (& $matchAtom $ex) { return $false }
+    }
+    foreach ($grp in $ParsedQuery.IncludeGroups) {
+        $grpHit = $false
+        foreach ($a in $grp) {
+            if (& $matchAtom $a) {
+                $grpHit = $true
+                break
+            }
+        }
+        if (-not $grpHit) { return $false }
+    }
+    return $true
+}
 
 function Start-PSRPMEngine {
     [CmdletBinding()]
@@ -92,6 +298,8 @@ function Start-PSRPMEngine {
         IsTreeMode          = $true
         ShowTreeLines       = $true
         IsCompactRows       = $false
+        TreeGuidePixelsPerDip = 1.0
+        IsTimelineColVisible  = $false
         TreeSortNewestFirst = $false
         IsDarkTheme         = $false
         CurrentTheme        = "Light"
@@ -112,6 +320,7 @@ function Start-PSRPMEngine {
         Payload             = $null
         PollLatencyMs       = 0
         PayloadBytes        = 0
+        IsActiveTabLocal    = [bool]$IsLocal
         ConnectionState     = $resolvedInitConnState
         TargetDisplayName   = $TargetName
         TransportBadge      = $resolvedInitBadge
@@ -137,6 +346,7 @@ function Start-PSRPMEngine {
         ResultQueue          = [System.Collections.Concurrent.ConcurrentQueue[hashtable]]::new()
         SessionStateEvents   = [System.Collections.Concurrent.ConcurrentQueue[hashtable]]::new()
         WakeEvent            = [System.Threading.AutoResetEvent]::new($false)
+        IconWakeEvent        = [System.Threading.AutoResetEvent]::new($false)
     })
 
     # Create Coordinator Background Runspace
@@ -166,9 +376,14 @@ function Start-PSRPMEngine {
             $initConnError
         )
 
-        $newLocalCollectorSb = {
+        $newLocalBundle = {
             $m = New-Module -ScriptBlock {}
-            $m.NewBoundScriptBlock([scriptblock]::Create($collectorCode))
+            return @{
+                Module      = $m
+                CollectorSb = $m.NewBoundScriptBlock([scriptblock]::Create($collectorCode))
+                InspectorSb = $m.NewBoundScriptBlock([scriptblock]::Create($inspectorCode))
+                ActionSb    = $m.NewBoundScriptBlock([scriptblock]::Create($actionCode))
+            }
         }
         $inspectorSb = [scriptblock]::Create($inspectorCode)
         $actionSb    = [scriptblock]::Create($actionCode)
@@ -189,7 +404,9 @@ function Start-PSRPMEngine {
                         } elseif ($jType -eq "FindHandles") {
                             $payload = & $wInspSb 0 $false "FindHandles" ([string]$job.Query)
                         } elseif ($jType -eq "ProcessAction") {
-                            $payload = & $wActSb ([string]$job.Action) ([int]$job.TargetPid) ([string]$job.ExpectedName) ([string]$job.ServiceName) ([string]$job.Priority) ([string]$job.HandleId) ([string]$job.DumpType) ([long]$job.ExpectedCreateTime)
+                            $expHType = if ($job.ContainsKey('ExpectedHandleType')) { [string]$job.ExpectedHandleType } else { "" }
+                            $expOName = if ($job.ContainsKey('ExpectedObjectName')) { [string]$job.ExpectedObjectName } else { "" }
+                            $payload = & $wActSb ([string]$job.Action) ([int]$job.TargetPid) ([string]$job.ExpectedName) ([string]$job.ServiceName) ([string]$job.Priority) ([string]$job.HandleId) ([string]$job.DumpType) ([long]$job.ExpectedCreateTime) $expHType $expOName
                         } elseif ($jType -eq "BatchProcessAction") {
                             $resItems = [System.Collections.Generic.List[string]]::new()
                             $pids  = $job.TargetPids
@@ -286,8 +503,9 @@ function Start-PSRPMEngine {
         }
 
         $submitAsyncJob = {
-            param($sessObj, [hashtable]$jobDesc)
-            $jobDesc['TabId'] = $activeTabId
+            param($sessObj, [hashtable]$jobDesc, [string]$jobTabId = "")
+            $effTabId = if (-not [string]::IsNullOrWhiteSpace($jobTabId)) { $jobTabId } elseif ($jobDesc.ContainsKey('TabId') -and -not [string]::IsNullOrWhiteSpace([string]$jobDesc.TabId)) { [string]$jobDesc.TabId } else { $activeTabId }
+            $jobDesc['TabId'] = $effTabId
             if ($sessObj) {
                 $sessObj.PendingJobs[$jobDesc.RequestId] = $jobDesc
             }
@@ -407,12 +625,15 @@ function Start-PSRPMEngine {
         } else {
             "Connected"
         }
+        $initLocalBundle = if ($isLocalMode) { &$newLocalBundle } else { $null }
         $sessions[$initTabId] = @{
             Session              = $session
             IsLocal              = $isLocalMode
             Target               = $stateContainer.TargetDisplayName
             Badge                = $initBadge
-            CollectorSb          = if ($isLocalMode) { &$newLocalCollectorSb } else { $null }
+            CollectorSb          = if ($initLocalBundle) { $initLocalBundle.CollectorSb } else { $null }
+            InspectorSb          = if ($initLocalBundle) { $initLocalBundle.InspectorSb } else { $null }
+            ActionSb             = if ($initLocalBundle) { $initLocalBundle.ActionSb }    else { $null }
             CollectorInitialized = $false
             InspectorInitialized = $false
             ActionInitialized    = $false
@@ -475,6 +696,7 @@ function Start-PSRPMEngine {
 
         $pendingConnects = @{}
         $pendingDialogConnects = @{}
+        $drainingConnects = [System.Collections.Generic.List[hashtable]]::new()
         $disposeSessionOwner = {
             param($sessObj)
             if (-not $sessObj) { return }
@@ -537,11 +759,14 @@ function Start-PSRPMEngine {
         }
 
         $startTabConnectAsync = {
-            param([string]$tId, [hashtable]$sessObj)
+            param([string]$tId, [hashtable]$sessObj, [bool]$isAutoReconnect = $false)
             if (-not $tId -or -not $sessObj) { return }
             if ($sessObj.IsLocal) {
                 if (-not $sessObj.CollectorSb) {
-                    $sessObj.CollectorSb = &$newLocalCollectorSb
+                    $bLoc = &$newLocalBundle
+                    $sessObj.CollectorSb = $bLoc.CollectorSb
+                    $sessObj.InspectorSb = $bLoc.InspectorSb
+                    $sessObj.ActionSb    = $bLoc.ActionSb
                 }
                 $sessObj.ConnState = "LocalMode"
                 $sessObj.LastConnectError = $null
@@ -556,6 +781,7 @@ function Start-PSRPMEngine {
             if ($pendingConnects.ContainsKey($tId)) {
                 $existingPc = $pendingConnects[$tId]
                 if ($existingPc -and -not $existingPc.Cancelled) { return }
+                if ($existingPc) { [void]$drainingConnects.Add($existingPc) }
                 $pendingConnects.Remove($tId)
             }
             $cfg = $sessObj.ConnectionConfig
@@ -570,16 +796,23 @@ function Start-PSRPMEngine {
                 return
             }
 
-            $sessObj.ConnState = "Connecting"
-            $sessObj.LastConnectError = $null
-            $sessObj.ConsecutiveFailures = 0
-            $sessObj.ReconnectAttempts = 0
-            $sessObj.BackoffSec = 1
-            if ($activeTabId -eq $tId) {
-                $stateContainer.ConnectionState = "Connecting"
-                $stateContainer.LastErr = $null
+            if ($isAutoReconnect) {
+                $sessObj.ConnState = "Reconnecting"
+                if ($activeTabId -eq $tId) {
+                    $stateContainer.ConnectionState = "Reconnecting"
+                }
+            } else {
+                $sessObj.ConnState = "Connecting"
+                $sessObj.LastConnectError = $null
+                $sessObj.ConsecutiveFailures = 0
+                $sessObj.ReconnectAttempts = 0
+                $sessObj.BackoffSec = 1
+                if ($activeTabId -eq $tId) {
+                    $stateContainer.ConnectionState = "Connecting"
+                    $stateContainer.LastErr = $null
+                }
+                &$emitSessionState $tId "Connecting" $sessObj.Target "Connecting to '$($sessObj.Target)' via WinRM..." ""
             }
-            &$emitSessionState $tId "Connecting" $sessObj.Target "Connecting to '$($sessObj.Target)' via WinRM..." ""
 
             $cIss = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
             $cRs  = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace($cIss)
@@ -590,12 +823,13 @@ function Start-PSRPMEngine {
             $cHnd = $cPs.BeginInvoke()
 
             $pendingConnects[$tId] = @{
-                TabId      = $tId
-                Runspace   = $cRs
-                PowerShell = $cPs
-                Handle     = $cHnd
-                Cancelled  = $false
-                Stopwatch  = [System.Diagnostics.Stopwatch]::StartNew()
+                TabId           = $tId
+                Runspace        = $cRs
+                PowerShell      = $cPs
+                Handle          = $cHnd
+                Cancelled       = $false
+                IsAutoReconnect = $isAutoReconnect
+                Stopwatch       = [System.Diagnostics.Stopwatch]::StartNew()
             }
         }
 
@@ -743,6 +977,7 @@ function Start-PSRPMEngine {
                             }
 
                             if ($activeTabId -eq $dcTabId) {
+                                $stateContainer.IsActiveTabLocal  = $false
                                 $stateContainer.ConnectionState   = "Connected"
                                 $stateContainer.TargetDisplayName = $dcComp
                                 $stateContainer.TransportBadge    = $dcBadge
@@ -799,6 +1034,7 @@ function Start-PSRPMEngine {
                             }
                             $activeTabId = $dcTabId
                             $stateContainer.ActiveTabId       = $dcTabId
+                            $stateContainer.IsActiveTabLocal  = $false
                             $stateContainer.TargetDisplayName = $dcComp
                             $stateContainer.TransportBadge    = $dcBadge
                             $stateContainer.ConnectionState   = "Connected"
@@ -844,6 +1080,30 @@ function Start-PSRPMEngine {
                             Error       = $dcErrMsg
                         })
                     }
+                }
+            }
+
+            if ($drainingConnects.Count -gt 0) {
+                for ($di = $drainingConnects.Count - 1; $di -ge 0; $di--) {
+                    $dr = $drainingConnects[$di]
+                    if (-not $dr) { $drainingConnects.RemoveAt($di); continue }
+                    if ($dr.Handle -and -not $dr.Handle.IsCompleted) { continue }
+                    $drainingConnects.RemoveAt($di)
+                    $drResObj = $null
+                    try {
+                        if ($dr.PowerShell -and $dr.Handle) {
+                            $drOutColl = $dr.PowerShell.EndInvoke($dr.Handle)
+                            if ($drOutColl -and $drOutColl.Count -gt 0) {
+                                $drResObj = $drOutColl[0]
+                            }
+                        }
+                    } catch {}
+                    $drRs = $dr.Runspace
+                    try { if ($dr.PowerShell) { $dr.PowerShell.Dispose() } } catch {}
+                    if ($drResObj -and $drResObj.Session) {
+                        try { Remove-PSSession -Session $drResObj.Session -ErrorAction SilentlyContinue } catch {}
+                    }
+                    try { if ($drRs) { $drRs.Close(); $drRs.Dispose() } } catch {}
                 }
             }
 
@@ -921,14 +1181,29 @@ function Start-PSRPMEngine {
                         try { Remove-PSSession -Session $sObj.Session -ErrorAction SilentlyContinue } catch {}
                     }
                     &$disposeSessionOwner $sObj
-                    $sObj.Session          = $null
-                    $sObj.ConnState        = "Disconnected"
-                    $sObj.LastConnectError = $errMsg
-                    if ($activeTabId -eq $tId) {
-                        $stateContainer.ConnectionState = "Disconnected"
-                        $stateContainer.LastErr         = $errMsg
+                    $sObj.Session = $null
+                    if ([bool]$pc.IsAutoReconnect -and $sObj.ReconnectAttempts -lt 10) {
+                        $sObj.ReconnectAttempts++
+                        $attNow = [int]$sObj.ReconnectAttempts
+                        $nextB = [Math]::Min(15, [int][Math]::Pow(2, [Math]::Min(4, $attNow - 1)))
+                        $sObj.BackoffSec         = $nextB
+                        $sObj.NextReconnectTicks = [DateTime]::UtcNow.Ticks + ($nextB * 10000000L)
+                        $sObj.ConnState          = "Reconnecting"
+                        $retryMsg                = "WinRM reconnect attempt $($attNow - 1)/10 failed ($errMsg). Retrying in ${nextB}s..."
+                        $sObj.LastConnectError   = $retryMsg
+                        if ($activeTabId -eq $tId) {
+                            $stateContainer.ConnectionState = "Reconnecting"
+                            $stateContainer.LastErr         = $retryMsg
+                        }
+                    } else {
+                        $sObj.ConnState        = "Disconnected"
+                        $sObj.LastConnectError = $errMsg
+                        if ($activeTabId -eq $tId) {
+                            $stateContainer.ConnectionState = "Disconnected"
+                            $stateContainer.LastErr         = $errMsg
+                        }
+                        &$emitSessionState $tId "Disconnected" $sObj.Target "" $errMsg
                     }
-                    &$emitSessionState $tId "Disconnected" $sObj.Target "" $errMsg
                 }
             }
         }
@@ -972,6 +1247,8 @@ function Start-PSRPMEngine {
                 } catch {}
             }
             $sessObj.CollectorSb = $null
+            $sessObj.InspectorSb = $null
+            $sessObj.ActionSb    = $null
             $sessObj.CollectorInitialized = $false
         }
 
@@ -1000,57 +1277,67 @@ function Start-PSRPMEngine {
                 $swCmd = [System.Diagnostics.Stopwatch]::StartNew()
                 try {
                     $activeSessObj = if ($sessions.ContainsKey($activeTabId)) { $sessions[$activeTabId] } else { $null }
+                    $reqTabId = if ($cmd.ContainsKey('TabId') -and -not [string]::IsNullOrWhiteSpace([string]$cmd.TabId)) { [string]$cmd.TabId } else { $activeTabId }
+                    $targetSessObj = if ($sessions.ContainsKey($reqTabId)) { $sessions[$reqTabId] } else { $null }
 
                     switch ($cmd.CommandType) {
                         "InspectPid" {
-                            $targetPid   = [int]$cmd.TargetPid
-                            $verifySig   = [bool]$cmd.VerifySignature
-                            $inspectMode = if ($cmd.InspectMode) { [string]$cmd.InspectMode } else { "Core" }
-                            $useLocal    = if ($activeSessObj) { [bool]$activeSessObj.IsLocal } else { $isLocalMode }
-                            $useSess     = if ($activeSessObj) { $activeSessObj.Session } else { $session }
+                            if ($cmd.ContainsKey('TabId') -and -not [string]::IsNullOrWhiteSpace([string]$cmd.TabId) -and $null -eq $targetSessObj) {
+                                throw "Target host tab '$reqTabId' is no longer open."
+                            }
+                            $cmdSess      = if ($targetSessObj) { $targetSessObj } else { $activeSessObj }
+                            $targetPid    = [int]$cmd.TargetPid
+                            $verifySig    = [bool]$cmd.VerifySignature
+                            $inspectMode  = if ($cmd.InspectMode) { [string]$cmd.InspectMode } else { "Core" }
+                            $inspectQuery = if ($cmd.ContainsKey('Query') -and $null -ne $cmd.Query) { [string]$cmd.Query } else { "" }
+                            $useLocal     = if ($cmdSess) { [bool]$cmdSess.IsLocal } else { $isLocalMode }
+                            $useSess      = if ($cmdSess) { $cmdSess.Session } else { $session }
 
-                            if ($verifySig -or $inspectMode -in @("Modules", "Handles", "All")) {
-                                &$submitAsyncJob $activeSessObj @{
+                            if ($verifySig -or $inspectMode -in @("Modules", "Handles", "All", "AllSockets")) {
+                                &$submitAsyncJob $cmdSess @{
                                     RequestId       = $cmd.RequestId
                                     CommandType     = "InspectPid"
                                     InspectMode     = $inspectMode
                                     TargetPid       = $targetPid
                                     VerifySignature = $verifySig
-                                }
+                                    Query           = $inspectQuery
+                                    TabId           = $reqTabId
+                                } $reqTabId
                             } else {
                                 $jsonRes = if ($useLocal) {
-                                    & $inspectorSb $targetPid $verifySig $inspectMode
+                                    $locInsp = if ($cmdSess -and $cmdSess.InspectorSb) { $cmdSess.InspectorSb } else { $inspectorSb }
+                                    & $locInsp $targetPid $verifySig $inspectMode $inspectQuery
                                 } else {
-                                    if ($activeSessObj -and -not $activeSessObj.InspectorInitialized) {
+                                    if ($cmdSess -and -not $cmdSess.InspectorInitialized) {
                                         Invoke-Command -Session $useSess -ScriptBlock {
                                             param($code)
                                             $script:PSRPMInspectorInvoker = [scriptblock]::Create($code)
                                         } -ArgumentList @($inspectorCode) -ErrorAction Stop
-                                        $activeSessObj.InspectorInitialized = $true
+                                        $cmdSess.InspectorInitialized = $true
                                     }
                                     $resInsp = Invoke-Command -Session $useSess -ScriptBlock {
-                                        param($p, $v, $m)
+                                        param($p, $v, $m, $q)
                                         if ($script:PSRPMInspectorInvoker) {
-                                            & $script:PSRPMInspectorInvoker $p $v $m
+                                            & $script:PSRPMInspectorInvoker $p $v $m $q
                                         } else {
                                             $null
                                         }
-                                    } -ArgumentList @($targetPid, $verifySig, $inspectMode) -ErrorAction Stop
+                                    } -ArgumentList @($targetPid, $verifySig, $inspectMode, $inspectQuery) -ErrorAction Stop
 
                                     if (-not $resInsp) {
                                         Invoke-Command -Session $useSess -ScriptBlock {
                                             param($code)
                                             $script:PSRPMInspectorInvoker = [scriptblock]::Create($code)
                                         } -ArgumentList @($inspectorCode) -ErrorAction Stop
-                                        $activeSessObj.InspectorInitialized = $true
+                                        if ($cmdSess) { $cmdSess.InspectorInitialized = $true }
                                         $resInsp = Invoke-Command -Session $useSess -ScriptBlock {
-                                            param($p, $v, $m)
+                                            param($p, $v, $m, $q)
                                             if ($script:PSRPMInspectorInvoker) {
-                                                & $script:PSRPMInspectorInvoker $p $v $m
+                                                & $script:PSRPMInspectorInvoker $p $v $m $q
                                             } else {
                                                 $null
                                             }
-                                        } -ArgumentList @($targetPid, $verifySig, $inspectMode) -ErrorAction Stop
+                                        } -ArgumentList @($targetPid, $verifySig, $inspectMode, $inspectQuery) -ErrorAction Stop
                                     }
                                     $resInsp
                                 }
@@ -1059,6 +1346,7 @@ function Start-PSRPMEngine {
                                     RequestId   = $cmd.RequestId
                                     CommandType = "InspectPid"
                                     InspectMode = $inspectMode
+                                    TabId       = $reqTabId
                                     Success     = $true
                                     TargetPid   = $targetPid
                                     PayloadJson = [string]$jsonRes
@@ -1068,19 +1356,25 @@ function Start-PSRPMEngine {
                         }
 
                         "ProcessAction" {
-                            $actName  = [string]$cmd.Action
-                            $tPid     = [int]$cmd.TargetPid
-                            $expName  = [string]$cmd.ExpectedName
-                            $svcName  = [string]$cmd.ServiceName
-                            $prio     = [string]$cmd.Priority
+                            if ($cmd.ContainsKey('TabId') -and -not [string]::IsNullOrWhiteSpace([string]$cmd.TabId) -and $null -eq $targetSessObj) {
+                                throw "Target host tab '$reqTabId' is no longer open."
+                            }
+                            $cmdSess   = if ($targetSessObj) { $targetSessObj } else { $activeSessObj }
+                            $actName   = [string]$cmd.Action
+                            $tPid      = [int]$cmd.TargetPid
+                            $expName   = [string]$cmd.ExpectedName
+                            $svcName   = [string]$cmd.ServiceName
+                            $prio      = [string]$cmd.Priority
                             $hId       = if ($cmd.HandleId) { [string]$cmd.HandleId } else { "" }
                             $dType     = if ($cmd.DumpType) { [string]$cmd.DumpType } else { "Mini" }
                             $expCreate = if ($cmd.ExpectedCreateTime) { [long]$cmd.ExpectedCreateTime } else { 0L }
-                            $useLocal  = if ($activeSessObj) { [bool]$activeSessObj.IsLocal } else { $isLocalMode }
-                            $useSess   = if ($activeSessObj) { $activeSessObj.Session } else { $session }
+                            $expHType  = if ($cmd.ContainsKey('ExpectedHandleType') -and $cmd.ExpectedHandleType) { [string]$cmd.ExpectedHandleType } else { "" }
+                            $expOName  = if ($cmd.ContainsKey('ExpectedObjectName') -and $cmd.ExpectedObjectName) { [string]$cmd.ExpectedObjectName } else { "" }
+                            $useLocal  = if ($cmdSess) { [bool]$cmdSess.IsLocal } else { $isLocalMode }
+                            $useSess   = if ($cmdSess) { $cmdSess.Session } else { $session }
 
-                            if ($actName -in @("CreateDump", "ControlService")) {
-                                &$submitAsyncJob $activeSessObj @{
+                            if ($actName -in @("CreateDump", "ControlService", "SetServiceConfig", "SetServiceRecovery")) {
+                                &$submitAsyncJob $cmdSess @{
                                     RequestId          = $cmd.RequestId
                                     CommandType        = "ProcessAction"
                                     Action             = $actName
@@ -1091,32 +1385,40 @@ function Start-PSRPMEngine {
                                     HandleId           = $hId
                                     DumpType           = $dType
                                     ExpectedCreateTime = $expCreate
-                                }
+                                    ExpectedHandleType = $expHType
+                                    ExpectedObjectName = $expOName
+                                    TabId              = $reqTabId
+                                } $reqTabId
                             } else {
                                 $jsonRes = if ($useLocal) {
-                                    & $actionSb $actName $tPid $expName $svcName $prio $hId $dType $expCreate
+                                    $locAct = if ($cmdSess -and $cmdSess.ActionSb) { $cmdSess.ActionSb } else { $actionSb }
+                                    & $locAct $actName $tPid $expName $svcName $prio $hId $dType $expCreate $expHType $expOName
                                 } else {
-                                    if ($activeSessObj -and -not $activeSessObj.ActionInitialized) {
+                                    if ($cmdSess -and -not $cmdSess.ActionInitialized) {
                                         Invoke-Command -Session $useSess -ScriptBlock {
                                             param($code)
                                             $script:PSRPMActionInvoker = [scriptblock]::Create($code)
                                         } -ArgumentList @($actionCode) -ErrorAction Stop
-                                        $activeSessObj.ActionInitialized = $true
+                                        $cmdSess.ActionInitialized = $true
                                     }
                                     Invoke-Command -Session $useSess -ScriptBlock {
-                                        param($a, $p, $e, $s, $pr, $h, $dt, $ct)
+                                        param($a, $p, $e, $s, $pr, $h, $dt, $ct, $ht, $on)
                                         if ($script:PSRPMActionInvoker) {
-                                            & $script:PSRPMActionInvoker $a $p $e $s $pr $h $dt $ct
+                                            & $script:PSRPMActionInvoker $a $p $e $s $pr $h $dt $ct $ht $on
                                         } else {
                                             $null
                                         }
-                                    } -ArgumentList @($actName, $tPid, $expName, $svcName, $prio, $hId, $dType, $expCreate) -ErrorAction Stop
+                                    } -ArgumentList @($actName, $tPid, $expName, $svcName, $prio, $hId, $dType, $expCreate, $expHType, $expOName) -ErrorAction Stop
+                                }
+                                if ($actName -in @("SuspendProcess", "ResumeProcess", "KillHungService", "EmptyWorkingSet", "SetIoPriority", "SetAffinity") -and $reqTabId -eq $activeTabId) {
+                                    $nextScheduledUtcTicks = [DateTime]::UtcNow.Ticks
                                 }
                                 $swCmd.Stop()
                                 $stateContainer.ResultQueue.Enqueue(@{
                                     RequestId   = $cmd.RequestId
                                     CommandType = "ProcessAction"
                                     Action      = $actName
+                                    TabId       = $reqTabId
                                     Success     = $true
                                     PayloadJson = [string]$jsonRes
                                     ElapsedMs   = $swCmd.ElapsedMilliseconds
@@ -1125,12 +1427,16 @@ function Start-PSRPMEngine {
                         }
 
                         "BatchProcessAction" {
+                            if ($cmd.ContainsKey('TabId') -and -not [string]::IsNullOrWhiteSpace([string]$cmd.TabId) -and $null -eq $targetSessObj) {
+                                throw "Target host tab '$reqTabId' is no longer open."
+                            }
+                            $cmdSess  = if ($targetSessObj) { $targetSessObj } else { $activeSessObj }
                             $actName  = [string]$cmd.Action
                             $prio     = if ($cmd.Priority) { [string]$cmd.Priority } else { "Normal" }
                             $dType    = if ($cmd.DumpType) { [string]$cmd.DumpType } else { "Mini" }
                             $targets  = @($cmd.Targets)
-                            $useLocal = if ($activeSessObj) { [bool]$activeSessObj.IsLocal } else { $isLocalMode }
-                            $useSess  = if ($activeSessObj) { $activeSessObj.Session } else { $session }
+                            $useLocal = if ($cmdSess) { [bool]$cmdSess.IsLocal } else { $isLocalMode }
+                            $useSess  = if ($cmdSess) { $cmdSess.Session } else { $session }
 
                             $tPids  = [int[]]::new($targets.Count)
                             $tNames = [string[]]::new($targets.Count)
@@ -1143,7 +1449,7 @@ function Start-PSRPMEngine {
                             }
 
                             if ($targets.Count -gt 3 -or $actName -eq "CreateDump") {
-                                &$submitAsyncJob $activeSessObj @{
+                                &$submitAsyncJob $cmdSess @{
                                     RequestId   = $cmd.RequestId
                                     CommandType = "BatchProcessAction"
                                     Action      = $actName
@@ -1152,24 +1458,26 @@ function Start-PSRPMEngine {
                                     TargetPids  = $tPids
                                     TargetNames = $tNames
                                     TargetTimes = $tTimes
-                                }
+                                    TabId       = $reqTabId
+                                } $reqTabId
                             } else {
                                 $jsonRes = if ($useLocal) {
+                                    $locAct = if ($cmdSess -and $cmdSess.ActionSb) { $cmdSess.ActionSb } else { $actionSb }
                                     $resItems = [System.Collections.Generic.List[string]]::new()
                                     for ($ti = 0; $ti -lt $tPids.Count; $ti++) {
-                                        $oneJson = & $actionSb $actName $tPids[$ti] $tNames[$ti] "" $prio "" $dType $tTimes[$ti]
+                                        $oneJson = & $locAct $actName $tPids[$ti] $tNames[$ti] "" $prio "" $dType $tTimes[$ti]
                                         if (-not [string]::IsNullOrWhiteSpace($oneJson)) {
                                             [void]$resItems.Add([string]$oneJson)
                                         }
                                     }
                                     "[" + ($resItems -join ",") + "]"
                                 } else {
-                                    if ($activeSessObj -and -not $activeSessObj.ActionInitialized) {
+                                    if ($cmdSess -and -not $cmdSess.ActionInitialized) {
                                         Invoke-Command -Session $useSess -ScriptBlock {
                                             param($code)
                                             $script:PSRPMActionInvoker = [scriptblock]::Create($code)
                                         } -ArgumentList @($actionCode) -ErrorAction Stop
-                                        $activeSessObj.ActionInitialized = $true
+                                        $cmdSess.ActionInitialized = $true
                                     }
                                     Invoke-Command -Session $useSess -ScriptBlock {
                                         param($a, $pids, $names, $times, $pr, $dt)
@@ -1185,11 +1493,15 @@ function Start-PSRPMEngine {
                                         "[" + ($resItems -join ",") + "]"
                                     } -ArgumentList @($actName, $tPids, $tNames, $tTimes, $prio, $dType) -ErrorAction Stop
                                 }
+                                if ($actName -in @("SuspendProcess", "ResumeProcess", "KillHungService", "EmptyWorkingSet", "SetIoPriority", "SetAffinity") -and $reqTabId -eq $activeTabId) {
+                                    $nextScheduledUtcTicks = [DateTime]::UtcNow.Ticks
+                                }
                                 $swCmd.Stop()
                                 $stateContainer.ResultQueue.Enqueue(@{
                                     RequestId   = $cmd.RequestId
                                     CommandType = "BatchProcessAction"
                                     Action      = $actName
+                                    TabId       = $reqTabId
                                     Success     = $true
                                     PayloadJson = [string]$jsonRes
                                     ElapsedMs   = $swCmd.ElapsedMilliseconds
@@ -1198,12 +1510,17 @@ function Start-PSRPMEngine {
                         }
 
                         "FindHandles" {
+                            if ($cmd.ContainsKey('TabId') -and -not [string]::IsNullOrWhiteSpace([string]$cmd.TabId) -and $null -eq $targetSessObj) {
+                                throw "Target host tab '$reqTabId' is no longer open."
+                            }
+                            $cmdSess = if ($targetSessObj) { $targetSessObj } else { $activeSessObj }
                             $query = [string]$cmd.Query
-                            &$submitAsyncJob $activeSessObj @{
+                            &$submitAsyncJob $cmdSess @{
                                 RequestId   = $cmd.RequestId
                                 CommandType = "FindHandles"
                                 Query       = $query
-                            }
+                                TabId       = $reqTabId
+                            } $reqTabId
                         }
 
                         "AddTabSession" {
@@ -1222,14 +1539,16 @@ function Start-PSRPMEngine {
 
                             $badge      = "LOCAL"
                             $targetName = "$env:COMPUTERNAME"
-                            $newLocalSb = &$newLocalCollectorSb
+                            $newLocalB  = &$newLocalBundle
 
                             $sessions[$newTabId] = @{
                                 Session              = $null
                                 IsLocal              = $true
                                 Target               = $targetName
                                 Badge                = $badge
-                                CollectorSb          = $newLocalSb
+                                CollectorSb          = $newLocalB.CollectorSb
+                                InspectorSb          = $newLocalB.InspectorSb
+                                ActionSb             = $newLocalB.ActionSb
                                 CollectorInitialized = $false
                                 InspectorInitialized = $false
                                 ActionInitialized    = $false
@@ -1256,6 +1575,7 @@ function Start-PSRPMEngine {
                             }
                             $activeTabId = $newTabId
                             $stateContainer.ActiveTabId       = $newTabId
+                            $stateContainer.IsActiveTabLocal  = $true
                             $stateContainer.TargetDisplayName = $targetName
                             $stateContainer.TransportBadge    = $badge
                             $stateContainer.ConnectionState   = "LocalMode"
@@ -1378,6 +1698,7 @@ function Start-PSRPMEngine {
                                 $activeTabId = $selTabId
                                 $curr = $sessions[$selTabId]
                                 $stateContainer.ActiveTabId       = $selTabId
+                                $stateContainer.IsActiveTabLocal  = [bool]$curr.IsLocal
                                 $stateContainer.TargetDisplayName = $curr.Target
                                 $stateContainer.TransportBadge    = $curr.Badge
                                 $stateContainer.ConnectionState   = $curr.ConnState
@@ -1415,6 +1736,16 @@ function Start-PSRPMEngine {
                         "SetNetEtw" {
                             $reqEnable = [bool]$cmd.Enable
                             $reqReset  = if ($cmd.ContainsKey('ResetBreaker')) { [bool]$cmd.ResetBreaker } else { $false }
+                            if ($reqTabId -and $activeTabId -and $reqTabId -ne $activeTabId) {
+                                $swCmd.Stop()
+                                $stateContainer.ResultQueue.Enqueue(@{
+                                    RequestId   = $cmd.RequestId
+                                    CommandType = "SetNetEtw"
+                                    Success     = $false
+                                    Error       = "Tab switched before SetNetEtw executed."
+                                })
+                                break
+                            }
                             $stateContainer.EnableNetEtw = $reqEnable
                             if ($reqReset) {
                                 $stateContainer.ResetNetBreaker = $true
@@ -1455,6 +1786,116 @@ function Start-PSRPMEngine {
                             })
                         }
 
+                        "GetTabConnectionConfig" {
+                            $cfgTabId = if ($cmd.ContainsKey('TabId') -and $cmd.TabId) { [string]$cmd.TabId } else { $activeTabId }
+                            $cfgObj = $null
+                            if ($sessions.ContainsKey($cfgTabId)) {
+                                $sCfg = $sessions[$cfgTabId]
+                                $cc = $sCfg.ConnectionConfig
+                                $cfgObj = @{
+                                    TabId        = $cfgTabId
+                                    Target       = [string]$sCfg.Target
+                                    ComputerName = if ($cc -and $cc.ComputerName) { [string]$cc.ComputerName } else { [string]$sCfg.Target }
+                                    IsLocal      = [bool]$sCfg.IsLocal
+                                    Credential   = if ($cc) { $cc.Credential } else { $null }
+                                    Port         = if ($cc -and $cc.Port) { [int]$cc.Port } else { 0 }
+                                    UseSSL       = if ($cc) { [bool]$cc.UseSSL } else { $false }
+                                    ConnState    = [string]$sCfg.ConnState
+                                }
+                            }
+                            $swCmd.Stop()
+                            $stateContainer.ResultQueue.Enqueue(@{
+                                RequestId   = $cmd.RequestId
+                                CommandType = "GetTabConnectionConfig"
+                                Success     = ($null -ne $cfgObj)
+                                Config      = $cfgObj
+                                Error       = if ($null -eq $cfgObj) { "Tab '$cfgTabId' not found." } else { $null }
+                            })
+                        }
+
+                        "FleetCheckTabs" {
+                            $fleetResults = [System.Collections.Generic.List[Object]]::new()
+                            $fleetJss = [System.Web.Script.Serialization.JavaScriptSerializer]::new()
+                            foreach ($fTabId in @($sessions.Keys)) {
+                                $fsObj = $sessions[$fTabId]
+                                if (-not $fsObj) { continue }
+                                if (-not $fsObj.IsLocal -and $fsObj.ConnState -notin @("Connected", "Degraded")) {
+                                    $fleetResults.Add(@{
+                                        TabId     = $fTabId
+                                        Target    = [string]$fsObj.Target
+                                        Skipped   = $true
+                                        ConnState = [string]$fsObj.ConnState
+                                    })
+                                    continue
+                                }
+                                try {
+                                    $fRaw = if ($fsObj.IsLocal) {
+                                        & $fsObj.CollectorSb $false $false "" $true $true $true
+                                    } else {
+                                        $fSess = $fsObj.Session
+                                        if (-not $fSess -or $fSess.State -ne 'Opened') {
+                                            throw "Session not open."
+                                        }
+                                        if (-not $fsObj.CollectorInitialized) {
+                                            Invoke-Command -Session $fSess -ScriptBlock {
+                                                param($code)
+                                                $script:PSRPMCollectorInvoker = [scriptblock]::Create($code)
+                                            } -ArgumentList @($collectorCode) -ErrorAction Stop
+                                            $fsObj.CollectorInitialized = $true
+                                        }
+                                        Invoke-Command -Session $fSess -ScriptBlock {
+                                            if ($script:PSRPMCollectorInvoker) {
+                                                & $script:PSRPMCollectorInvoker $false $false "" $true $false $true
+                                            } else { $null }
+                                        } -ErrorAction Stop
+                                    }
+                                    $fDict = if ($fRaw -is [System.Collections.IDictionary]) {
+                                        $fRaw
+                                    } elseif ($fRaw) {
+                                        $fleetJss.DeserializeObject([string]$fRaw)
+                                    } else { $null }
+                                    if ($fDict) {
+                                        $fleetResults.Add(@{
+                                            TabId      = $fTabId
+                                            Target     = [string]$fsObj.Target
+                                            Skipped    = $false
+                                            Success    = $true
+                                            CpuPct     = [double]$fDict['cpu']
+                                            RamPct     = [double]$fDict['ramPct']
+                                            RamUsedMB  = [long]$fDict['ramUsedMB']
+                                            RamTotalMB = [long]$fDict['ramTotalMB']
+                                            Procs      = [int]$fDict['procs']
+                                            ColMs      = [int]$fDict['colMs']
+                                        })
+                                    } else {
+                                        $fleetResults.Add(@{
+                                            TabId   = $fTabId
+                                            Target  = [string]$fsObj.Target
+                                            Skipped = $false
+                                            Success = $false
+                                            Error   = "Empty SysOnly response."
+                                        })
+                                    }
+                                } catch {
+                                    $fleetResults.Add(@{
+                                        TabId   = $fTabId
+                                        Target  = [string]$fsObj.Target
+                                        Skipped = $false
+                                        Success = $false
+                                        Error   = $_.Exception.Message
+                                    })
+                                }
+                            }
+                            $swCmd.Stop()
+                            $stateContainer.ResultQueue.Enqueue(@{
+                                RequestId   = $cmd.RequestId
+                                CommandType = "FleetCheckTabs"
+                                Success     = $true
+                                Results     = $fleetResults.ToArray()
+                                ElapsedMs   = $swCmd.ElapsedMilliseconds
+                            })
+                        }
+
                         "CloseTabSession" {
                             $closeTabId = [string]$cmd.TabId
                             &$cancelTabConnect $closeTabId
@@ -1485,6 +1926,7 @@ function Start-PSRPMEngine {
                                     }
                                     $curr = $sessions[$activeTabId]
                                     $stateContainer.ActiveTabId       = $activeTabId
+                                    $stateContainer.IsActiveTabLocal  = [bool]$curr.IsLocal
                                     $stateContainer.TargetDisplayName = $curr.Target
                                     $stateContainer.TransportBadge    = $curr.Badge
                                     $stateContainer.ConnectionState   = $curr.ConnState
@@ -1540,7 +1982,7 @@ function Start-PSRPMEngine {
                             }
 
                             # Local target: construct collector first, then swap and dispose old session
-                            $newLocalSb = &$newLocalCollectorSb
+                            $newLocalB  = &$newLocalBundle
                             $badge      = "LOCAL"
                             $targetName = "$env:COMPUTERNAME"
 
@@ -1556,6 +1998,7 @@ function Start-PSRPMEngine {
                                 &$disposeSessionOwner $sessions[$activeTabId]
                             }
 
+                            $stateContainer.IsActiveTabLocal  = $true
                             $stateContainer.ConnectionState   = "LocalMode"
                             $stateContainer.TargetDisplayName = $targetName
                             $stateContainer.TransportBadge    = $badge
@@ -1566,7 +2009,9 @@ function Start-PSRPMEngine {
                                 IsLocal              = $true
                                 Target               = $targetName
                                 Badge                = $badge
-                                CollectorSb          = $newLocalSb
+                                CollectorSb          = $newLocalB.CollectorSb
+                                InspectorSb          = $newLocalB.InspectorSb
+                                ActionSb             = $newLocalB.ActionSb
                                 CollectorInitialized = $false
                                 InspectorInitialized = $false
                                 ActionInitialized    = $false
@@ -1634,8 +2079,16 @@ function Start-PSRPMEngine {
             $prevPausedState = $curPaused
 
             $isReconnectingBackoff = $false
-            if ($activeSessObj -and -not $activeSessObj.IsLocal -and $activeSessObj.ConnState -eq "Reconnecting" -and $nowTicks -lt $activeSessObj.NextReconnectTicks) {
+            if ($activeSessObj -and -not $activeSessObj.IsLocal -and $activeSessObj.ConnState -eq "Reconnecting") {
                 $isReconnectingBackoff = $true
+                if (-not $pendingConnects.ContainsKey($activeTabId) -and $nowTicks -ge $activeSessObj.NextReconnectTicks) {
+                    if ($activeSessObj.ReconnectAttempts -gt 10) {
+                        $activeSessObj.ConnState = "Disconnected"
+                        $stateContainer.ConnectionState = "Disconnected"
+                    } else {
+                        &$startTabConnectAsync $activeTabId $activeSessObj $true
+                    }
+                }
             }
             $skipNonPollable = $activeSessObj -and (-not $activeSessObj.IsLocal) -and ($activeSessObj.ConnState -in @("NotConnected", "Connecting", "Disconnected"))
 
@@ -1659,7 +2112,7 @@ function Start-PSRPMEngine {
                     if ($effEnableNetEtw) { $activeSessObj.NetEtwStarted = $true }
 
                     $rawResult = if ($activeSessObj.IsLocal) {
-                        $resLocal = & $activeSessObj.CollectorSb $forceFull $effEnableNetEtw $netEtwAction $true
+                        $resLocal = & $activeSessObj.CollectorSb $forceFull $effEnableNetEtw $netEtwAction $true $true
                         $activeSessObj.CollectorInitialized = $true
                         $resLocal
                     } else {
@@ -1702,13 +2155,19 @@ function Start-PSRPMEngine {
                             $nextScheduledUtcTicks = $pollFinishTicks + 100000L
                         }
 
-                        $rawResultStr = [string]$rawResult
-                        $calcWireBytes = if ($rawResultStr.StartsWith("GZIP:")) {
-                            $b64Len = $rawResultStr.Length - 5
-                            $pad = if ($rawResultStr.EndsWith("==")) { 2 } elseif ($rawResultStr.EndsWith("=")) { 1 } else { 0 }
-                            [int](($b64Len * 3) / 4) - $pad
+                        if ($rawResult -is [System.Collections.IDictionary]) {
+                            $payloadOut    = $rawResult
+                            $calcWireBytes = 0
                         } else {
-                            [System.Text.Encoding]::UTF8.GetByteCount($rawResultStr)
+                            $rawResultStr = [string]$rawResult
+                            $payloadOut   = $rawResultStr
+                            $calcWireBytes = if ($rawResultStr.StartsWith("GZIP:")) {
+                                $b64Len = $rawResultStr.Length - 5
+                                $pad = if ($rawResultStr.EndsWith("==")) { 2 } elseif ($rawResultStr.EndsWith("=")) { 1 } else { 0 }
+                                [int](($b64Len * 3) / 4) - $pad
+                            } else {
+                                [System.Text.Encoding]::UTF8.GetByteCount($rawResultStr)
+                            }
                         }
 
                         [System.Threading.Monitor]::Enter($stateContainer.SyncRoot)
@@ -1727,7 +2186,7 @@ function Start-PSRPMEngine {
                             $stateContainer.PollLatencyMs = [int]$swPoll.ElapsedMilliseconds
                             $stateContainer.PayloadBytes  = $calcWireBytes
                             $stateContainer.PayloadTabId  = $activeTabId
-                            $stateContainer.Payload       = $rawResultStr
+                            $stateContainer.Payload       = $payloadOut
                         } finally {
                             [System.Threading.Monitor]::Exit($stateContainer.SyncRoot)
                         }
@@ -1771,59 +2230,11 @@ function Start-PSRPMEngine {
                                 $stateContainer.LastErr = "WinRM reconnection failed after $attempts attempts: $($_.Exception.Message)"
                             } else {
                                 $stateContainer.ConnectionState = "Reconnecting"
-                                # Bounded exponential backoff: 1s -> 2s -> 4s -> 8s -> 15s
+                                # Bounded exponential backoff: 1s -> 2s -> 4s -> 8s -> 15s (non-blocking; dispatched via $pendingConnects after backoff elapses)
                                 $bSec = [Math]::Min(15, [int][Math]::Pow(2, [Math]::Min(4, $attempts - 1)))
                                 $activeSessObj.BackoffSec = $bSec
                                 $activeSessObj.NextReconnectTicks = [DateTime]::UtcNow.Ticks + ($bSec * 10000000L)
                                 $stateContainer.LastErr = "WinRM link interrupted ($($_.Exception.Message)). Reconnecting in ${bSec}s (attempt $attempts/10)..."
-
-                                # Stage 1: Connect-PSSession if session is disconnected
-                                $recovered = $false
-                                if ($activeSessObj.Session -and $activeSessObj.Session.State -eq 'Disconnected') {
-                                    try {
-                                        $activeSessObj.Session = Connect-PSSession -Session $activeSessObj.Session -ErrorAction Stop
-                                        if ($activeSessObj.Session.State -eq 'Opened') { $recovered = $true }
-                                    } catch {}
-                                }
-
-                                # Stage 2: Recreate New-PSSession if Stage 1 failed or session broken
-                                if (-not $recovered -and $activeSessObj.ConnectionConfig -and $activeSessObj.ConnectionConfig.ComputerName) {
-                                    try {
-                                        if ($activeSessObj.Session) {
-                                            Remove-PSSession -Session $activeSessObj.Session -ErrorAction SilentlyContinue
-                                        }
-                                        &$disposeSessionOwner $activeSessObj
-                                        $cfg = $activeSessObj.ConnectionConfig
-                                        $so = New-PSSessionOption -OpenTimeout 8000 -OperationTimeout 30000 -CancelTimeout 3000 -NoMachineProfile
-                                        $sParams = @{
-                                            ComputerName  = $cfg.ComputerName
-                                            SessionOption = $so
-                                            ErrorAction   = 'Stop'
-                                        }
-                                        if ($cfg.Credential) { $sParams['Credential'] = $cfg.Credential }
-                                        if ($cfg.Port -gt 0) { $sParams['Port'] = $cfg.Port }
-                                        if ($cfg.UseSSL)     { $sParams['UseSSL'] = $true }
-
-                                        $activeSessObj.Session = New-PSSession @sParams
-                                        if ($activeSessObj.Session.State -eq 'Opened') { $recovered = $true }
-                                    } catch {
-                                        $stateContainer.LastErr = "WinRM recreate failed: $($_.Exception.Message)"
-                                    }
-                                }
-
-                                if ($recovered) {
-                                    $activeSessObj.CollectorInitialized = $false
-                                    $activeSessObj.InspectorInitialized = $false
-                                    $activeSessObj.ActionInitialized    = $false
-                                    $activeSessObj.WorkerInitialized    = $false
-                                    $activeSessObj.ConnState            = "Connected"
-                                    $activeSessObj.ConsecutiveFailures  = 0
-                                    $activeSessObj.ReconnectAttempts    = 0
-                                    $activeSessObj.BackoffSec           = 1
-                                    $stateContainer.ConnectionState     = "Connected"
-                                    &$setFullSync $true
-                                    $stateContainer.LastErr             = $null
-                                }
                             }
                         }
                     }
@@ -1831,7 +2242,7 @@ function Start-PSRPMEngine {
             }
 
             # 3. Dynamic Drift-Compensated Sleep (Zero Idle Busy-Spin when Paused / Disconnected / Waiting)
-            $hasInFlightAsync = ($pendingConnects.Count -gt 0) -or ($pendingDialogConnects.Count -gt 0)
+            $hasInFlightAsync = ($pendingConnects.Count -gt 0) -or ($pendingDialogConnects.Count -gt 0) -or ($drainingConnects.Count -gt 0)
             if (-not $hasInFlightAsync) {
                 foreach ($sChk in $sessions.Values) {
                     if (-not $sChk.IsLocal -and $sChk.PendingJobs -and $sChk.PendingJobs.Count -gt 0) {
@@ -1924,6 +2335,29 @@ function Start-PSRPMEngine {
                     try { if ($pc.Runspace) { $pc.Runspace.Dispose() } } catch {}
                 }
             }
+            if ($drainingConnects -and $drainingConnects.Count -gt 0) {
+                for ($di = $drainingConnects.Count - 1; $di -ge 0; $di--) {
+                    $dr = $drainingConnects[$di]
+                    $drainingConnects.RemoveAt($di)
+                    if (-not $dr) { continue }
+                    $dr.Cancelled = $true
+                    try { if ($dr.PowerShell) { [void]$dr.PowerShell.BeginStop($null, $null) } } catch {}
+                    try {
+                        if ($dr.Handle -and $dr.Handle.AsyncWaitHandle) {
+                            [void]$dr.Handle.AsyncWaitHandle.WaitOne(300)
+                        }
+                        if ($dr.PowerShell -and $dr.Handle -and $dr.Handle.IsCompleted) {
+                            $drOut = $dr.PowerShell.EndInvoke($dr.Handle)
+                            if ($drOut -and $drOut.Count -gt 0 -and $drOut[0].Session) {
+                                Remove-PSSession -Session $drOut[0].Session -ErrorAction SilentlyContinue
+                            }
+                        }
+                    } catch {}
+                    try { if ($dr.PowerShell) { $dr.PowerShell.Dispose() } } catch {}
+                    $drRs = $dr.Runspace
+                    try { if ($drRs) { $drRs.Close(); $drRs.Dispose() } } catch {}
+                }
+            }
             foreach ($sItem in $sessions.Values) {
                 &$failSessionPendingJobs $sItem "Engine stopped."
                 &$stopRemoteWorker $sItem
@@ -1957,9 +2391,77 @@ function Start-PSRPMEngine {
     $servicesMap     = [System.Collections.Generic.Dictionary[string, Object]]::new()
     $pidServicesMap  = [System.Collections.Generic.Dictionary[int, System.Collections.Generic.List[string]]]::new()
     $iconCache       = @{}
+    $iconPendingMap  = @{}
+    $iconReqQueue    = [System.Collections.Concurrent.ConcurrentQueue[hashtable]]::new()
+    $iconDoneQueue   = [System.Collections.Concurrent.ConcurrentQueue[hashtable]]::new()
+    $iconWakeEv      = $stateContainer.IconWakeEvent
     $callbacks       = @{}
     $jss             = [System.Web.Script.Serialization.JavaScriptSerializer]::new()
     $jss.MaxJsonLength = 10485760
+
+    # Background Off-UI-Thread Icon Extraction Worker (Frozen WPF BitmapSource is cross-thread agile; 0 ms UI-thread disk/AV stalls)
+    $iconWorkerIss = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
+    $iconWorkerRs  = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace($iconWorkerIss)
+    $iconWorkerRs.Open()
+    $iconWorkerPs  = [System.Management.Automation.PowerShell]::Create()
+    $iconWorkerPs.Runspace = $iconWorkerRs
+    [void]$iconWorkerPs.AddScript({
+        param($reqQ, $doneQ, $wakeEv, $state)
+        Add-Type -AssemblyName System.Drawing -ErrorAction SilentlyContinue
+        Add-Type -AssemblyName PresentationCore -ErrorAction SilentlyContinue
+        Add-Type -AssemblyName WindowsBase -ErrorAction SilentlyContinue
+        $drvLocalCache = @{}
+        while (-not $state.IsStopping) {
+            $req = $null
+            while (-not $state.IsStopping -and $reqQ.TryDequeue([ref]$req)) {
+                $k = [string]$req.Key
+                $p = [string]$req.Path
+                $bmpSrc = $null
+                try {
+                    # Strictly allow local drive-letter paths only (blocks UNC \\attacker\share and mapped Network drives -> zero outbound SMB/NTLMv2 coercion)
+                    $isSafeLocalPath = (-not [string]::IsNullOrWhiteSpace($p)) -and
+                        ($p.Length -ge 3) -and
+                        (-not $p.StartsWith("\\")) -and
+                        (-not $p.StartsWith("//")) -and
+                        ($p[1] -eq ':') -and
+                        ($p[2] -eq '\' -or $p[2] -eq '/')
+                    if ($isSafeLocalPath) {
+                        $drvLetter = $p.Substring(0, 1).ToUpperInvariant()
+                        $isLocalDrv = $false
+                        if ($drvLocalCache.ContainsKey($drvLetter)) {
+                            $isLocalDrv = [bool]$drvLocalCache[$drvLetter]
+                        } else {
+                            try {
+                                $dType = [System.IO.DriveInfo]::new($drvLetter).DriveType
+                                $isLocalDrv = ($dType -ne [System.IO.DriveType]::Network -and $dType -ne [System.IO.DriveType]::Unknown -and $dType -ne [System.IO.DriveType]::NoRootDirectory)
+                            } catch { $isLocalDrv = $false }
+                            $drvLocalCache[$drvLetter] = $isLocalDrv
+                        }
+                        if ($isLocalDrv -and [System.IO.File]::Exists($p)) {
+                            $ico = [System.Drawing.Icon]::ExtractAssociatedIcon($p)
+                            if ($ico) {
+                                try {
+                                    $bmpSrc = [System.Windows.Interop.Imaging]::CreateBitmapSourceFromHIcon(
+                                        $ico.Handle,
+                                        [System.Windows.Int32Rect]::Empty,
+                                        [System.Windows.Media.Imaging.BitmapSizeOptions]::FromWidthAndHeight(16, 16)
+                                    )
+                                    if ($bmpSrc -and $bmpSrc.CanFreeze) { $bmpSrc.Freeze() }
+                                } finally {
+                                    $ico.Dispose()
+                                }
+                            }
+                        }
+                    }
+                } catch {}
+                $doneQ.Enqueue(@{ Key = $k; Bmp = $bmpSrc })
+            }
+            if (-not $state.IsStopping) {
+                [void]$wakeEv.WaitOne(250)
+            }
+        }
+    }).AddArgument($iconReqQueue).AddArgument($iconDoneQueue).AddArgument($iconWakeEv).AddArgument($stateContainer)
+    $iconWorkerHandle = $iconWorkerPs.BeginInvoke()
 
     $requestFullSync = {
         [System.Threading.Monitor]::Enter($stateContainer.SyncRoot)
@@ -2009,35 +2511,73 @@ function Start-PSRPMEngine {
         &$writeLogTextToConsole $text $minFlag
     }.GetNewClosure()
 
-    # Helper: Extract 16x16 Associated Process Icon (Cached per Unique Path)
-    $resolveProcessIcon = {
-        param([string]$exePath)
-        if ([string]::IsNullOrWhiteSpace($exePath) -or $exePath -eq "N/A") { return $null }
+    # Helper: Queue Off-Thread 16x16 Associated Process Icon (Local-Only, Non-UNC, Path-Deduped & PID-Reuse Safe)
+    $queueProcessIcon = {
+        param([Object]$vm)
+        if ($null -eq $vm) { return }
+        if (-not [bool]$stateContainer.IsActiveTabLocal -or $stateContainer.ConnectionState -ne "LocalMode") { return }
+        $exePath = [string]$vm.Path
+        if ([string]::IsNullOrWhiteSpace($exePath) -or $exePath -eq "N/A") { return }
+        if ($exePath.Length -lt 3 -or $exePath.StartsWith("\\") -or $exePath.StartsWith("//") -or $exePath[1] -ne ':' -or ($exePath[2] -ne '\' -and $exePath[2] -ne '/')) { return }
         $key = $exePath.ToLowerInvariant()
-        if ($iconCache.ContainsKey($key)) { return $iconCache[$key] }
-        if ($iconCache.Count -ge 512) { $iconCache.Clear() }
+        if ($iconCache.ContainsKey($key)) {
+            $cached = $iconCache[$key]
+            if ($null -ne $cached -and ($cached -isnot [bool])) {
+                $vm.SetIcon($cached)
+            }
+            return
+        }
+        $targetRec = @{ PID = [int]$vm.PID; CreateTime = [long]$vm.CreateTime; VM = $vm }
+        if ($iconPendingMap.ContainsKey($key)) {
+            [void]$iconPendingMap[$key].Add($targetRec)
+            return
+        }
+        $waitList = [System.Collections.Generic.List[hashtable]]::new()
+        [void]$waitList.Add($targetRec)
+        $iconPendingMap[$key] = $waitList
+        $iconReqQueue.Enqueue(@{ Key = $key; Path = $exePath })
+        try { [void]$iconWakeEv.Set() } catch {}
+    }.GetNewClosure()
 
-        $bmpSrc = $null
-        try {
-            if ([System.IO.File]::Exists($exePath)) {
-                $ico = [System.Drawing.Icon]::ExtractAssociatedIcon($exePath)
-                if ($ico) {
-                    try {
-                        $bmpSrc = [System.Windows.Interop.Imaging]::CreateBitmapSourceFromHIcon(
-                            $ico.Handle,
-                            [System.Windows.Int32Rect]::Empty,
-                            [System.Windows.Media.Imaging.BitmapSizeOptions]::FromWidthAndHeight(16, 16)
-                        )
-                        $bmpSrc.Freeze()
-                    } finally {
-                        $ico.Dispose()
+    $drainResolvedIcons = {
+        $item = $null
+        $applied = 0
+        while ($applied -lt 64 -and $iconDoneQueue.TryDequeue([ref]$item)) {
+            $k   = [string]$item.Key
+            $bmp = $item.Bmp
+            if ($iconCache.Count -ge 512) { $iconCache.Clear() }
+            $iconCache[$k] = if ($null -ne $bmp) { $bmp } else { $false }
+            if ($iconPendingMap.ContainsKey($k)) {
+                $waiters = $iconPendingMap[$k]
+                $iconPendingMap.Remove($k)
+                if ($null -ne $bmp -and [bool]$stateContainer.IsActiveTabLocal) {
+                    foreach ($w in $waiters) {
+                        $wpid = [int]$w.PID
+                        if ($processMap.ContainsKey($wpid)) {
+                            $curVm = $processMap[$wpid]
+                            if ([Object]::ReferenceEquals($curVm, $w.VM) -and [long]$curVm.CreateTime -eq [long]$w.CreateTime) {
+                                $curVm.SetIcon($bmp)
+                            }
+                        }
                     }
                 }
             }
-        } catch {}
-        $iconCache[$key] = $bmpSrc
-        return $bmpSrc
+            $applied++
+        }
     }.GetNewClosure()
+
+    $clearIconPending = {
+        $iconPendingMap.Clear()
+    }.GetNewClosure()
+
+    $iconDrainTimer = [System.Windows.Threading.DispatcherTimer]::new([System.Windows.Threading.DispatcherPriority]::Background, $Window.Dispatcher)
+    $iconDrainTimer.Interval = [TimeSpan]::FromMilliseconds(40)
+    $iconDrainTimer.add_Tick({
+        & $drainResolvedIcons
+        if ($iconPendingMap.Count -eq 0 -and $iconDoneQueue.IsEmpty) {
+            $iconDrainTimer.Stop()
+        }
+    }.GetNewClosure())
 
     # Helper: Reconcile ObservableCollection In-Place Without .Clear()
     $reconcileCollection = {
@@ -2226,7 +2766,7 @@ function Start-PSRPMEngine {
             $treeCpuTabHolder.TabId = $curTreeTab
             $activeTreePids.Clear()
             foreach ($tVmSeed in $processMap.Values) {
-                if ($tVmSeed.TreeCPU -gt 0.0 -or $tVmSeed.TreeNetRxBps -gt 0L -or $tVmSeed.TreeNetTxBps -gt 0L) {
+                if ($tVmSeed.TreeCPU -gt 0.0 -or $tVmSeed.TreeNetRxBps -gt 0L -or $tVmSeed.TreeNetTxBps -gt 0L -or $tVmSeed.TreeIoReadBps -gt 0L -or $tVmSeed.TreeIoWriteBps -gt 0L) {
                     [void]$activeTreePids.Add($tVmSeed.PID)
                 }
             }
@@ -2237,6 +2777,8 @@ function Start-PSRPMEngine {
             if ($processMap.ContainsKey($prevPid)) {
                 $pVmPrev = $processMap[$prevPid]
                 $pVmPrev.PendingTreeCPU = 0.0
+                $pVmPrev.PendingTreeIoRead = 0L
+                $pVmPrev.PendingTreeIoWrite = 0L
                 if ($netTreeActive) {
                     $pVmPrev.PendingTreeNetRx = 0L
                     $pVmPrev.PendingTreeNetTx = 0L
@@ -2250,14 +2792,20 @@ function Start-PSRPMEngine {
             $ownCpu = $vm.CPU
             $ownRx  = if ($netTreeActive) { $vm.NetRxBps } else { 0L }
             $ownTx  = if ($netTreeActive) { $vm.NetTxBps } else { 0L }
-            if ($ownCpu -le 0.0 -and $ownRx -le 0L -and $ownTx -le 0L) { continue }
+            $ownIoR = $vm.IoReadBps
+            $ownIoW = $vm.IoWriteBps
+            if ($ownCpu -le 0.0 -and $ownRx -le 0L -and $ownTx -le 0L -and $ownIoR -le 0L -and $ownIoW -le 0L) { continue }
 
             $selfPid = $vm.PID
             if ($touchedTreePids.Add($selfPid)) {
                 $vm.PendingTreeCPU = 0.0
+                $vm.PendingTreeIoRead = 0L
+                $vm.PendingTreeIoWrite = 0L
                 if ($netTreeActive) { $vm.PendingTreeNetRx = 0L; $vm.PendingTreeNetTx = 0L }
             }
             if ($ownCpu -gt 0.0) { $vm.PendingTreeCPU += $ownCpu }
+            if ($ownIoR -gt 0L)  { $vm.PendingTreeIoRead += $ownIoR }
+            if ($ownIoW -gt 0L)  { $vm.PendingTreeIoWrite += $ownIoW }
             if ($netTreeActive) {
                 if ($ownRx -gt 0L) { $vm.PendingTreeNetRx += $ownRx }
                 if ($ownTx -gt 0L) { $vm.PendingTreeNetTx += $ownTx }
@@ -2276,9 +2824,13 @@ function Start-PSRPMEngine {
                 }
                 if ($touchedTreePids.Add($pPid)) {
                     $parentVm.PendingTreeCPU = 0.0
+                    $parentVm.PendingTreeIoRead = 0L
+                    $parentVm.PendingTreeIoWrite = 0L
                     if ($netTreeActive) { $parentVm.PendingTreeNetRx = 0L; $parentVm.PendingTreeNetTx = 0L }
                 }
                 if ($ownCpu -gt 0.0) { $parentVm.PendingTreeCPU += $ownCpu }
+                if ($ownIoR -gt 0L)  { $parentVm.PendingTreeIoRead += $ownIoR }
+                if ($ownIoW -gt 0L)  { $parentVm.PendingTreeIoWrite += $ownIoW }
                 if ($netTreeActive) {
                     if ($ownRx -gt 0L) { $parentVm.PendingTreeNetRx += $ownRx }
                     if ($ownTx -gt 0L) { $parentVm.PendingTreeNetTx += $ownTx }
@@ -2302,15 +2854,82 @@ function Start-PSRPMEngine {
                 }
                 $hasTreeNet = ($vm.TreeNetRxBps -gt 0L -or $vm.TreeNetTxBps -gt 0L)
             }
-            if ($clampedCpu -gt 0.0 -or $hasTreeNet) {
+            if ($vm.TreeIoReadBps -ne $vm.PendingTreeIoRead -or $vm.TreeIoWriteBps -ne $vm.PendingTreeIoWrite) {
+                $vm.UpdateTreeIo($vm.PendingTreeIoRead, $vm.PendingTreeIoWrite)
+            }
+            $hasTreeIo = ($vm.TreeIoReadBps -gt 0L -or $vm.TreeIoWriteBps -gt 0L)
+            if ($clampedCpu -gt 0.0 -or $hasTreeNet -or $hasTreeIo) {
                 [void]$activeTreePids.Add($tPid)
             }
         }
     }.GetNewClosure()
 
-    $procEmptyOverlay  = $Window.FindName("ProcEmptyStateOverlay")
-    $txtProcEmptyTitle = $Window.FindName("TxtProcEmptyTitle")
-    $txtProcEmptyHint  = $Window.FindName("TxtProcEmptyHint")
+    $procEmptyOverlay    = $Window.FindName("ProcEmptyStateOverlay")
+    $txtProcEmptyTitle   = $Window.FindName("TxtProcEmptyTitle")
+    $txtProcEmptyHint    = $Window.FindName("TxtProcEmptyHint")
+    $procLoadingOverlay  = $Window.FindName("ProcLoadingOverlay")
+    $txtProcLoadingTitle = $Window.FindName("TxtProcLoadingTitle")
+    $txtProcLoadingHint  = $Window.FindName("TxtProcLoadingHint")
+    $pbProcLoading       = $Window.FindName("PbProcLoading")
+    $loadingUiCache      = @{ Vis = $null; Title = ""; Hint = ""; PbVis = $null }
+
+    $syncProcLoadingOverlay = {
+        if (-not $procLoadingOverlay) { return }
+        if ($processMap.Count -gt 0) {
+            if ($loadingUiCache.Vis -ne [System.Windows.Visibility]::Collapsed) {
+                $loadingUiCache.Vis = [System.Windows.Visibility]::Collapsed
+                $procLoadingOverlay.Visibility = [System.Windows.Visibility]::Collapsed
+            }
+            return
+        }
+
+        $cState  = [string]$stateContainer.ConnectionState
+        $tName   = if ($stateContainer.TargetDisplayName) { [string]$stateContainer.TargetDisplayName } else { "host" }
+        $isPau   = [bool]$stateContainer.IsPaused
+        $lastErr = if ($stateContainer.LastErr) { [string]$stateContainer.LastErr } else { "" }
+
+        $title = "Loading process snapshot..."
+        $hint  = "Waiting for initial telemetry from $tName."
+        if ($cState -eq "NotConnected") {
+            $title = "Host tab is not connected"
+            $hint  = "Click this tab or use File > Reconnect Active Host to establish a WinRM session to $tName."
+        } elseif ($cState -eq "Connecting") {
+            $title = "Connecting to $tName..."
+            $hint  = "Establishing WinRM session and initializing fileless telemetry collector."
+        } elseif ($cState -eq "Reconnecting") {
+            $title = "Reconnecting to $tName..."
+            $hint  = "Attempting automatic WinRM session recovery."
+        } elseif ($cState -eq "Disconnected") {
+            $title = "Disconnected from $tName"
+            $hint  = if (-not [string]::IsNullOrWhiteSpace($lastErr)) { $lastErr } else { "Use File > Reconnect Active Host or Ctrl+K to reconnect." }
+        } elseif ($isPau) {
+            $title = "Telemetry polling is paused"
+            $hint  = "Press Space or F5 to resume and load the initial process snapshot from $tName."
+        }
+
+        $showPb = (-not $isPau) -and ($cState -notin @("NotConnected", "Disconnected"))
+        $wantPbVis = if ($showPb) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+        if ($pbProcLoading -and $loadingUiCache.PbVis -ne $wantPbVis) {
+            $loadingUiCache.PbVis = $wantPbVis
+            $pbProcLoading.Visibility = $wantPbVis
+        }
+        if ($loadingUiCache.Vis -ne [System.Windows.Visibility]::Visible) {
+            $loadingUiCache.Vis = [System.Windows.Visibility]::Visible
+            $procLoadingOverlay.Visibility = [System.Windows.Visibility]::Visible
+        }
+        if ($txtProcLoadingTitle -and $loadingUiCache.Title -ne $title) {
+            $loadingUiCache.Title = $title
+            $txtProcLoadingTitle.Text = $title
+        }
+        if ($txtProcLoadingHint -and $loadingUiCache.Hint -ne $hint) {
+            $loadingUiCache.Hint = $hint
+            $txtProcLoadingHint.Text = $hint
+        }
+    }.GetNewClosure()
+
+    $procFilterCache = @{ Text = ""; Parsed = $null }
+    $fnParseFilter   = (Get-Command ConvertFrom-PSRPMFilterQuery -ErrorAction SilentlyContinue).ScriptBlock
+    $fnTestFilter    = (Get-Command Test-PSRPMFilterQuery -ErrorAction SilentlyContinue).ScriptBlock
 
     $updateViewCollections = {
         & $recalculateTreeCpu
@@ -2327,16 +2946,14 @@ function Start-PSRPMEngine {
         $ancestorSet   = [System.Collections.Generic.HashSet[int]]::new()
 
         if ($hasFilter) {
-            $wcPattern = $null
+            $parsedQ = $null
             if ($filterTxt.Length -gt 0) {
-                # Escape bracket and backtick metacharacters to guard against WildcardPatternException on unclosed brackets while preserving * and ? wildcards
-                $safePattern = "*" + $filterTxt.Replace('`', '``').Replace('[', '`[').Replace(']', '`]') + "*"
-                try {
-                    $wc = [System.Management.Automation.WildcardPattern]::new($safePattern, [System.Management.Automation.WildcardOptions]::IgnoreCase)
-                    [void]$wc.IsMatch("")
-                    $wcPattern = $wc
-                } catch {
-                    $wcPattern = $null
+                if ($procFilterCache.Text -ceq $filterTxt) {
+                    $parsedQ = $procFilterCache.Parsed
+                } else {
+                    $parsedQ = if ($fnParseFilter) { & $fnParseFilter $filterTxt } else { $null }
+                    $procFilterCache.Text   = $filterTxt
+                    $procFilterCache.Parsed = $parsedQ
                 }
             }
 
@@ -2347,28 +2964,8 @@ function Start-PSRPMEngine {
                 if ($catFilter.Length -gt 0 -and $vm.Category -ne $catFilter) {
                     $isMatch = $false
                 }
-                if ($isMatch -and $filterTxt.Length -gt 0) {
-                    if ($wcPattern) {
-                        $isMatch = $wcPattern.IsMatch([string]$vm.Name) -or
-                                   $wcPattern.IsMatch([string]$vm.PIDDisplay) -or
-                                   $wcPattern.IsMatch([string]$vm.Description) -or
-                                   $wcPattern.IsMatch([string]$vm.CompanyName) -or
-                                   $wcPattern.IsMatch([string]$vm.FileVersion) -or
-                                   $wcPattern.IsMatch([string]$vm.User) -or
-                                   $wcPattern.IsMatch([string]$vm.Path) -or
-                                   $wcPattern.IsMatch([string]$vm.CommandLine) -or
-                                   $wcPattern.IsMatch([string]$vm.HostedServices)
-                    } else {
-                        $isMatch = ([string]$vm.Name).IndexOf($filterTxt, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -or
-                                   ([string]$vm.PIDDisplay).IndexOf($filterTxt, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -or
-                                   ([string]$vm.Description).IndexOf($filterTxt, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -or
-                                   ([string]$vm.CompanyName).IndexOf($filterTxt, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -or
-                                   ([string]$vm.FileVersion).IndexOf($filterTxt, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -or
-                                   ([string]$vm.User).IndexOf($filterTxt, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -or
-                                   ([string]$vm.Path).IndexOf($filterTxt, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -or
-                                   ([string]$vm.CommandLine).IndexOf($filterTxt, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -or
-                                   ([string]$vm.HostedServices).IndexOf($filterTxt, [System.StringComparison]::OrdinalIgnoreCase) -ge 0
-                    }
+                if ($isMatch -and $null -ne $parsedQ) {
+                    $isMatch = (& $fnTestFilter $parsedQ $vm "Process")
                 }
                 if ($isMatch) {
                     [void]$directMatches.Add($vm.PID)
@@ -2402,14 +2999,42 @@ function Start-PSRPMEngine {
         }
 
         # Fast Array.Sort helper (avoids PowerShell pipeline Sort-Object overhead)
-        $isNumericSort = $sortProp -in @("PID", "ParentPID", "SessionId", "BasePriority", "CreateTime", "CPU", "TreeCPU", "PeakCPU", "CPUDelta", "MemoryBytes", "PrivateBytes", "PeakPrivateBytes", "PrivateBytesDelta", "MemoryDelta", "Threads", "Handles", "NetRxBps", "NetTxBps", "NetTotalBps", "TreeNetRxBps", "TreeNetTxBps", "TreeNetTotalBps")
+        $isNumericSort = $sortProp -in @("PID", "ParentPID", "SessionId", "BasePriority", "CreateTime", "CPU", "TreeCPU", "PeakCPU", "CPUDelta", "MemoryBytes", "PrivateBytes", "PeakPrivateBytes", "PrivateBytesDelta", "MemoryDelta", "Threads", "Handles", "NetRxBps", "NetTxBps", "NetTotalBps", "TreeNetRxBps", "TreeNetTxBps", "TreeNetTotalBps", "IoTotalBps", "TreeIoTotalBps", "IoReadBps", "IoWriteBps", "PageFaultsPerSec")
         $cpuDeadband = if ($stateContainer.ContainsKey('CpuSortDeadband')) { [double]$stateContainer.CpuSortDeadband } else { 0.0 }
         $sortNodes = {
             param($list)
             $cnt = $list.Count
             if ($cnt -le 1) { return $list }
             $arr = $list.ToArray()
-            if ($isNumericSort) {
+            if ($sortProp -eq "CreateTime") {
+                # Exact 64-bit integer FILETIME sort (avoids 53-bit IEEE-754 double precision loss)
+                $lKeys = [long[]]::new($cnt)
+                if ($sortDesc) {
+                    for ($idx = 0; $idx -lt $cnt; $idx++) { $lKeys[$idx] = -[long]$arr[$idx].CreateTime }
+                } else {
+                    for ($idx = 0; $idx -lt $cnt; $idx++) { $lKeys[$idx] = [long]$arr[$idx].CreateTime }
+                }
+                [Array]::Sort([Array]$lKeys, [Array]$arr)
+                $idx = 0
+                while ($idx -lt ($cnt - 1)) {
+                    $j = $idx + 1
+                    while ($j -lt $cnt -and $lKeys[$j] -eq $lKeys[$idx]) { $j++ }
+                    $runLen = $j - $idx
+                    if ($runLen -gt 1) {
+                        $subItems = [Object[]]::new($runLen)
+                        $subPids  = [int[]]::new($runLen)
+                        for ($s = 0; $s -lt $runLen; $s++) {
+                            $subItems[$s] = $arr[$idx + $s]
+                            $subPids[$s]  = [int]$subItems[$s].PID
+                        }
+                        [Array]::Sort([Array]$subPids, [Array]$subItems)
+                        for ($s = 0; $s -lt $runLen; $s++) {
+                            $arr[$idx + $s] = $subItems[$s]
+                        }
+                    }
+                    $idx = $j
+                }
+            } elseif ($isNumericSort) {
                 $keys = [double[]]::new($cnt)
                 $sign = if ($sortDesc) { -1.0 } else { 1.0 }
                 switch ($sortProp) {
@@ -2442,6 +3067,11 @@ function Start-PSRPMEngine {
                     "NetTxBps"          { for ($idx = 0; $idx -lt $cnt; $idx++) { $keys[$idx] = $sign * [double]$arr[$idx].NetTxBps } }
                     "TreeNetRxBps"      { for ($idx = 0; $idx -lt $cnt; $idx++) { $keys[$idx] = $sign * [double]$arr[$idx].TreeNetRxBps } }
                     "TreeNetTxBps"      { for ($idx = 0; $idx -lt $cnt; $idx++) { $keys[$idx] = $sign * [double]$arr[$idx].TreeNetTxBps } }
+                    "IoTotalBps"        { for ($idx = 0; $idx -lt $cnt; $idx++) { $keys[$idx] = $sign * [double]$arr[$idx].IoTotalBps } }
+                    "TreeIoTotalBps"    { for ($idx = 0; $idx -lt $cnt; $idx++) { $keys[$idx] = $sign * [double]$arr[$idx].TreeIoTotalBps } }
+                    "IoReadBps"         { for ($idx = 0; $idx -lt $cnt; $idx++) { $keys[$idx] = $sign * [double]$arr[$idx].IoReadBps } }
+                    "IoWriteBps"        { for ($idx = 0; $idx -lt $cnt; $idx++) { $keys[$idx] = $sign * [double]$arr[$idx].IoWriteBps } }
+                    "PageFaultsPerSec"  { for ($idx = 0; $idx -lt $cnt; $idx++) { $keys[$idx] = $sign * [double]$arr[$idx].PageFaultsPerSec } }
                     "MemoryBytes"       { for ($idx = 0; $idx -lt $cnt; $idx++) { $keys[$idx] = $sign * [double]$arr[$idx].MemoryBytes } }
                     "PrivateBytes"      { for ($idx = 0; $idx -lt $cnt; $idx++) { $keys[$idx] = $sign * [double]$arr[$idx].PrivateBytes } }
                     "PeakPrivateBytes"  { for ($idx = 0; $idx -lt $cnt; $idx++) { $keys[$idx] = $sign * [double]$arr[$idx].PeakPrivateBytes } }
@@ -2477,7 +3107,7 @@ function Start-PSRPMEngine {
                     "Name"        { for ($idx = 0; $idx -lt $cnt; $idx++) { $keys[$idx] = [string]$arr[$idx].Name } }
                     "Description" { for ($idx = 0; $idx -lt $cnt; $idx++) { $keys[$idx] = [string]$arr[$idx].Description } }
                     "CompanyName" { for ($idx = 0; $idx -lt $cnt; $idx++) { $keys[$idx] = [string]$arr[$idx].CompanyName } }
-                    "User"        { for ($idx = 0; $idx -lt $cnt; $idx++) { $keys[$idx] = [string]$arr[$idx].User } }
+                    "User"        { for ($idx = 0; $idx -lt $cnt; $idx++) { $keys[$idx] = [string]$arr[$idx].UserDisplay } }
                     default       { for ($idx = 0; $idx -lt $cnt; $idx++) { $keys[$idx] = [string]$arr[$idx].$sortProp } }
                 }
                 [Array]::Sort([Array]$keys, [Array]$arr, [System.StringComparer]::OrdinalIgnoreCase)
@@ -2614,40 +3244,32 @@ function Start-PSRPMEngine {
             $visited = [System.Collections.Generic.HashSet[int]]::new()
             $showTreeLines = if ($stateContainer.ContainsKey('ShowTreeLines')) { [bool]$stateContainer.ShowTreeLines } else { $true }
             $isCompactRows = ($stateContainer.ContainsKey('IsCompactRows') -and [bool]$stateContainer.IsCompactRows)
-            $treeRowH      = if ($isCompactRows) { 14 } else { 18 }
-            $treeMidY      = if ($isCompactRows) { "7" } else { "9" }
-            $treeStep      = if ($isCompactRows) { 12 } else { 16 }
-            $treeCenterOff = if ($isCompactRows) { 6 } else { 8 }
+            $effPpd = if ($stateContainer.ContainsKey('TreeGuidePixelsPerDip') -and [double]$stateContainer.TreeGuidePixelsPerDip -ge 0.5) {
+                [double]$stateContainer.TreeGuidePixelsPerDip
+            } else {
+                1.0
+            }
+            $dpiTag = [int][Math]::Round($effPpd * 1000.0)
 
             $dfsTraverse = {
-                param($node, [int]$depth, [bool[]]$ancestorHasNext)
+                param($node, [int]$depth, [int]$ancMask, [bool]$isLast)
                 if ($null -eq $node -or -not $visited.Add($node.PID)) { return }
 
                 $hasChildren = $childrenMap.ContainsKey($node.PID) -and ($childrenMap[$node.PID].Count -gt 0)
 
-                # Build Pixel-Snapped Tree Guide SVG Path (Vertical, Tee, Corner) aligned to 16px (Standard) or 12px (Compact) slots
-                $geomStr = ""
+                # O(1) Bitmask-Cached DPI-Snapped Filled Tree Connector Geometry (Zero per-node SVG string parsing)
+                $geomObj = $null
+                $geomKey = ""
                 if ($showTreeLines -and $depth -gt 0) {
-                    $gSb = [System.Text.StringBuilder]::new(128)
-                    for ($d = 0; $d -lt ($depth - 1); $d++) {
-                        if ($ancestorHasNext[$d]) {
-                            $x = (($d + 1) * $treeStep) + $treeCenterOff
-                            [void]$gSb.Append("M $x,0 L $x,$treeRowH ")
-                        }
+                    $gEntry = [PSRPMTreeGuideCache]::GetGuideEntry($depth, $ancMask, $isLast, $isCompactRows, $effPpd)
+                    if ($null -ne $gEntry) {
+                        $geomObj = $gEntry.Geometry
+                        $geomKey = $gEntry.PathText
                     }
-                    $px = ($depth * $treeStep) + $treeCenterOff
-                    $pxEnd = $px + $treeCenterOff
-                    $isLast = -not $ancestorHasNext[$depth - 1]
-                    if ($isLast) {
-                        [void]$gSb.Append("M $px,0 L $px,$treeMidY L $pxEnd,$treeMidY")
-                    } else {
-                        [void]$gSb.Append("M $px,0 L $px,$treeRowH M $px,$treeMidY L $pxEnd,$treeMidY")
-                    }
-                    $geomStr = $gSb.ToString().Trim()
                 }
 
                 $opacity = if ($hasFilter -and $ancestorSet.Contains($node.PID) -and -not $directMatches.Contains($node.PID)) { 0.62 } else { 1.0 }
-                $node.UpdateTreeState($depth, $true, $hasChildren, $geomStr, $opacity, $isCompactRows)
+                $node.UpdateTreeStatePrebuilt($depth, $true, $hasChildren, $geomKey, $geomObj, $opacity, $isCompactRows)
                 $desiredList.Add($node)
 
                 $shouldExpand = $node.IsExpanded -or ($hasFilter -and $ancestorSet.Contains($node.PID))
@@ -2655,16 +3277,17 @@ function Start-PSRPMEngine {
                     $kids = @(&$sortTreeLevel $childrenMap[$node.PID])
                     for ($k = 0; $k -lt $kids.Count; $k++) {
                         $hasNext = ($k -lt ($kids.Count - 1))
-                        $nextAnc = [bool[]]::new($depth + 1)
-                        for ($a = 0; $a -lt $depth; $a++) { $nextAnc[$a] = $ancestorHasNext[$a] }
-                        $nextAnc[$depth] = $hasNext
-                        & $dfsTraverse $kids[$k] ($depth + 1) $nextAnc
+                        $nextMask = $ancMask
+                        if ($hasNext) {
+                            $nextMask = $nextMask -bor (1 -shl $depth)
+                        }
+                        & $dfsTraverse $kids[$k] ($depth + 1) $nextMask (-not $hasNext)
                     }
                 }
             }
 
             for ($r = 0; $r -lt $sortedRoots.Count; $r++) {
-                & $dfsTraverse $sortedRoots[$r] 0 ([bool[]]@())
+                & $dfsTraverse $sortedRoots[$r] 0 0 ($r -eq ($sortedRoots.Count - 1))
             }
         } else {
             # Flat Mode: Global Sort (skip tree hierarchy building & Children reconciliation)
@@ -2734,6 +3357,96 @@ function Start-PSRPMEngine {
 
     $createProcessVm = { [ProcessItemViewModel]::new() }
     $createServiceVm = { [ServiceItemViewModel]::new() }
+    $hasLifetimeType = ('ProcessLifetimeStore' -as [type]) -ne $null
+    $createLifetimeStore = if ($hasLifetimeType) {
+        { param([string]$tId, [int]$intMs) [ProcessLifetimeStore]::new($tId, $intMs) }
+    } else {
+        $null
+    }
+    $fnFormatLifetimeExitLine = if (Get-Command -Name "Format-PSRPMLifetimeExitLine" -ErrorAction SilentlyContinue) {
+        ${function:Format-PSRPMLifetimeExitLine}
+    } else {
+        $null
+    }
+    $lifetimeStores = [System.Collections.Generic.Dictionary[string, Object]]::new([System.StringComparer]::Ordinal)
+    $timelineClock  = [PSRPMTimelineClock]::new()
+    [PSRPMTimelineToolTip]::Clock = $timelineClock
+    $timelineState  = @{
+        HasInitialized = $false
+        RangeStart     = 0L
+        LastUpdatedEnd = 0L
+        WasVisible     = $false
+        LastTabId      = [string]$InitialTabId
+    }
+
+    $getOrCreateLifetimeStore = {
+        param([string]$tId, [int]$intMs)
+        if (-not $createLifetimeStore) { return $null }
+        $safeTab = if ([string]::IsNullOrWhiteSpace($tId)) { "tab_0" } else { $tId }
+        if ($lifetimeStores.ContainsKey($safeTab)) {
+            return $lifetimeStores[$safeTab]
+        }
+        $st = & $createLifetimeStore $safeTab $intMs
+        $lifetimeStores[$safeTab] = $st
+        return $st
+    }.GetNewClosure()
+
+    $removeLifetimeStore = {
+        param([string]$tId)
+        if (-not [string]::IsNullOrWhiteSpace($tId) -and $lifetimeStores.ContainsKey($tId)) {
+            [void]$lifetimeStores.Remove($tId)
+        }
+    }.GetNewClosure()
+
+    $updateTimelineColumn = {
+        param([long]$hostNowFt, [bool]$forcePass = $false)
+        $isVis = ($stateContainer.ContainsKey('IsTimelineColVisible') -and [bool]$stateContainer.IsTimelineColVisible)
+        if (-not $isVis) {
+            $timelineState.WasVisible = $false
+            $timelineState.HasInitialized = $false
+            return
+        }
+
+        $nowFt = if ($hostNowFt -gt 0L) { $hostNowFt } elseif ($timelineClock.NowFileTime -gt 0L) { $timelineClock.NowFileTime } else { [DateTime]::UtcNow.ToFileTimeUtc() }
+        if ($processMap.Count -eq 0) {
+            $timelineState.HasInitialized = $false
+            $timelineState.WasVisible = $true
+            return
+        }
+
+        $minCt = [long]::MaxValue
+        foreach ($vm in $processMap.Values) {
+            $ct = [long]$vm.CreateTime
+            if ($ct -gt 0L -and $ct -lt $nowFt -and $ct -lt $minCt) {
+                $minCt = $ct
+            }
+        }
+        if ($minCt -eq [long]::MaxValue) {
+            $minCt = $nowFt - 10000000L
+        }
+
+        $curTab = [string]$stateContainer.ActiveTabId
+        $spanFt = [Math]::Max(10000000L, ($nowFt - $minCt))
+        $stepThreshold = [Math]::Max(10000000L, [long][Math]::Ceiling([double]$spanFt / 1024.0))
+        $needFullPass = $forcePass -or
+            (-not [bool]$timelineState.HasInitialized) -or
+            (-not [bool]$timelineState.WasVisible) -or
+            ($timelineState.LastTabId -ne $curTab) -or
+            ($minCt -ne [long]$timelineState.RangeStart) -or
+            ($nowFt -lt [long]$timelineState.LastUpdatedEnd) -or
+            (($nowFt - [long]$timelineState.LastUpdatedEnd) -ge $stepThreshold)
+
+        if ($needFullPass) {
+            foreach ($vm in $processMap.Values) {
+                $vm.SetTimeline($minCt, $nowFt)
+            }
+            $timelineState.HasInitialized = $true
+            $timelineState.WasVisible     = $true
+            $timelineState.RangeStart     = $minCt
+            $timelineState.LastUpdatedEnd = $nowFt
+            $timelineState.LastTabId      = $curTab
+        }
+    }.GetNewClosure()
 
     $brushConv = [System.Windows.Media.BrushConverter]::new()
     $dotBrushes = @{
@@ -2777,6 +3490,8 @@ function Start-PSRPMEngine {
                 $uiStatusCache.NeedsRestoreSync = $false
                 & $updateViewCollections
             }
+            & $updateTimelineColumn $timelineClock.NowFileTime $true
+            & $syncProcLoadingOverlay
             if ($statusText -and $stateContainer.LastStatusText) {
                 $statusText.Text = if ($stateContainer.IsPaused) { "[PAUSED] $($stateContainer.LastStatusText)" } else { [string]$stateContainer.LastStatusText }
             }
@@ -2829,6 +3544,11 @@ function Start-PSRPMEngine {
             }
         }
 
+        # 0b. Drain Any Completed Off-Thread Process Icons
+        if (-not $iconDoneQueue.IsEmpty) {
+            & $drainResolvedIcons
+        }
+
         # 1. Drain Async Command Results
         $resItem = $null
         while ($stateContainer.ResultQueue.TryDequeue([ref]$resItem)) {
@@ -2869,12 +3589,21 @@ function Start-PSRPMEngine {
             $pidServicesMap.Clear()
             $flashingPids.Clear()
             $activeTreePids.Clear()
+            $iconPendingMap.Clear()
             $dynSortTickHolder.Count = 0
+            $clearTabId = [string]$stateContainer.ActiveTabId
+            if (-not [string]::IsNullOrWhiteSpace($clearTabId) -and $lifetimeStores.ContainsKey($clearTabId)) {
+                [void]$lifetimeStores.Remove($clearTabId)
+            }
+            $timelineState.HasInitialized = $false
+            $timelineState.RangeStart     = 0L
+            $timelineState.LastUpdatedEnd = 0L
             $emptyList = [System.Collections.Generic.List[Object]]::new()
             &$reconcileCollection $ProcessCollection $emptyList $gridProcesses
             if ($null -ne $ServicesCollection) {
                 &$reconcileCollection $ServicesCollection $emptyList $null
             }
+            & $syncProcLoadingOverlay
             $curSumVmReset = $summaryVmHolder.Value
             if ($curSumVmReset -and $curSumVmReset.CoreGraphs) {
                 for ($gi = $curSumVmReset.CoreGraphs.Count - 1; $gi -ge 0; $gi--) {
@@ -2982,6 +3711,7 @@ function Start-PSRPMEngine {
                     try { & $stateContainer.OnActiveTabStatusSync } catch {}
                 }
             }
+            & $syncProcLoadingOverlay
         }
 
         # 4. Consume Differential Telemetry Payload (Synchronized Hand-Off)
@@ -3011,22 +3741,31 @@ function Start-PSRPMEngine {
         }
 
         try {
-            $wasGzip = $payloadStr.StartsWith("GZIP:")
-            if ($wasGzip) {
-                $b64 = $payloadStr.Substring(5)
-                $compBytes = [Convert]::FromBase64String($b64)
-                $wireBytes = $compBytes.Length
-                $msIn = [System.IO.MemoryStream]::new($compBytes, $false)
-                $gsIn = [System.IO.Compression.GZipStream]::new($msIn, [System.IO.Compression.CompressionMode]::Decompress)
-                $sr   = [System.IO.StreamReader]::new($gsIn, [System.Text.Encoding]::UTF8)
-                $payloadStr = $sr.ReadToEnd()
-                $sr.Close()
-                $gsIn.Close()
-                $msIn.Close()
+            $wasGzip  = $false
+            $rawBytes = 0
+            $data     = $null
+            if ($payloadStr -is [System.Collections.IDictionary]) {
+                $data = $payloadStr
+                $wireBytes = 0
+                $rawBytes  = 0
+            } else {
+                $payloadText = [string]$payloadStr
+                $wasGzip = $payloadText.StartsWith("GZIP:")
+                if ($wasGzip) {
+                    $b64 = $payloadText.Substring(5)
+                    $compBytes = [Convert]::FromBase64String($b64)
+                    $wireBytes = $compBytes.Length
+                    $msIn = [System.IO.MemoryStream]::new($compBytes, $false)
+                    $gsIn = [System.IO.Compression.GZipStream]::new($msIn, [System.IO.Compression.CompressionMode]::Decompress)
+                    $sr   = [System.IO.StreamReader]::new($gsIn, [System.Text.Encoding]::UTF8)
+                    $payloadText = $sr.ReadToEnd()
+                    $sr.Close()
+                    $gsIn.Close()
+                    $msIn.Close()
+                }
+                $rawBytes = [System.Text.Encoding]::UTF8.GetByteCount($payloadText)
+                $data = $jss.DeserializeObject($payloadText)
             }
-            $rawBytes = [System.Text.Encoding]::UTF8.GetByteCount($payloadStr)
-
-            $data = $jss.DeserializeObject($payloadStr)
             if (-not $data) { return }
 
             $wireVer    = if ($data.ContainsKey('ver'))  { [int]$data['ver'] }  else { 1 }
@@ -3098,6 +3837,18 @@ function Start-PSRPMEngine {
             }
 
             $curActiveTabStr = if ($payloadTabId) { [string]$payloadTabId } else { [string]$stateContainer.ActiveTabId }
+            $hostNowFt = if ($data.ContainsKey('timelineNow') -and [long]$data['timelineNow'] -gt 0L) {
+                [long]$data['timelineNow']
+            } else {
+                [DateTime]::UtcNow.ToFileTimeUtc()
+            }
+            $timelineClock.NowFileTime = $hostNowFt
+            $curLifetimeStore = & $getOrCreateLifetimeStore $curActiveTabStr ([int]$stateContainer.IntervalMs)
+            if ($null -ne $curLifetimeStore) {
+                $curLifetimeStore.TouchSeen($hostNowFt, [int]$stateContainer.IntervalMs)
+            }
+            $timelineStructureChanged = $false
+
             if ($lastTabSyncHolder.TabId -ne $curActiveTabStr) {
                 $lastTabSyncHolder.TabId = $curActiveTabStr
                 $flashingPids.Clear()
@@ -3107,7 +3858,7 @@ function Start-PSRPMEngine {
                     if ($tVmChk.LifecycleState -eq 1 -or $tVmChk.LifecycleState -eq 2) {
                         [void]$flashingPids.Add($tVmChk.PID)
                     }
-                    if ($tVmChk.TreeCPU -gt 0.0 -or $tVmChk.TreeNetRxBps -gt 0L -or $tVmChk.TreeNetTxBps -gt 0L) {
+                    if ($tVmChk.TreeCPU -gt 0.0 -or $tVmChk.TreeNetRxBps -gt 0L -or $tVmChk.TreeNetTxBps -gt 0L -or $tVmChk.TreeIoReadBps -gt 0L -or $tVmChk.TreeIoWriteBps -gt 0L) {
                         [void]$activeTreePids.Add($tVmChk.PID)
                     }
                 }
@@ -3141,11 +3892,20 @@ function Start-PSRPMEngine {
                     $deadPidInt = [int]$dPid
                     if ($processMap.ContainsKey($deadPidInt)) {
                         $deadVm = $processMap[$deadPidInt]
-                        $exitedLogNames.Add("$($deadVm.Name) ($deadPidInt)")
+                        $exitRec = $null
+                        if ($null -ne $curLifetimeStore) {
+                            $exitRec = $curLifetimeStore.AddExit($deadVm, $hostNowFt, $curLifetimeStore.PrevSeenFt, "Dead")
+                        }
+                        if ($null -ne $exitRec -and $null -ne $fnFormatLifetimeExitLine) {
+                            $exitedLogNames.Add((& $fnFormatLifetimeExitLine $exitRec $hostNowFt))
+                        } else {
+                            $exitedLogNames.Add("$($deadVm.Name) ($deadPidInt)")
+                        }
                         $deadVm.SetLifecycleState(2)
                         [void]$flashingPids.Add($deadPidInt)
                         $deadVm.UpdateDynamic(0.0, $deadVm.MemoryBytes, $deadVm.PrivateBytes, 0, 0, 0)
                         $deadVm.UpdateNetwork(0L, 0L)
+                        $deadVm.UpdateIoRates(0L, 0L, 0L)
                     }
                 }
             }
@@ -3296,15 +4056,27 @@ function Start-PSRPMEngine {
                         if ($processMap.ContainsKey($pidVal)) {
                             $existingVm = $processMap[$pidVal]
                             if ($existingVm.CreateTime -gt 0L -and $newCt -gt 0L -and [long]$existingVm.CreateTime -ne $newCt) {
+                                $reuseRec = $null
+                                if ($null -ne $curLifetimeStore) {
+                                    $reuseRec = $curLifetimeStore.AddExit($existingVm, $hostNowFt, $curLifetimeStore.PrevSeenFt, "PidReuse")
+                                }
                                 if (-not ($deadArr -and ($deadArr -contains $pidVal))) {
-                                    $exitedLogNames.Add("$($existingVm.Name) ($pidVal) [PID Reused]")
+                                    if ($null -ne $reuseRec -and $null -ne $fnFormatLifetimeExitLine) {
+                                        $exitedLogNames.Add((& $fnFormatLifetimeExitLine $reuseRec $hostNowFt))
+                                    } else {
+                                        $exitedLogNames.Add("$($existingVm.Name) ($pidVal) [PID Reused]")
+                                    }
                                 }
                                 [void]$processMap.Remove($pidVal)
                                 $vm = & $createProcessVm
                                 $processMap[$pidVal] = $vm
                                 $isBrandNew = $true
                                 $structureChanged = $true
+                                $timelineStructureChanged = $true
                             } else {
+                                if ([long]$existingVm.CreateTime -ne $newCt) {
+                                    $timelineStructureChanged = $true
+                                }
                                 $vm = $existingVm
                             }
                         } else {
@@ -3312,6 +4084,7 @@ function Start-PSRPMEngine {
                             $processMap[$pidVal] = $vm
                             $isBrandNew = $true
                             $structureChanged = $true
+                            $timelineStructureChanged = $true
                         }
 
                         $vm.EnableCategoryHighlights = $enableCatHighlights
@@ -3338,19 +4111,22 @@ function Start-PSRPMEngine {
                             }
                         }
 
-                        # Extract 16x16 Icon Locally if Path Exists on Host
-                        $icoBmp = &$resolveProcessIcon $vm.Path
-                        if ($icoBmp) {
-                            $vm.SetIcon($icoBmp)
-                        }
+                        # Queue Off-Thread 16x16 Icon Extraction (Path-Deduped, Zero UI-Thread Blocking)
+                        & $queueProcessIcon $vm
 
                         # Flash Lime Green for 1 Tick if Spawned After Initial Load
                         if ($isBrandNew -and $seq -gt 1) {
                             $vm.SetLifecycleState(1)
                             [void]$flashingPids.Add($pidVal)
                             $newSpawnedVms.Add($vm)
+                            if ($null -ne $curLifetimeStore) {
+                                $curLifetimeStore.MarkSpawn()
+                            }
                         }
                     } catch {}
+                }
+                if ($iconPendingMap.Count -gt 0 -and -not $iconDrainTimer.IsEnabled) {
+                    $iconDrainTimer.Start()
                 }
 
                 # Second Pass: Resolve Parent & Grandparent Lineage for Newly Spawned Processes
@@ -3395,6 +4171,11 @@ function Start-PSRPMEngine {
                         if ($tuple.Count -ge 9 -and $newNetCap -eq 1) {
                             $vm.UpdateNetwork([long]$tuple[7], [long]$tuple[8])
                         }
+                        if ($tuple.Count -ge 12) {
+                            $vm.UpdateIoRates([long]$tuple[9], [long]$tuple[10], [long]$tuple[11])
+                        } elseif ($vm.IoTotalBps -gt 0L -or $vm.PageFaultsPerSec -gt 0L) {
+                            $vm.UpdateIoRates(0L, 0L, 0L)
+                        }
                     }
                 }
             }
@@ -3405,11 +4186,20 @@ function Start-PSRPMEngine {
                     $pKey = [int]$kvp.Key
                     $pVm  = $kvp.Value
                     if (-not $snapshotLivePids.Contains($pKey) -and $pVm.LifecycleState -ne 2) {
-                        $exitedLogNames.Add("$($pVm.Name) ($pKey) [Resync Pruned]")
+                        $pruneRec = $null
+                        if ($null -ne $curLifetimeStore) {
+                            $pruneRec = $curLifetimeStore.AddExit($pVm, $hostNowFt, $curLifetimeStore.PrevSeenFt, "ResyncPruned")
+                        }
+                        if ($null -ne $pruneRec -and $null -ne $fnFormatLifetimeExitLine) {
+                            $exitedLogNames.Add((& $fnFormatLifetimeExitLine $pruneRec $hostNowFt))
+                        } else {
+                            $exitedLogNames.Add("$($pVm.Name) ($pKey) [Resync Pruned]")
+                        }
                         $pVm.SetLifecycleState(2)
                         [void]$flashingPids.Add($pKey)
                         $pVm.UpdateDynamic(0.0, $pVm.MemoryBytes, $pVm.PrivateBytes, 0, 0, 0)
                         $pVm.UpdateNetwork(0L, 0L)
+                        $pVm.UpdateIoRates(0L, 0L, 0L)
                     }
                 }
             }
@@ -3504,6 +4294,7 @@ function Start-PSRPMEngine {
                     $bestComPid = 0; $bestComName = ""; $bestComVal = -1L
                     $bestRamPid = 0; $bestRamName = ""; $bestRamVal = -1L
                     $bestNetPid = 0; $bestNetName = ""; $bestNetTot = 0L; $bestNetRx = 0L; $bestNetTx = 0L
+                    $bestIoPid  = 0; $bestIoName  = ""; $bestIoTot  = 0L; $bestIoRd  = 0L; $bestIoWr  = 0L
 
                     foreach ($pVm in $processMap.Values) {
                         if ($accumNet -and ($pVm.NetRxBps -gt 0L -or $pVm.NetTxBps -gt 0L)) {
@@ -3534,6 +4325,13 @@ function Start-PSRPMEngine {
                             $bestNetRx   = $pVm.NetRxBps
                             $bestNetTx   = $pVm.NetTxBps
                         }
+                        if ($pVm.IoTotalBps -gt $bestIoTot) {
+                            $bestIoTot   = $pVm.IoTotalBps
+                            $bestIoPid   = $pVm.PID
+                            $bestIoName  = $pVm.Name
+                            $bestIoRd    = $pVm.IoReadBps
+                            $bestIoWr    = $pVm.IoWriteBps
+                        }
                     }
 
                     if ($needTopScan) {
@@ -3547,10 +4345,11 @@ function Start-PSRPMEngine {
                             $bestRamPid, $bestRamName, $bestRamVal,
                             $bestNetPid, $bestNetName, $bestNetRx, $bestNetTx, $newNetCap
                         )
+                        $curSummaryVm.RecordTopIoSample($bestIoPid, $bestIoName, $bestIoRd, $bestIoWr)
                     }
                 }
 
-                $netTag = if ($curSummaryVm.NetThroughputFormatted -and $curSummaryVm.NetThroughputFormatted -ne "NET: 0.0 KB/s") { " | $($curSummaryVm.NetThroughputFormatted)" } else { "" }
+                $netTag = if ($curSummaryVm.NetThroughputFormatted -and $curSummaryVm.NetThroughputFormatted -ne "Net: 0.0 KB/s" -and $curSummaryVm.NetThroughputFormatted -ne "NET: 0.0 KB/s") { " | $($curSummaryVm.NetThroughputFormatted)" } else { "" }
                 $etwTag = switch ($newNetCap) {
                     1 { " | Net ETW: $newNetEv/s" }
                     2 { " | Net ETW: AUTO-PAUSED" }
@@ -3590,11 +4389,22 @@ function Start-PSRPMEngine {
                     [void]$sbLog.AppendLine("[$ts] [TELEM]   Seq #$($seq.ToString().PadLeft(4)) | RTT: $($pollRttMs.ToString().PadLeft(3))ms (Col: ${colMsVal}ms, P50: ${p50Rtt}ms, P95: ${p95Rtt}ms) | Wire: $($wireKB.ToString('F2').PadLeft(5)) KB -> Raw: $($rawKB.ToString('F2').PadLeft(5)) KB (GZIP ${gzipSavedPct}%) | BW: $($bwKBs.ToString('F2')) KB/s (RX: $($totRxKB.ToString('F1')) KB) | Dyn: $dynCount, +Meta: $metaCount, -Exit: $deadCount$svcTag$pendTag")
                 }
 
-                foreach ($spName in $spawnedLogNames) {
-                    [void]$sbLog.AppendLine("[$ts] [PROC+]   Spawned: $spName")
+                $maxAuditPerTick = 25
+                $spTotal = $spawnedLogNames.Count
+                $spShow  = [Math]::Min($spTotal, $maxAuditPerTick)
+                for ($si = 0; $si -lt $spShow; $si++) {
+                    [void]$sbLog.AppendLine("[$ts] [PROC+]   Spawned: $($spawnedLogNames[$si])")
                 }
-                foreach ($exName in $exitedLogNames) {
-                    [void]$sbLog.AppendLine("[$ts] [PROC-]   Exited:  $exName")
+                if ($spTotal -gt $maxAuditPerTick) {
+                    [void]$sbLog.AppendLine("[$ts] [PROC+]   ... +$($spTotal - $maxAuditPerTick) more spawned processes")
+                }
+                $exTotal = $exitedLogNames.Count
+                $exShow  = [Math]::Min($exTotal, $maxAuditPerTick)
+                for ($ei = 0; $ei -lt $exShow; $ei++) {
+                    [void]$sbLog.AppendLine("[$ts] [PROC-]   Exited:  $($exitedLogNames[$ei])")
+                }
+                if ($exTotal -gt $maxAuditPerTick) {
+                    [void]$sbLog.AppendLine("[$ts] [PROC-]   ... +$($exTotal - $maxAuditPerTick) more exited processes")
                 }
 
                 if ($sbLog.Length -gt 0) {
@@ -3603,7 +4413,7 @@ function Start-PSRPMEngine {
             }
 
             # G. Update Tree / Flat View Order (Realtime Dynamic Metric Re-sorting; deferred while minimized)
-            $dynSortProps = @("CPU", "CPUDelta", "TreeCPU", "PeakCPU", "MemoryBytes", "PrivateBytes", "PeakPrivateBytes", "PrivateBytesDelta", "MemoryDelta", "Threads", "Handles", "Status", "NetRxBps", "NetTxBps", "NetTotalBps", "TreeNetRxBps", "TreeNetTxBps", "TreeNetTotalBps")
+            $dynSortProps = @("CPU", "CPUDelta", "TreeCPU", "PeakCPU", "MemoryBytes", "PrivateBytes", "PeakPrivateBytes", "PrivateBytesDelta", "MemoryDelta", "Threads", "Handles", "Status", "NetRxBps", "NetTxBps", "NetTotalBps", "TreeNetRxBps", "TreeNetTxBps", "TreeNetTotalBps", "IoTotalBps", "TreeIoTotalBps", "IoReadBps", "IoWriteBps", "PageFaultsPerSec")
             $hasDynOrDead = ($dynArr -and $dynArr.Count -gt 0) -or ($deadArr -and $deadArr.Count -gt 0)
             $isDynSortActive = $hasDynOrDead -and ($stateContainer.SortProperty -in $dynSortProps)
             $sortCadence = if ($stateContainer.ContainsKey('DynamicSortCadenceTicks')) { [Math]::Max(1, [int]$stateContainer.DynamicSortCadenceTicks) } else { 1 }
@@ -3619,12 +4429,15 @@ function Start-PSRPMEngine {
                 if ($needsOrderPass -or $ProcessCollection.Count -eq 0 -or $hasDynOrDead) {
                     $uiStatusCache.NeedsRestoreSync = $true
                 }
+                $timelineState.HasInitialized = $false
             } else {
+                & $updateTimelineColumn $hostNowFt ($structureChanged -or $timelineStructureChanged)
                 if ($needsOrderPass -or $ProcessCollection.Count -eq 0) {
                     & $updateViewCollections
                 } elseif ($hasDynOrDead) {
                     & $recalculateTreeCpu
                 }
+                & $syncProcLoadingOverlay
             }
 
             if ($stateContainer.OnTickProcessed) {
@@ -3642,6 +4455,9 @@ function Start-PSRPMEngine {
         param([hashtable]$cmdObj, [scriptblock]$onComplete)
         $reqId = [guid]::NewGuid().ToString("N")
         $cmdObj['RequestId'] = $reqId
+        if (-not $cmdObj.ContainsKey('TabId') -or [string]::IsNullOrWhiteSpace([string]$cmdObj['TabId'])) {
+            $cmdObj['TabId'] = [string]$stateContainer.ActiveTabId
+        }
         if ($onComplete) {
             $callbacks[$reqId] = $onComplete
         }
@@ -3661,21 +4477,83 @@ function Start-PSRPMEngine {
         }
     }.GetNewClosure()
 
+    $disposeEngine = {
+        param([int]$graceWaitMs = 3500)
+        try {
+            $stateContainer.OnTickProcessed       = $null
+            $stateContainer.OnSessionStateChanged = $null
+            $stateContainer.OnActiveTabStatusSync = $null
+            $stateContainer.EnableNetEtw          = $false
+            $stateContainer.IsStopping            = $true
+        } catch {}
+        try { if ($timer) { $timer.Stop() } } catch {}
+        try { if ($iconDrainTimer) { $iconDrainTimer.Stop() } } catch {}
+        try { if ($stateContainer.WakeEvent) { [void]$stateContainer.WakeEvent.Set() } } catch {}
+        try { if ($stateContainer.IconWakeEvent) { [void]$stateContainer.IconWakeEvent.Set() } } catch {}
+        try {
+            if ($asyncHandle -and $asyncHandle.AsyncWaitHandle) {
+                if ($asyncHandle.AsyncWaitHandle.WaitOne($graceWaitMs)) {
+                    try { [void]$ps.EndInvoke($asyncHandle) } catch {}
+                } else {
+                    try { [void]$ps.BeginStop($null, $null) } catch {}
+                    try { [void]$asyncHandle.AsyncWaitHandle.WaitOne(500) } catch {}
+                }
+            }
+        } catch {}
+        try {
+            if ($iconWorkerHandle -and $iconWorkerHandle.AsyncWaitHandle) {
+                if ($iconWorkerHandle.AsyncWaitHandle.WaitOne(1000)) {
+                    try { [void]$iconWorkerPs.EndInvoke($iconWorkerHandle) } catch {}
+                } else {
+                    try { [void]$iconWorkerPs.BeginStop($null, $null) } catch {}
+                    try { [void]$iconWorkerHandle.AsyncWaitHandle.WaitOne(300) } catch {}
+                }
+            }
+        } catch {}
+        try { if ($iconWorkerPs) { $iconWorkerPs.Dispose() } } catch {}
+        try {
+            if ($iconWorkerRs) {
+                $iconWorkerRs.Close()
+                $iconWorkerRs.Dispose()
+            }
+        } catch {}
+        try { if ($stateContainer.IconWakeEvent) { $stateContainer.IconWakeEvent.Dispose() } } catch {}
+        try { if ($ps) { $ps.Dispose() } } catch {}
+        try {
+            if ($rs) {
+                $rs.Close()
+                $rs.Dispose()
+            }
+        } catch {}
+        try { if ($stateContainer.WakeEvent) { $stateContainer.WakeEvent.Dispose() } } catch {}
+    }.GetNewClosure()
+
     return @{
         Runspace            = $rs
         PowerShell          = $ps
         Handle              = $asyncHandle
+        IconRunspace        = $iconWorkerRs
+        IconPowerShell      = $iconWorkerPs
+        IconHandle          = $iconWorkerHandle
+        IconDrainTimer      = $iconDrainTimer
         Timer               = $timer
         StateContainer      = $stateContainer
         ProcessMap          = $processMap
         ServicesMap         = $servicesMap
         PidServicesMap      = $pidServicesMap
         TelemStats          = $telemStats
+        LifetimeStores      = $lifetimeStores
+        TimelineClock       = $timelineClock
         RefreshTree         = $updateViewCollections
+        RefreshTimeline     = $updateTimelineColumn
+        SyncLoadingOverlay  = $syncProcLoadingOverlay
+        RemoveLifetimeStore = $removeLifetimeStore
         SendCommand         = $enqueueCommand
         SetSummaryViewModel = $setSummaryViewModel
         ReconcileServices   = $reconcileServices
         ReconcileCollection = $reconcileCollection
+        ClearIconPending    = $clearIconPending
         RequestFullSync     = $requestFullSync
+        Dispose             = $disposeEngine
     }
 }

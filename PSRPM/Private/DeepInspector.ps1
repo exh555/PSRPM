@@ -1,4 +1,4 @@
-# Requires -Version 5.1
+#Requires -Version 5.1
 # PSRPM On-Demand Deep Process Inspector
 # Zero Monitoring Overhead - Executed Only When Inspecting a Specific PID
 # Supports Lazy Tab-Activated Modes:
@@ -73,7 +73,228 @@ $script:PSRPMDeepInspectorScriptBlock = {
         &$addPInvoke "GetPerTcp6ConnectionEStats"  "iphlpapi.dll" ([uint32]) @([IntPtr], [int], [IntPtr], [uint32], [uint32], [IntPtr], [uint32], [uint32], [IntPtr], [uint32], [uint32])
         &$addPInvoke "SetPerTcp6ConnectionEStats"  "iphlpapi.dll" ([uint32]) @([IntPtr], [int], [IntPtr], [uint32], [uint32], [uint32])
 
-        [void]$tb.CreateType()
+        $natType = $tb.CreateType()
+
+        # Pure-IL Background Watchdog Worker for File Handle Probes (eliminates kernel named-pipe & dead-SMB hangs with atomic handle ownership)
+        $wtb = $dynMod.DefineType("PSRPM.FileHandleProbeWorker", [System.Reflection.TypeAttributes]"Public,Sealed")
+        $fReqEv  = $wtb.DefineField("ReqEvent",     [System.Threading.AutoResetEvent], [System.Reflection.FieldAttributes]"Public")
+        $fDoneEv = $wtb.DefineField("DoneEvent",    [System.Threading.AutoResetEvent], [System.Reflection.FieldAttributes]"Public")
+        $fTarget = $wtb.DefineField("TargetHandle", [IntPtr],                          [System.Reflection.FieldAttributes]"Public")
+        $fResStr = $wtb.DefineField("ResultPath",   [string],                          [System.Reflection.FieldAttributes]"Public")
+        $fStop   = $wtb.DefineField("StopFlag",     [int],                             [System.Reflection.FieldAttributes]"Public")
+        $fCloseS = $wtb.DefineField("CloseState",   [int],                             [System.Reflection.FieldAttributes]"Public")
+
+        $wCtor = $wtb.DefineConstructor(
+            [System.Reflection.MethodAttributes]"Public,HideBySig,SpecialName,RTSpecialName",
+            [System.Reflection.CallingConventions]::Standard,
+            [type[]]@()
+        )
+        $ilC = $wCtor.GetILGenerator()
+        $objCtor = [object].GetConstructor([type[]]@())
+        $areCtor = [System.Threading.AutoResetEvent].GetConstructor([type[]]@([bool]))
+        $fZeroP  = [IntPtr].GetField("Zero")
+
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Ldarg_0)
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Call, $objCtor)
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Ldarg_0)
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4_0)
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Newobj, $areCtor)
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Stfld, $fReqEv)
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Ldarg_0)
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4_0)
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Newobj, $areCtor)
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Stfld, $fDoneEv)
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Ldarg_0)
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Ldsfld, $fZeroP)
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Stfld, $fTarget)
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Ldarg_0)
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Ldstr, "")
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Stfld, $fResStr)
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Ldarg_0)
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4_0)
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Stfld, $fStop)
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Ldarg_0)
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4_0)
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Stfld, $fCloseS)
+        $ilC.Emit([System.Reflection.Emit.OpCodes]::Ret)
+
+        $mCexW = [System.Threading.Interlocked].GetMethod("CompareExchange", [type[]]@([int].MakeByRefType(), [int], [int]))
+
+        # Atomic timeout claim: sets StopFlag=1 and tries CloseState 0->2 (returns 0 iff worker now exclusively owns CloseHandle(TargetHandle))
+        $wClaim = $wtb.DefineMethod("TryClaimTimeout", [System.Reflection.MethodAttributes]"Public,HideBySig", [int], [type[]]@())
+        $ilCl = $wClaim.GetILGenerator()
+        $ilCl.Emit([System.Reflection.Emit.OpCodes]::Ldarg_0)
+        $ilCl.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4_1)
+        $ilCl.Emit([System.Reflection.Emit.OpCodes]::Stfld, $fStop)
+        $ilCl.Emit([System.Reflection.Emit.OpCodes]::Ldarg_0)
+        $ilCl.Emit([System.Reflection.Emit.OpCodes]::Ldflda, $fCloseS)
+        $ilCl.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4_2)
+        $ilCl.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4_0)
+        $ilCl.Emit([System.Reflection.Emit.OpCodes]::Call, $mCexW)
+        $ilCl.Emit([System.Reflection.Emit.OpCodes]::Ret)
+
+        $wRun = $wtb.DefineMethod("Run", [System.Reflection.MethodAttributes]"Public,HideBySig", [void], [type[]]@())
+        $ilR  = $wRun.GetILGenerator()
+        [void]$ilR.DeclareLocal([System.Text.StringBuilder]) # 0: sb
+        [void]$ilR.DeclareLocal([IntPtr])                    # 1: h
+        [void]$ilR.DeclareLocal([string])                    # 2: res
+
+        $sbCtor    = [System.Text.StringBuilder].GetConstructor([type[]]@([int]))
+        $sbSetLen  = [System.Text.StringBuilder].GetMethod("set_Length", [type[]]@([int]))
+        $sbToStr   = [System.Text.StringBuilder].GetMethod("ToString", [type[]]@())
+        $mWaitOne  = [System.Threading.WaitHandle].GetMethod("WaitOne", [type[]]@())
+        $mEvSet    = [System.Threading.EventWaitHandle].GetMethod("Set", [type[]]@())
+        $mPtrEqW   = [IntPtr].GetMethod("op_Equality", [type[]]@([IntPtr], [IntPtr]))
+        $mGetFT    = $natType.GetMethod("GetFileType")
+        $mGetFinal = $natType.GetMethod("GetFinalPathNameByHandleW")
+        $mCloseW   = $natType.GetMethod("CloseHandle")
+
+        $lblWLoop      = $ilR.DefineLabel()
+        $lblWStore     = $ilR.DefineLabel()
+        $lblWAbandoned = $ilR.DefineLabel()
+        $lblWExit      = $ilR.DefineLabel()
+
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4, 1024)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Newobj, $sbCtor)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Stloc_0)
+
+        $ilR.MarkLabel($lblWLoop)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldarg_0)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldfld, $fStop)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Brtrue, $lblWExit)
+
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldarg_0)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldfld, $fReqEv)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Callvirt, $mWaitOne)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Pop)
+
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldarg_0)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldfld, $fStop)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Brtrue, $lblWExit)
+
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldarg_0)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldfld, $fTarget)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Stloc_1)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldstr, "")
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Stloc_2)
+
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldloc_1)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldsfld, $fZeroP)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Call, $mPtrEqW)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Brtrue, $lblWStore)
+
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldloc_1)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Call, $mGetFT)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4_1)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Bne_Un, $lblWStore)
+
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldloc_0)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4_0)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Callvirt, $sbSetLen)
+
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldloc_1)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldloc_0)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4, 1024)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4_0)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Call, $mGetFinal)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Brfalse, $lblWStore)
+
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldloc_0)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Callvirt, $sbToStr)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Stloc_2)
+
+        $ilR.MarkLabel($lblWStore)
+        # Transition CloseState 0->1; if caller already claimed timeout (2), worker owns & closes h then exits
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldarg_0)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldflda, $fCloseS)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4_1)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4_0)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Call, $mCexW)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Brtrue, $lblWAbandoned)
+
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldarg_0)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldloc_2)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Stfld, $fResStr)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldarg_0)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldfld, $fDoneEv)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Callvirt, $mEvSet)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Pop)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Br, $lblWLoop)
+
+        $ilR.MarkLabel($lblWAbandoned)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldloc_1)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldsfld, $fZeroP)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Call, $mPtrEqW)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Brtrue, $lblWExit)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ldloc_1)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Call, $mCloseW)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Pop)
+
+        $ilR.MarkLabel($lblWExit)
+        $ilR.Emit([System.Reflection.Emit.OpCodes]::Ret)
+
+        [void]$wtb.CreateType()
+    }
+
+    $fileProbeState = @{ Worker = $null; Thread = $null; Timeouts = 0; MaxTimeouts = 4 }
+    $disposeFileProbeWorker = {
+        $w = $fileProbeState.Worker
+        $t = $fileProbeState.Thread
+        $fileProbeState.Worker = $null
+        $fileProbeState.Thread = $null
+        if ($w) {
+            $w.StopFlag = 1
+            try { [void]$w.ReqEvent.Set() } catch {}
+            if ($t) { try { [void]$t.Join(50) } catch {} }
+            try { $w.ReqEvent.Dispose() } catch {}
+            try { $w.DoneEvent.Dispose() } catch {}
+        }
+    }
+    $safeQueryFileHandlePath = {
+        param([IntPtr]$dupHandle, [int]$timeoutMs = 50, [hashtable]$ownerOut = $null)
+        if ($ownerOut) { $ownerOut.OwnedByWorker = $false }
+        if ($dupHandle -eq [IntPtr]::Zero) { return "" }
+        if ([int]$fileProbeState.Timeouts -ge [int]$fileProbeState.MaxTimeouts) { return "" }
+        if ($null -eq $fileProbeState.Worker) {
+            $wNew = [PSRPM.FileHandleProbeWorker]::new()
+            $tsDel = [Delegate]::CreateDelegate([System.Threading.ThreadStart], $wNew, ([PSRPM.FileHandleProbeWorker]).GetMethod("Run"))
+            $tNew = [System.Threading.Thread]::new($tsDel)
+            $tNew.IsBackground = $true
+            $tNew.Start()
+            $fileProbeState.Worker = $wNew
+            $fileProbeState.Thread = $tNew
+        }
+        $wCur = $fileProbeState.Worker
+        $wCur.TargetHandle = $dupHandle
+        $wCur.ResultPath   = ""
+        $wCur.CloseState   = 0
+        [void]$wCur.ReqEvent.Set()
+        if ($wCur.DoneEvent.WaitOne($timeoutMs)) {
+            $rawP = [string]$wCur.ResultPath
+            if (-not [string]::IsNullOrEmpty($rawP)) {
+                return ($rawP -replace '^\\\\\?\\UNC\\', '\\' -replace '^\\\\\?\\', '')
+            }
+            return ""
+        }
+        # Watchdog triggered: atomically claim timeout (0->2) so exactly one side closes $dupHandle
+        $prevClaim = $wCur.TryClaimTimeout()
+        if ($prevClaim -eq 0) {
+            if ($ownerOut) { $ownerOut.OwnedByWorker = $true }
+            $fileProbeState.Timeouts = [int]$fileProbeState.Timeouts + 1
+            $fileProbeState.Worker = $null
+            $fileProbeState.Thread = $null
+            return ""
+        }
+        # Worker completed right at timeout boundary (CloseState already 1); caller retains $dupHandle ownership
+        $rawLate = ""
+        if ($wCur.DoneEvent.WaitOne(20)) {
+            $rawLate = [string]$wCur.ResultPath
+        }
+        &$disposeFileProbeWorker
+        if (-not [string]::IsNullOrEmpty($rawLate)) {
+            return ($rawLate -replace '^\\\\\?\\UNC\\', '\\' -replace '^\\\\\?\\', '')
+        }
+        return ""
     }
 
     if (-not $script:DllMetaCache)      { $script:DllMetaCache      = @{} }
@@ -96,14 +317,65 @@ $script:PSRPMDeepInspectorScriptBlock = {
             $qLower = $qClean.ToLowerInvariant()
             $qNormalized = $qLower.Replace('/', '\')
 
-            $allProcs = [System.Diagnostics.Process]::GetProcesses()
+            # Enumerate PID -> Name natively via NtQuerySystemInformation(5) (zero managed Process allocations)
+            $procPairs = [System.Collections.Generic.List[Object]]::new(256)
+            $sysSnapLen = 524288
+            $sysSnapPtr = [IntPtr]::Zero
+            try {
+                $sysSnapPtr = [System.Runtime.InteropServices.Marshal]::AllocHGlobal($sysSnapLen)
+                $sRetLen = 0
+                $sSt = [PSRPM.NativeInspectorV3]::NtQuerySystemInformation(5, $sysSnapPtr, $sysSnapLen, [ref]$sRetLen)
+                $sAtt = 0
+                while ($sSt -eq -1073741820 -and $sAtt -lt 6 -and $sysSnapLen -lt 67108864) {
+                    $sAtt++
+                    [System.Runtime.InteropServices.Marshal]::FreeHGlobal($sysSnapPtr)
+                    $sysSnapPtr = [IntPtr]::Zero
+                    $sysSnapLen = [Math]::Min(67108864, [Math]::Max($sysSnapLen * 2, $sRetLen + 65536))
+                    $sysSnapPtr = [System.Runtime.InteropServices.Marshal]::AllocHGlobal($sysSnapLen)
+                    $sSt = [PSRPM.NativeInspectorV3]::NtQuerySystemInformation(5, $sysSnapPtr, $sysSnapLen, [ref]$sRetLen)
+                }
+                if ($sSt -eq 0) {
+                    $is64S    = ([IntPtr]::Size -eq 8)
+                    $offPidS  = if ($is64S) { 80 } else { 68 }
+                    $offNameS = if ($is64S) { 64 } else { 60 }
+                    $spiSzS   = if ($is64S) { 256 } else { 184 }
+                    $vLenS    = if ($sRetLen -gt 0 -and $sRetLen -le $sysSnapLen) { $sRetLen } else { $sysSnapLen }
+                    $offS     = 0
+                    while (($offS + $spiSzS) -le $vLenS) {
+                        $cPtrS = [IntPtr]::Add($sysSnapPtr, $offS)
+                        $nxtS  = [System.Runtime.InteropServices.Marshal]::ReadInt32($cPtrS, 0)
+                        if ($nxtS -lt 0) { break }
+                        $idS = [System.Runtime.InteropServices.Marshal]::ReadIntPtr($cPtrS, $offPidS).ToInt32()
+                        if ($idS -gt 4) {
+                            $nLenS = ([int][System.Runtime.InteropServices.Marshal]::ReadInt16($cPtrS, 56) -band 0xFFFF)
+                            $nPtrS = [System.Runtime.InteropServices.Marshal]::ReadIntPtr($cPtrS, $offNameS)
+                            $nmS = if ($nLenS -gt 0 -and $nPtrS -ne [IntPtr]::Zero) {
+                                [System.Runtime.InteropServices.Marshal]::PtrToStringUni($nPtrS, [int]($nLenS / 2))
+                            } else {
+                                "PID_$idS"
+                            }
+                            if ($nmS.EndsWith(".exe", [System.StringComparison]::OrdinalIgnoreCase)) {
+                                $nmS = $nmS.Substring(0, $nmS.Length - 4)
+                            }
+                            $procPairs.Add(@($idS, $nmS))
+                        }
+                        if ($nxtS -le 0 -or ($offS + $nxtS) -gt $vLenS) { break }
+                        $offS += $nxtS
+                    }
+                }
+            } finally {
+                if ($sysSnapPtr -ne [IntPtr]::Zero) {
+                    [System.Runtime.InteropServices.Marshal]::FreeHGlobal($sysSnapPtr)
+                    $sysSnapPtr = [IntPtr]::Zero
+                }
+            }
+
             $currProc = [PSRPM.NativeInspectorV3]::GetCurrentProcess()
             $hBufLen  = 262144
             $hBufPtr  = [IntPtr]::Zero
             $objBuf   = [IntPtr]::Zero
             $modBufSz = 65536
             $modBuf   = [IntPtr]::Zero
-            $sbPath   = [System.Text.StringBuilder]::new(1024)
             $sbModPath = [System.Text.StringBuilder]::new(1024)
             $skipTypes = @("WaitCompletionPacket", "IRTimer", "TpWorkerFactory", "IoCompletion", "EtwRegistration", "DxgkCompositionObject")
 
@@ -111,10 +383,9 @@ $script:PSRPMDeepInspectorScriptBlock = {
                 $hBufPtr = [System.Runtime.InteropServices.Marshal]::AllocHGlobal($hBufLen)
                 $objBuf  = [System.Runtime.InteropServices.Marshal]::AllocHGlobal(4096)
                 $modBuf  = [System.Runtime.InteropServices.Marshal]::AllocHGlobal($modBufSz)
-                foreach ($p in $allProcs) {
-                    $pidVal = $p.Id
-                    if ($pidVal -le 4) { continue }
-                    $pName = $p.ProcessName
+                foreach ($pPair in $procPairs) {
+                    $pidVal = [int]$pPair[0]
+                    $pName  = [string]$pPair[1]
 
                     # Check loaded modules (DLLs)
                     $hProc = [PSRPM.NativeInspectorV3]::OpenProcess(0x0410, 0, $pidVal)
@@ -191,6 +462,7 @@ $script:PSRPMDeepInspectorScriptBlock = {
 
                                     $dup = [IntPtr]::Zero
                                     if ([PSRPM.NativeInspectorV3]::DuplicateHandle($hDupProc, $hVal, $currProc, [ref]$dup, 0, 0, 2) -ne 0) {
+                                        $dupOwn = @{ OwnedByWorker = $false }
                                         try {
                                             $tName = if ($script:HandleTypeCache.ContainsKey($tIdx)) {
                                                 $script:HandleTypeCache[$tIdx]
@@ -198,7 +470,7 @@ $script:PSRPMDeepInspectorScriptBlock = {
                                                 $tn = ""
                                                 $oRet = 0
                                                 if ([PSRPM.NativeInspectorV3]::NtQueryObject($dup, 2, $objBuf, 4096, [ref]$oRet) -eq 0) {
-                                                    $tLen = [System.Runtime.InteropServices.Marshal]::ReadInt16($objBuf, 0)
+                                                    $tLen = ([int][System.Runtime.InteropServices.Marshal]::ReadInt16($objBuf, 0) -band 0xFFFF)
                                                     $tPtr = [System.Runtime.InteropServices.Marshal]::ReadIntPtr($objBuf, $ptrSize)
                                                     if ($tLen -gt 0 -and $tPtr -ne [IntPtr]::Zero) {
                                                         $tn = [System.Runtime.InteropServices.Marshal]::PtrToStringUni($tPtr, [int]($tLen / 2))
@@ -212,21 +484,14 @@ $script:PSRPMDeepInspectorScriptBlock = {
 
                                             $nStr = ""
                                             if ($tName -eq "File") {
-                                                # Skip SYNCHRONIZE/standard-rights-only File handles (e.g. 0x00100000 driver control handles) whose GetFileType can block in kernel.
+                                                # Skip SYNCHRONIZE/standard-rights-only File handles and run GetFileType+GetFinalPathNameByHandleW under a 50ms watchdog
                                                 if (($accVal -band 0x0001FFFFL) -ne 0L) {
-                                                    $fType = [PSRPM.NativeInspectorV3]::GetFileType($dup)
-                                                    if ($fType -eq 1) {
-                                                        [void]$sbPath.Clear()
-                                                        $fLen = [PSRPM.NativeInspectorV3]::GetFinalPathNameByHandleW($dup, $sbPath, 1024, 0)
-                                                        if ($fLen -gt 0) {
-                                                            $nStr = $sbPath.ToString() -replace '^\\\\\?\\UNC\\', '\\' -replace '^\\\\\?\\', ''
-                                                        }
-                                                    }
+                                                    $nStr = &$safeQueryFileHandlePath $dup 50 $dupOwn
                                                 }
                                             } else {
                                                 $oRet = 0
                                                 if ([PSRPM.NativeInspectorV3]::NtQueryObject($dup, 1, $objBuf, 4096, [ref]$oRet) -eq 0) {
-                                                    $nLen = [System.Runtime.InteropServices.Marshal]::ReadInt16($objBuf, 0)
+                                                    $nLen = ([int][System.Runtime.InteropServices.Marshal]::ReadInt16($objBuf, 0) -band 0xFFFF)
                                                     $nPtr = [System.Runtime.InteropServices.Marshal]::ReadIntPtr($objBuf, $ptrSize)
                                                     if ($nLen -gt 0 -and $nPtr -ne [IntPtr]::Zero) {
                                                         $nStr = [System.Runtime.InteropServices.Marshal]::PtrToStringUni($nPtr, [int]($nLen / 2))
@@ -244,7 +509,9 @@ $script:PSRPMDeepInspectorScriptBlock = {
                                                 })
                                             }
                                         } finally {
-                                            [void][PSRPM.NativeInspectorV3]::CloseHandle($dup)
+                                            if (-not $dupOwn.OwnedByWorker) {
+                                                [void][PSRPM.NativeInspectorV3]::CloseHandle($dup)
+                                            }
                                         }
                                     }
                                 }
@@ -257,9 +524,7 @@ $script:PSRPMDeepInspectorScriptBlock = {
                     if ($findResults.Count -ge 1000) { break }
                 }
             } finally {
-                if ($allProcs) {
-                    foreach ($pr in $allProcs) { try { $pr.Dispose() } catch {} }
-                }
+                &$disposeFileProbeWorker
                 if ($hBufPtr -ne [IntPtr]::Zero) {
                     [System.Runtime.InteropServices.Marshal]::FreeHGlobal($hBufPtr)
                     $hBufPtr = [IntPtr]::Zero
@@ -671,6 +936,161 @@ $script:PSRPMDeepInspectorScriptBlock = {
         })
     }
 
+    if ($InspectMode -eq "ServiceConfig") {
+        Add-Type -AssemblyName System.Web.Extensions -ErrorAction SilentlyContinue
+        $jss = [System.Web.Script.Serialization.JavaScriptSerializer]::new()
+        $svcRes = @{
+            Success          = $false
+            ServiceName      = $Query
+            StartType        = "Manual"
+            DelayedAutoStart = $false
+            ServiceType      = 0
+            IsDriver         = $false
+            ResetPeriodDays  = 0
+            RestartDelayMin  = 1
+            Actions          = @(0, 0, 0)
+            Command          = ""
+            Error            = ""
+        }
+        try {
+            if ([string]::IsNullOrWhiteSpace($Query) -or $Query.IndexOfAny([char[]]@('*', '?', '[', ']')) -ge 0) {
+                throw "Invalid service name '$Query'."
+            }
+            if (-not ('PSRPM.NativeSvcConfigV1' -as [type])) {
+                $scAsm = [AppDomain]::CurrentDomain.DefineDynamicAssembly(
+                    [System.Reflection.AssemblyName]::new("PSRPMNativeSvcConfigV1Asm"),
+                    [System.Reflection.Emit.AssemblyBuilderAccess]::Run
+                )
+                $scMod = $scAsm.DefineDynamicModule("PSRPMNativeSvcConfigV1Mod")
+                $scTb  = $scMod.DefineType("PSRPM.NativeSvcConfigV1", [System.Reflection.TypeAttributes]"Public,Abstract,Sealed")
+                $cCtor = [System.Runtime.InteropServices.DllImportAttribute].GetConstructor(@([string]))
+                $cSL   = [System.Runtime.InteropServices.DllImportAttribute].GetField("SetLastError")
+                $cCS   = [System.Runtime.InteropServices.DllImportAttribute].GetField("CharSet")
+                $cCC   = [System.Runtime.InteropServices.DllImportAttribute].GetField("CallingConvention")
+                $cEP   = [System.Runtime.InteropServices.DllImportAttribute].GetField("EntryPoint")
+                $addSc = {
+                    param($nm, $ret, [type[]]$pt)
+                    $m = $scTb.DefineMethod($nm, [System.Reflection.MethodAttributes]"Public,Static,PinvokeImpl", $ret, $pt)
+                    $m.SetImplementationFlags([System.Reflection.MethodImplAttributes]::PreserveSig)
+                    $m.SetCustomAttribute([System.Reflection.Emit.CustomAttributeBuilder]::new(
+                        $cCtor, @("advapi32.dll"), @($cSL, $cCS, $cCC, $cEP),
+                        @([bool]$true, [System.Runtime.InteropServices.CharSet]::Unicode, [System.Runtime.InteropServices.CallingConvention]::Winapi, $nm)
+                    ))
+                }
+                &$addSc "OpenSCManagerW"       ([IntPtr]) @([IntPtr], [IntPtr], [uint32])
+                &$addSc "OpenServiceW"         ([IntPtr]) @([IntPtr], [string], [uint32])
+                &$addSc "QueryServiceConfigW"  ([int])    @([IntPtr], [IntPtr], [uint32], [uint32].MakeByRefType())
+                &$addSc "QueryServiceConfig2W" ([int])    @([IntPtr], [uint32], [IntPtr], [uint32], [uint32].MakeByRefType())
+                &$addSc "CloseServiceHandle"   ([int])    @([IntPtr])
+                [void]$scTb.CreateType()
+            }
+
+            $hScm = [PSRPM.NativeSvcConfigV1]::OpenSCManagerW([IntPtr]::Zero, [IntPtr]::Zero, [uint32]0x0001)
+            if ($hScm -eq [IntPtr]::Zero) {
+                throw "OpenSCManagerW failed (Win32 Error: $([System.Runtime.InteropServices.Marshal]::GetLastWin32Error()))."
+            }
+            $hSvc = [IntPtr]::Zero
+            $cfgBuf = [IntPtr]::Zero
+            $faBuf  = [IntPtr]::Zero
+            $delBuf = [IntPtr]::Zero
+            try {
+                $hSvc = [PSRPM.NativeSvcConfigV1]::OpenServiceW($hScm, $Query, [uint32]0x0001)
+                if ($hSvc -eq [IntPtr]::Zero) {
+                    throw "OpenServiceW failed for '$Query' (Win32 Error: $([System.Runtime.InteropServices.Marshal]::GetLastWin32Error()))."
+                }
+
+                # 1. QueryServiceConfigW (StartType & ServiceType)
+                $cbNeed = [uint32]0
+                [void][PSRPM.NativeSvcConfigV1]::QueryServiceConfigW($hSvc, [IntPtr]::Zero, [uint32]0, [ref]$cbNeed)
+                if ($cbNeed -gt 0 -and $cbNeed -le 65536) {
+                    $cfgBuf = [System.Runtime.InteropServices.Marshal]::AllocHGlobal([int]$cbNeed)
+                    $cbOut = [uint32]0
+                    if ([PSRPM.NativeSvcConfigV1]::QueryServiceConfigW($hSvc, $cfgBuf, $cbNeed, [ref]$cbOut) -ne 0) {
+                        $sType = [System.Runtime.InteropServices.Marshal]::ReadInt32($cfgBuf, 0)
+                        $stVal = [System.Runtime.InteropServices.Marshal]::ReadInt32($cfgBuf, 4)
+                        $svcRes.ServiceType = $sType
+                        $svcRes.IsDriver    = (($sType -band 0x3) -ne 0)
+                        $svcRes.StartType   = switch ($stVal) {
+                            0 { "Boot" }
+                            1 { "System" }
+                            2 { "Auto" }
+                            3 { "Manual" }
+                            4 { "Disabled" }
+                            default { "Manual" }
+                        }
+                    }
+                }
+
+                # 2. Delayed Auto-Start Info (SERVICE_CONFIG_DELAYED_AUTO_START_INFO = 3)
+                $delBuf = [System.Runtime.InteropServices.Marshal]::AllocHGlobal(16)
+                $cbDel  = [uint32]0
+                if ([PSRPM.NativeSvcConfigV1]::QueryServiceConfig2W($hSvc, [uint32]3, $delBuf, [uint32]16, [ref]$cbDel) -ne 0) {
+                    $isDel = ([System.Runtime.InteropServices.Marshal]::ReadInt32($delBuf, 0) -ne 0)
+                    $svcRes.DelayedAutoStart = $isDel
+                    if ($isDel -and $svcRes.StartType -eq "Auto") {
+                        $svcRes.StartType = "Auto (Delayed)"
+                    }
+                }
+
+                # 3. Failure Actions (SERVICE_CONFIG_FAILURE_ACTIONS = 2)
+                $cbFa = [uint32]0
+                [void][PSRPM.NativeSvcConfigV1]::QueryServiceConfig2W($hSvc, [uint32]2, [IntPtr]::Zero, [uint32]0, [ref]$cbFa)
+                if ($cbFa -gt 0 -and $cbFa -le 65536) {
+                    $faBuf = [System.Runtime.InteropServices.Marshal]::AllocHGlobal([int]$cbFa)
+                    $cbFaOut = [uint32]0
+                    if ([PSRPM.NativeSvcConfigV1]::QueryServiceConfig2W($hSvc, [uint32]2, $faBuf, $cbFa, [ref]$cbFaOut) -ne 0) {
+                        $is64Fa = ([IntPtr]::Size -eq 8)
+                        $resetSec = ([long][System.Runtime.InteropServices.Marshal]::ReadInt32($faBuf, 0) -band 0xFFFFFFFFL)
+                        $svcRes.ResetPeriodDays = [int][Math]::Round($resetSec / 86400.0)
+                        $offCmd  = if ($is64Fa) { 16 } else { 8 }
+                        $offCnt  = if ($is64Fa) { 24 } else { 12 }
+                        $offPtr  = if ($is64Fa) { 32 } else { 16 }
+                        $cmdPtr  = [System.Runtime.InteropServices.Marshal]::ReadIntPtr($faBuf, $offCmd)
+                        if ($cmdPtr -ne [IntPtr]::Zero) {
+                            $svcRes.Command = [System.Runtime.InteropServices.Marshal]::PtrToStringUni($cmdPtr)
+                        }
+                        $actCnt  = [System.Runtime.InteropServices.Marshal]::ReadInt32($faBuf, $offCnt)
+                        $actPtr  = [System.Runtime.InteropServices.Marshal]::ReadIntPtr($faBuf, $offPtr)
+                        $acts    = @(0, 0, 0)
+                        $delayMs = 60000L
+                        if ($actPtr -ne [IntPtr]::Zero -and $actCnt -gt 0) {
+                            $readN = [Math]::Min(3, $actCnt)
+                            for ($ai = 0; $ai -lt $readN; $ai++) {
+                                $aType = [System.Runtime.InteropServices.Marshal]::ReadInt32($actPtr, $ai * 8)
+                                $aDel  = ([long][System.Runtime.InteropServices.Marshal]::ReadInt32($actPtr, ($ai * 8) + 4) -band 0xFFFFFFFFL)
+                                $acts[$ai] = $aType
+                                if ($aType -eq 1 -and $aDel -gt 0L) { $delayMs = $aDel }
+                            }
+                            if ($actCnt -eq 1) { $acts[1] = $acts[0]; $acts[2] = $acts[0] }
+                            elseif ($actCnt -eq 2) { $acts[2] = $acts[1] }
+                        }
+                        $svcRes.Actions = $acts
+                        $svcRes.RestartDelayMin = [Math]::Max(0, [int][Math]::Round($delayMs / 60000.0))
+                    }
+                }
+                $svcRes.Success = $true
+            } finally {
+                if ($delBuf -ne [IntPtr]::Zero) {
+                    [System.Runtime.InteropServices.Marshal]::FreeHGlobal($delBuf)
+                    $delBuf = [IntPtr]::Zero
+                }
+                if ($faBuf -ne [IntPtr]::Zero) {
+                    [System.Runtime.InteropServices.Marshal]::FreeHGlobal($faBuf)
+                    $faBuf = [IntPtr]::Zero
+                }
+                if ($cfgBuf -ne [IntPtr]::Zero) {
+                    [System.Runtime.InteropServices.Marshal]::FreeHGlobal($cfgBuf)
+                    $cfgBuf = [IntPtr]::Zero
+                }
+                if ($hSvc   -ne [IntPtr]::Zero) { [void][PSRPM.NativeSvcConfigV1]::CloseServiceHandle($hSvc) }
+                if ($hScm   -ne [IntPtr]::Zero) { [void][PSRPM.NativeSvcConfigV1]::CloseServiceHandle($hScm) }
+            }
+        } catch {
+            $svcRes.Error = [string]$_.Exception.Message
+        }
+        return $jss.Serialize($svcRes)
+    }
+
     $runCore        = ($InspectMode -eq "Core" -or $InspectMode -eq "All")
     $runPerformance = ($InspectMode -eq "Performance" -or $runCore)
     $runModules     = ($InspectMode -eq "Modules" -or $InspectMode -eq "All")
@@ -764,8 +1184,9 @@ $script:PSRPMDeepInspectorScriptBlock = {
                 }
                 if ($cmdLine -eq "N/A") {
                     $cmdRet = 0
-                    if ([PSRPM.NativeInspectorV3]::NtQueryInformationProcess($hProc, 60, $buf, 8192, [ref]$cmdRet) -eq 0) {
-                        $cLen = [System.Runtime.InteropServices.Marshal]::ReadInt16($buf, 0)
+                    # Buffer $buf is 262,144 bytes; pass 69,632 bytes to cover maximum 65,534-byte UNICODE_STRING command lines without 8 KB truncation
+                    if ([PSRPM.NativeInspectorV3]::NtQueryInformationProcess($hProc, 60, $buf, 69632, [ref]$cmdRet) -eq 0) {
+                        $cLen = ([int][System.Runtime.InteropServices.Marshal]::ReadInt16($buf, 0) -band 0xFFFF)
                         $cPtr = [System.Runtime.InteropServices.Marshal]::ReadIntPtr($buf, [IntPtr]::Size)
                         if ($cPtr -ne [IntPtr]::Zero -and $cLen -gt 0) {
                             $cmdLine = [System.Runtime.InteropServices.Marshal]::PtrToStringUni($cPtr, [int]($cLen / 2))
@@ -931,7 +1352,7 @@ $script:PSRPMDeepInspectorScriptBlock = {
                         if ($procParams -ne [IntPtr]::Zero) {
                             # Read CurrentDirectory UNICODE_STRING at +0x38
                             if ([PSRPM.NativeInspectorV3]::ReadProcessMemory($hProc, [IntPtr]::Add($procParams, 0x38), $buf, [IntPtr]16, [ref]$bytesRead) -ne 0) {
-                                $cdLen = [System.Runtime.InteropServices.Marshal]::ReadInt16($buf, 0)
+                                $cdLen = ([int][System.Runtime.InteropServices.Marshal]::ReadInt16($buf, 0) -band 0xFFFF)
                                 $cdPtr = [System.Runtime.InteropServices.Marshal]::ReadIntPtr($buf, 8)
                                 if ($cdLen -gt 0 -and $cdLen -le 2048 -and [PSRPM.NativeInspectorV3]::ReadProcessMemory($hProc, $cdPtr, $buf, [IntPtr]$cdLen, [ref]$bytesRead) -ne 0) {
                                     $result.CurrentDirectory = [System.Runtime.InteropServices.Marshal]::PtrToStringUni($buf, [int]($cdLen / 2))
@@ -1249,6 +1670,7 @@ $script:PSRPMDeepInspectorScriptBlock = {
 
                             $dup = [IntPtr]::Zero
                             if ([PSRPM.NativeInspectorV3]::DuplicateHandle($hDupProc, $hVal, $currProc, [ref]$dup, 0, 0, 2) -ne 0) {
+                                $dupOwn = @{ OwnedByWorker = $false }
                                 try {
                                     $oRet = 0
                                     $tName = if ($script:HandleTypeCache.ContainsKey($tIdx)) {
@@ -1256,7 +1678,7 @@ $script:PSRPMDeepInspectorScriptBlock = {
                                     } else {
                                         $tn = ""
                                         if ([PSRPM.NativeInspectorV3]::NtQueryObject($dup, 2, $objBuf, 4096, [ref]$oRet) -eq 0) {
-                                            $tLen = [System.Runtime.InteropServices.Marshal]::ReadInt16($objBuf, 0)
+                                            $tLen = ([int][System.Runtime.InteropServices.Marshal]::ReadInt16($objBuf, 0) -band 0xFFFF)
                                             $tPtr = [System.Runtime.InteropServices.Marshal]::ReadIntPtr($objBuf, $ptrSize)
                                             if ($tLen -gt 0 -and $tPtr -ne [IntPtr]::Zero) {
                                                 $tn = [System.Runtime.InteropServices.Marshal]::PtrToStringUni($tPtr, [int]($tLen / 2))
@@ -1271,18 +1693,11 @@ $script:PSRPMDeepInspectorScriptBlock = {
                                     $nStr = ""
                                     if ($tName -eq "File") {
                                         if (($acc -band 0x0001FFFFL) -ne 0L) {
-                                            $fType = [PSRPM.NativeInspectorV3]::GetFileType($dup)
-                                            if ($fType -eq 1) {
-                                                [void]$sbPath.Clear()
-                                                $fLen = [PSRPM.NativeInspectorV3]::GetFinalPathNameByHandleW($dup, $sbPath, 1024, 0)
-                                                if ($fLen -gt 0) {
-                                                    $nStr = $sbPath.ToString() -replace '^\\\\\?\\UNC\\', '\\' -replace '^\\\\\?\\', ''
-                                                }
-                                            }
+                                            $nStr = &$safeQueryFileHandlePath $dup 50 $dupOwn
                                         }
                                     } else {
                                         if ([PSRPM.NativeInspectorV3]::NtQueryObject($dup, 1, $objBuf, 4096, [ref]$oRet) -eq 0) {
-                                            $nLen = [System.Runtime.InteropServices.Marshal]::ReadInt16($objBuf, 0)
+                                            $nLen = ([int][System.Runtime.InteropServices.Marshal]::ReadInt16($objBuf, 0) -band 0xFFFF)
                                             $nPtr = [System.Runtime.InteropServices.Marshal]::ReadIntPtr($objBuf, $ptrSize)
                                             if ($nLen -gt 0 -and $nPtr -ne [IntPtr]::Zero) {
                                                 $nStr = [System.Runtime.InteropServices.Marshal]::PtrToStringUni($nPtr, [int]($nLen / 2))
@@ -1299,13 +1714,16 @@ $script:PSRPMDeepInspectorScriptBlock = {
                                         })
                                     }
                                 } finally {
-                                    [void][PSRPM.NativeInspectorV3]::CloseHandle($dup)
+                                    if (-not $dupOwn.OwnedByWorker) {
+                                        [void][PSRPM.NativeInspectorV3]::CloseHandle($dup)
+                                    }
                                 }
                             }
                         }
                     }
                 }
             } finally {
+                &$disposeFileProbeWorker
                 if ($hBufPtr -ne [IntPtr]::Zero) {
                     [System.Runtime.InteropServices.Marshal]::FreeHGlobal($hBufPtr)
                     $hBufPtr = [IntPtr]::Zero

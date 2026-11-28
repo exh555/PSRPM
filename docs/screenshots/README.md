@@ -35,7 +35,7 @@ This gallery contains native-resolution documentation screenshots for **PSRPM (P
 ### 3. System Information Dashboard - Summary & Hardware
 **File**: [`03_system_information_dashboard.png`](03_system_information_dashboard.png) (920 x 700 @ 96 DPI)
 - Hardware metadata: `Dell PowerEdge R750 Enterprise Cloud Node` (16 Cores, 32 Threads, 64 GB RAM)
-- 240-sample real-time CPU chart with kernel time red overlay and green grid
+- 360-sample (6-minute) real-time CPU chart with kernel time red overlay and green grid
 - Memory commit charge gauge, physical memory meters, and I/O delta charts
 - Kernel performance counters: Context switches/s, Interrupts/s, System calls/s, DPCs/s, Page faults/s
 
@@ -119,6 +119,14 @@ This gallery contains native-resolution documentation screenshots for **PSRPM (P
 - Toolbar quick filter chips (`TCP v4/v6`, `UDP v4/v6`, `Established`, `Listening`, `Syn Sent`, `Time/Close Wait`), bottom endpoint summary strip, and active opt-in Kernel ETW rate telemetry (`Net ETW: ON`)
 
 ![Network Activity Active Sockets and Opt-In Kernel ETW](12_network_activity_sockets_etw_light.png)
+
+### 13. Process Lifetime Tree & Forensic Timeline (`Ctrl+Shift+L`)
+**File**: [`13_process_lifetime_tree_light.png`](13_process_lifetime_tree_light.png) (1140 x 680 @ 96 DPI)
+- Modeless historical parent-child lineage combining running processes and exited short-lived child spawns (`msbuild.exe`, `csc.exe`, `robocopy.exe`, `whoami.exe`, `cmd.exe`)
+- Proportional Gantt lifetime bars with semantic status coloring (Running, Exited, Short `<5s` / Approx, Pre-capture left-edge fade)
+- **Focus Subtree** / **Show All (`Esc`)** timeline rescaling, ancestor-preserving search, bottom ProcMon-style forensic detail strip (`CommandLine`, `Path`, `Peak CPU`, `Peak Private`), and CSV/JSON export
+
+![Process Lifetime Tree and Forensic Timeline](13_process_lifetime_tree_light.png)
 
 ---
 

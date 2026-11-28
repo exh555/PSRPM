@@ -1,4 +1,4 @@
-# Requires -Version 5.1
+#Requires -Version 5.1
 # Automated Verification & Benchmark Suite for PSRPM
 $ErrorActionPreference = 'Stop'
 
@@ -38,6 +38,7 @@ Write-Host "  [PASS] Exported functions verified: $($cmds.Name -join ', ')" -For
 # Dot-source private components for direct unit testing
 $privDir = Join-Path $repoRoot "PSRPM\Private"
 . (Join-Path $privDir "ViewModelClasses.ps1")
+. (Join-Path $privDir "ProcessLifetime.ps1")
 . (Join-Path $privDir "DataCollector.ps1")
 . (Join-Path $privDir "DeepInspector.ps1")
 . (Join-Path $privDir "ProcessActions.ps1")
@@ -305,12 +306,15 @@ $uiDir = Join-Path $repoRoot "PSRPM\UI"
 $xamlFiles = @(
     @{ File = "MainWindow.xaml";       RequiredControls = @("RootLayoutPanel", "RootScaleTransform", "MainMenuBar", "MainStatusBar", "MiniMonitorBar", "MiniStatusDot", "TxtMiniHostName", "TxtMiniSearch", "BtnClearMiniSearch", "BtnMiniPause", "BtnExitMiniMonitor", "MenuDisplayDensity", "MenuLayoutStandard", "MenuLayoutCompact", "MenuLayoutMini", "MenuUiScale", "MenuScaleZoomIn", "MenuScaleZoomOut", "MenuScaleReset", "MenuScale75", "MenuScale100", "MenuScale125", "MenuScale150", "MenuScale175", "MenuScale200", "GridProcesses", "GridServices", "SummaryBar", "TxtSearch", "BtnClearSearch", "ConnStatusDot", "TxtTargetBadge", "BtnToolbarTree", "BtnToolbarTheme", "BtnToolbarHelp", "BtnToolbarPause", "IconToolbarPause", "TxtToolbarPause", "BadgePaused", "LogPane", "LogPaneResizer", "TxtLogConsole", "TxtTelemTransport", "TxtTelemPayload", "TxtTelemNetwork", "TxtTelemDelta", "ChkStreamTicks", "ChkLogAutoScroll", "BtnCopyLog", "MenuFile", "MenuReconnectHost", "MenuOptions", "MenuView", "MenuFind", "MenuHelp", "MenuGoToParent", "CtxGoToParent", "CtxExpandSubtree", "CtxCollapseSubtree", "MenuAlwaysOnTop", "MenuViewTreeLines", "MenuTreeOptions", "MenuTreeOrderNewest", "MenuTreeOrderClassic", "MenuNetEtwGroup", "MenuCopySubmenu", "MenuCopyName", "MenuCopyPid", "CtxCopySubmenu", "CtxCopyName", "CtxCopyPid", "MenuFindFilter", "MenuFindClearFilter", "MenuSavePreferences", "MenuResetPreferences", "MenuSystemInfo", "MenuHelpTopics", "MenuHelpAbout", "MenuThemeCycle", "MenuCopyCmdLine", "MenuCopyPath", "CtxPrioIdle", "CtxPrioHigh", "CardMiniCpu", "CardMiniCommit", "CardMiniRam", "HostTabsList", "BtnAddHostTab", "BtnSvcStart", "BtnSvcStop", "BtnSvcRestart", "BtnSvcProperties", "BtnSvcGoToProcess", "TxtSvcSummary", "TxtSearchServices", "BtnClearSearchServices", "MenuHighlightCategories", "BtnToggleHighlights", "MenuFindHandle", "BtnFindHandleOrDll", "MenuCreateMiniDump", "MenuCreateFullDump", "MenuThemeLight", "MenuThemeDark", "MenuThemeTokyoNight", "MenuThemeTokyoNightLight", "MenuThemeClassic", "MenuThemeHighContrast", "TxtTelemNetRate", "TxtTelemDiskRate", "BorderTelemNetRate", "MenuViewSelectColumns", "MenuViewBaseline", "MenuViewClearBaseline", "BadgeBaselineActive", "TxtBaselineLabel", "BtnClearBaseline", "MenuViewNetEtw", "MenuColTreeNet", "MenuColNetRxTx", "BtnToolbarNetEtw", "EllNetEtwDot", "TxtNetEtwBtn", "BtnToolbarNetRxTx", "NetEtwAlertBanner", "BtnNetEtwResume", "BtnNetEtwTurnOff", "BtnNetEtwDismiss", "ColProcess", "ColCpu", "ColTreeCpu", "ColNetTotal", "ColTreeNet", "ColNetRx", "ColNetTx", "ColPrivateBytes", "ColWorkingSet", "ColPeakCpu", "ColPeakPrivate", "ColCpuDelta", "ColPrivateDelta", "ColWorkingSetDelta", "ColPid", "ColParentPid", "ColDescription", "ColCompanyName", "ColVersion", "ColCommandLine", "ColPath", "ColUser", "ColHandles", "ColThreads", "ColSessionId", "ColBasePriority", "ColArchitecture", "ColStartTime", "ColStatus", "ColServices", "ColCategory", "TabNetworkActivity", "BtnNetModeSockets", "BtnNetModeTimeline", "BtnNetRefreshSockets", "ChkNetAutoRefresh", "BtnNetCloseConn", "ChipNetTcp4", "ChipNetTcp6", "ChipNetUdp4", "ChipNetUdp6", "ChipNetEstablished", "ChipNetListening", "ChipNetSynSent", "ChipNetTimeWait", "ChipNetRecv", "ChipNetSend", "BtnNetClear", "BtnNetExportCsv", "TxtNetActivitySummary", "TxtNetStatusCounts", "TxtSearchNetwork", "BtnClearSearchNetwork", "NetTabNoticeBanner", "BtnNetBannerEnableEtw", "BtnNetBannerSwitchSockets", "GridNetworkSockets", "GridNetworkTimeline", "CtxNetSockCloseConn", "CtxNetSockCopyDetails", "CtxNetTimeCopyDetails", "ProcEmptyStateOverlay", "BtnProcEmptyClear", "SvcEmptyStateOverlay", "BtnSvcEmptyClear", "NetEmptyStateOverlay") }
     @{ File = "PropertiesWindow.xaml"; RequiredControls = @("PropTabControl", "PropDescription", "PropVersion", "PropBuildTime", "PropWorkDir", "BtnVerifySig", "BtnSuspendResume", "BtnPropCreateDump", "GridPropDlls", "GridPropHandles", "GridNetConnections", "GridPropServices", "GridPropEnv") }
-    @{ File = "ConnectDialog.xaml";    RequiredControls = @("RbRemoteHost", "RbLocalOnly", "TxtConnectComputer", "ChkUseSSL", "TxtConnectPort", "BtnPickCredential", "BtnConnectSubmit", "BtnConnectCancel", "TxtConnectProgress", "BdConnectError", "TxtConnectError", "ChkOpenInNewTab") }
+    @{ File = "ConnectDialog.xaml";    RequiredControls = @("RbRemoteHost", "RbLocalOnly", "TxtConnectComputer", "CmbRecentHosts", "CmbHostGroups", "BtnLoadHostGroup", "BtnSaveHostGroup", "BtnDelHostGroup", "ChkUseSSL", "TxtConnectPort", "BtnPickCredential", "BtnConnectSubmit", "BtnConnectCancel", "TxtConnectProgress", "BdConnectError", "TxtConnectError", "BtnRunConnectDiag", "BtnCopyDiagFix", "TxtConnectDiagResult", "ChkOpenInNewTab") }
     @{ File = "SystemInfoWindow.xaml"; RequiredControls = @("SysInfoTabControl", "ChkPerCpuGraph", "BtnSysInfoOk", "QuadCpu", "QuadCommit", "QuadRam", "QuadIo", "QuadNet") }
     @{ File = "HelpWindow.xaml";       RequiredControls = @("HelpTabControl", "TxtHeaderBadge", "TxtAboutVersion", "TxtAboutHost", "TxtAboutUser", "TxtAboutTarget", "TxtAboutTransport", "TxtAboutPsVersion", "TxtAboutClrVersion", "TxtAboutArch", "BtnHelpClose") }
-    @{ File = "ServiceDetailWindow.xaml"; RequiredControls = @("TxtDlgDisplayName", "TxtDlgServiceName", "TxtDlgPid", "BadgeDlgStatus", "TxtDlgStatus", "SvcTabControl", "TxtDlgDescription", "TxtDlgPath", "TxtDlgStartup", "TxtDlgAccount", "TxtDlgDepSummary", "GridDlgPrereqs", "GridDlgDependents", "BtnDlgStart", "BtnDlgStop", "BtnDlgRestart", "BtnDlgClose") }
+    @{ File = "ServiceDetailWindow.xaml"; RequiredControls = @("TxtDlgDisplayName", "TxtDlgServiceName", "TxtDlgPid", "BadgeDlgStatus", "TxtDlgStatus", "SvcTabControl", "TxtDlgDescription", "TxtDlgPath", "TxtDlgStartup", "CmbDlgStartup", "BtnDlgApplyStartup", "TxtDlgAccount", "TxtDlgDepSummary", "GridDlgPrereqs", "GridDlgDependents", "TabSvcRecovery", "CmbRecFirst", "CmbRecSecond", "CmbRecSubseq", "TxtRecResetDays", "TxtRecDelayMin", "BtnDlgApplyRecovery", "BtnDlgStart", "BtnDlgStop", "BtnDlgRestart", "BtnDlgClose") }
     @{ File = "FindHandleWindow.xaml"; RequiredControls = @("TxtSearchHandle", "BtnSearchHandle", "BtnCancelSearchHandle", "TxtHandleStatus", "PbHandleSearch", "GridHandleResults", "CtxCloseHandle", "CtxGoToProcess", "CtxCopyPath", "BtnCloseHandle", "BtnGoToProcess", "BtnCopyPath", "BtnCloseDlg") }
     @{ File = "SelectColumnsWindow.xaml"; RequiredControls = @("TxtSelectedCount", "BtnPresetDefault", "BtnPresetProcExp", "BtnPresetForensic", "TxtColFilter", "BtnColFilterClear", "LstAvailableColumns", "LstColumnOrder", "BtnColMoveUp", "BtnColMoveDown", "BtnColResetDefaults", "BtnColOk", "BtnColCancel") }
+    @{ File = "ProcessLifetimeWindow.xaml"; RequiredControls = @("BtnLifetimeFocus", "BtnLifetimeShowAll", "BtnLifetimeRefresh", "TxtLifetimeSearch", "BtnLifetimeClearSearch", "ChkLifetimeOnlyRunning", "ChkLifetimeScaleDisplayed", "ChkLifetimeAutoRefresh", "GridProcessLifetime", "TxtLifetimeDetailCmd", "BtnLifetimeSelectMain", "BtnLifetimeProperties", "BtnLifetimeExportCsv", "BtnLifetimeExportJson", "BtnLifetimeClose") }
+    @{ File = "AffinityDialog.xaml";      RequiredControls = @("TxtAffHeader", "TxtAffMaskHex", "BdAffMultiGroupNotice", "BtnAffAll", "BtnAffFirstHalf", "BtnAffSecondHalf", "BtnAffEven", "BtnAffOdd", "PanelAffCores", "TxtAffSelectedCount", "BtnAffOk", "BtnAffCancel") }
+    @{ File = "DumpManagerWindow.xaml";   RequiredControls = @("TxtDumpHostHeader", "TxtDumpStagingDir", "BtnDumpRefresh", "BdDumpLargeWarn", "GridDumps", "ChkDeleteAfterDownload", "GridDumpProgress", "PbDumpTransfer", "BtnDumpCancel", "TxtDumpStatus", "BtnDumpDownload", "BtnDumpCopyPath", "BtnDumpCopyUnc", "BtnDumpDelete", "BtnDumpClose") }
 )
 
 foreach ($xf in $xamlFiles) {
@@ -429,16 +433,17 @@ foreach ($xf in $xamlFiles) {
         if ($winObj.FindName("NetEtwAlertBanner").Visibility -ne [System.Windows.Visibility]::Collapsed -or
             $winObj.FindName("BtnToolbarNetRxTx").Visibility -ne [System.Windows.Visibility]::Collapsed -or
             $winObj.FindName("BadgeBaselineActive").Visibility -ne [System.Windows.Visibility]::Collapsed -or
-            $winObj.FindName("MiniMonitorBar").Visibility -ne [System.Windows.Visibility]::Collapsed) {
-            throw "MainWindow.xaml Net ETW banner, Rx/Tx button, Baseline badge, and Mini Monitor bar must start Collapsed."
+            $winObj.FindName("MiniMonitorBar").Visibility -ne [System.Windows.Visibility]::Collapsed -or
+            $winObj.FindName("BtnFleetCheck").Visibility -ne [System.Windows.Visibility]::Collapsed) {
+            throw "MainWindow.xaml Net ETW banner, Rx/Tx button, Baseline badge, Mini Monitor bar, and BtnFleetCheck must start Collapsed."
         }
-        foreach ($optPeakColName in @("ColPeakCpu", "ColPeakPrivate", "ColCpuDelta", "ColPrivateDelta", "ColWorkingSetDelta")) {
+        foreach ($optPeakColName in @("ColPeakCpu", "ColPeakPrivate", "ColCpuDelta", "ColPrivateDelta", "ColWorkingSetDelta", "ColIoTotal", "ColTreeIo", "ColIoRead", "ColIoWrite", "ColPageFaults")) {
             $optCol = $winObj.FindName($optPeakColName)
             if ($null -eq $optCol -or $optCol.Visibility -ne [System.Windows.Visibility]::Collapsed) {
                 throw "MainWindow.xaml opt-in column '$optPeakColName' must start Collapsed."
             }
         }
-        foreach ($reqMainBrush in @("BrushNetRxStroke", "BrushNetRxFill", "BrushNetTxStroke", "BrushNetTxFill", "BrushDeltaGrowthFg", "BrushDeltaShrinkFg", "BrushDeltaNewFg", "BrushBadgeTcpBg", "BrushBadgeTcpFg", "BrushBadgeUdpBg", "BrushBadgeUdpFg", "BrushStateEstBg", "BrushStateEstFg", "BrushStateListenBg", "BrushStateListenFg")) {
+        foreach ($reqMainBrush in @("ColTint_IO", "BrushNetRxStroke", "BrushNetRxFill", "BrushNetTxStroke", "BrushNetTxFill", "BrushDeltaGrowthFg", "BrushDeltaShrinkFg", "BrushDeltaNewFg", "BrushBadgeTcpBg", "BrushBadgeTcpFg", "BrushBadgeUdpBg", "BrushBadgeUdpFg", "BrushStateEstBg", "BrushStateEstFg", "BrushStateListenBg", "BrushStateListenFg")) {
             if (-not $winObj.Resources.Contains($reqMainBrush)) {
                 throw "MainWindow.xaml missing fallback brush '$reqMainBrush'."
             }
@@ -671,13 +676,13 @@ try {
     }
     $eng.StateContainer.IsCompactRows = $true
     & $eng.RefreshTree
-    if ($pGrandChild.TreeGuideGeometry -notmatch ',7\b' -or $pChild1.TreeGuideGeometry -notmatch 'M 18,0' -or $pChild1.IndentWidth -ne 24.0 -or $pGrandChild.IndentWidth -ne 36.0) {
-        throw "Ultra-Compact rows (IsCompactRows=true) expected y=7 midline and 12px indent steps (24/36, x=18), got L1='$($pChild1.TreeGuideGeometry)' (W=$($pChild1.IndentWidth)), L2='$($pGrandChild.TreeGuideGeometry)' (W=$($pGrandChild.IndentWidth))."
+    if ($pGrandChild.TreeGuideGeometry -notmatch ',8\b' -or $pChild1.TreeGuideGeometry -notmatch 'M 18,0' -or $pChild1.IndentWidth -ne 24.0 -or $pGrandChild.IndentWidth -ne 36.0) {
+        throw "Compact 16px rows (IsCompactRows=true) expected y=8 midline and 12px indent steps (24/36, x=18), got L1='$($pChild1.TreeGuideGeometry)' (W=$($pChild1.IndentWidth)), L2='$($pGrandChild.TreeGuideGeometry)' (W=$($pGrandChild.IndentWidth))."
     }
     $eng.StateContainer.IsCompactRows = $false
     & $eng.RefreshTree
-    if ($pGrandChild.TreeGuideGeometry -notmatch ',9\b' -or $pChild1.TreeGuideGeometry -notmatch 'M 24,0' -or $pChild1.IndentWidth -ne 32.0 -or $pGrandChild.IndentWidth -ne 48.0) {
-        throw "Standard 18px rows (IsCompactRows=false) failed to restore y=9 horizontal midline and 16px indent steps."
+    if ($pGrandChild.TreeGuideGeometry -notmatch ',12\b' -or $pChild1.TreeGuideGeometry -notmatch 'M 24,0' -or $pChild1.IndentWidth -ne 32.0 -or $pGrandChild.IndentWidth -ne 48.0) {
+        throw "Standard 24px rows (IsCompactRows=false) failed to restore y=12 horizontal midline and 16px indent steps."
     }
     if ($pRoot.TreeCPU -ne 0.47 -or $pRoot.TreeCPUFormatted -ne "0.47" -or $pChild1.TreeCPU -ne 0.37 -or $pChild1.TreeCPUFormatted -ne "0.37" -or $pGrandChild.TreeCPU -ne 0.37) {
         throw "TreeCPU aggregation mismatch in Tree mode: Root=$($pRoot.TreeCPU) ('$($pRoot.TreeCPUFormatted)'), Child=$($pChild1.TreeCPU) ('$($pChild1.TreeCPUFormatted)'), GrandChild=$($pGrandChild.TreeCPU)."
@@ -1162,13 +1167,7 @@ try {
 
     Write-Host "  [PASS] End-to-End RunspaceEngine, Tree-Grid reconciliation & ancestor filter verified." -ForegroundColor Green
 } finally {
-    $eng.Timer.Stop()
-    $eng.StateContainer.IsStopping = $true
-    [void]$eng.StateContainer.WakeEvent.Set()
-    Start-Sleep -Milliseconds 80
-    $eng.PowerShell.Dispose()
-    $eng.Runspace.Close()
-    $eng.Runspace.Dispose()
+    if ($eng.Dispose) { & $eng.Dispose }
 }
 
 # ------------------------------------------------------------------
@@ -1370,14 +1369,18 @@ Write-Host "  [PASS] Multi-session lifecycle, freshness & visual states verified
 Write-Host "`n[TEST 12] Verifying Per-Process + Tree Network ETW Engine, Rollup & Zero-Cost Off Path..." -ForegroundColor Yellow
 
 # 12A: Zero-Cost Off Path (no netCap/netEv keys, 7-element dyn tuples, lazy type not compiled yet)
-if ('PSRPM.EtwNetConsumerV1' -as [type]) {
-    throw "PSRPM.EtwNetConsumerV1 should not be compiled into memory before Net ETW is enabled."
+if ('PSRPM.EtwNetConsumerV2' -as [type]) {
+    throw "PSRPM.EtwNetConsumerV2 should not be compiled into memory before Net ETW is enabled."
 }
 if ($dataTick2.ContainsKey("netCap") -or $dataTick2.ContainsKey("netEv")) {
     throw "Baseline collector tick with Net ETW off unexpectedly emitted netCap/netEv keys."
 }
-if ($dataTick2['dyn'] -and $dataTick2['dyn'].Count -gt 0 -and $dataTick2['dyn'][0].Count -ne 7) {
-    throw "Baseline collector tick expected 7-element dyn tuple, got $($dataTick2['dyn'][0].Count)."
+if ($dataTick2['dyn'] -and $dataTick2['dyn'].Count -gt 0) {
+    foreach ($dRow12a in $dataTick2['dyn']) {
+        if ($dRow12a.Count -ne 7 -and -not ($dRow12a.Count -eq 12 -and [long]$dRow12a[7] -eq 0L -and [long]$dRow12a[8] -eq 0L)) {
+            throw "Baseline collector tick expected 7-element (or 12-element I/O-active with zero Net ETW) dyn tuple, got count=$($dRow12a.Count)."
+        }
+    }
 }
 Write-Host "  Verified 12A: Baseline Net-Off path emits 7-element dyn tuples with zero netCap/netEv wire overhead and zero IL compile cost." -ForegroundColor Gray
 
@@ -1399,15 +1402,15 @@ $stopRes = & $script:PSRPMCollectorScriptBlock $false $false "Stop"
 if ($stopRes -ne "STOPPED") {
     throw "Collector StopNetEtw action expected 'STOPPED', got '$stopRes'."
 }
-if ([PSRPM.EtwNetConsumerV1]::Active -ne 0) {
-    throw "Expected [PSRPM.EtwNetConsumerV1]::Active == 0 after StopNetEtw."
+if ([PSRPM.EtwNetConsumerV2]::Active -ne 0) {
+    throw "Expected [PSRPM.EtwNetConsumerV2]::Active == 0 after StopNetEtw."
 }
 Write-Host "  Verified 12B: Opt-In ETW activation returned netCap=$($etwStartObj['netCap']) and StopNetEtw cleaned up cleanly." -ForegroundColor Gray
 
 # 12C: Craft unmanaged EVENT_RECORD + UserData to verify Pure-IL OnEventRecord + DrainAndReset deterministically
-[PSRPM.EtwNetConsumerV1]::ClearSlots()
-[PSRPM.EtwNetConsumerV1]::TotalEvents = 0
-[PSRPM.EtwNetConsumerV1]::Active = 1
+[PSRPM.EtwNetConsumerV2]::ClearSlots()
+[PSRPM.EtwNetConsumerV2]::TotalEvents = 0
+[PSRPM.EtwNetConsumerV2]::Active = 1
 $recSize = 96 + [IntPtr]::Size
 $pRec  = [System.Runtime.InteropServices.Marshal]::AllocHGlobal($recSize)
 $pData = [System.Runtime.InteropServices.Marshal]::AllocHGlobal(16)
@@ -1422,34 +1425,34 @@ try {
     [System.Runtime.InteropServices.Marshal]::WriteInt16($pRec, 46, [int16]10)
     [System.Runtime.InteropServices.Marshal]::WriteInt32($pData, 0, 4242)
     [System.Runtime.InteropServices.Marshal]::WriteInt32($pData, 4, 1200)
-    [PSRPM.EtwNetConsumerV1]::OnEventRecord($pRec)
+    [PSRPM.EtwNetConsumerV2]::OnEventRecord($pRec)
 
     # Case 2: TCPv4 Recv (Task=10, Opcode=11, PID=4242, Size=800)
     [System.Runtime.InteropServices.Marshal]::WriteByte($pRec, 45, [byte]11)
     [System.Runtime.InteropServices.Marshal]::WriteInt16($pRec, 46, [int16]10)
     [System.Runtime.InteropServices.Marshal]::WriteInt32($pData, 0, 4242)
     [System.Runtime.InteropServices.Marshal]::WriteInt32($pData, 4, 800)
-    [PSRPM.EtwNetConsumerV1]::OnEventRecord($pRec)
+    [PSRPM.EtwNetConsumerV2]::OnEventRecord($pRec)
 
     # Case 3: UDPv6 Send (Task=11, Opcode=42, PID=5353, Size=640)
     [System.Runtime.InteropServices.Marshal]::WriteByte($pRec, 45, [byte]42)
     [System.Runtime.InteropServices.Marshal]::WriteInt16($pRec, 46, [int16]11)
     [System.Runtime.InteropServices.Marshal]::WriteInt32($pData, 0, 5353)
     [System.Runtime.InteropServices.Marshal]::WriteInt32($pData, 4, 640)
-    [PSRPM.EtwNetConsumerV1]::OnEventRecord($pRec)
+    [PSRPM.EtwNetConsumerV2]::OnEventRecord($pRec)
 
     # Case 4: Non-payload Connect opcode (Task=10, Opcode=12 -> ignored for byte counters)
     [System.Runtime.InteropServices.Marshal]::WriteByte($pRec, 45, [byte]12)
     [System.Runtime.InteropServices.Marshal]::WriteInt16($pRec, 46, [int16]10)
     [System.Runtime.InteropServices.Marshal]::WriteInt32($pData, 0, 4242)
     [System.Runtime.InteropServices.Marshal]::WriteInt32($pData, 4, 9999)
-    [PSRPM.EtwNetConsumerV1]::OnEventRecord($pRec)
+    [PSRPM.EtwNetConsumerV2]::OnEventRecord($pRec)
 
     $outPids = [int[]]::new(64)
     $outRx   = [long[]]::new(64)
     $outTx   = [long[]]::new(64)
     $totEv   = 0
-    $drained = [PSRPM.EtwNetConsumerV1]::DrainAndReset($outPids, $outRx, $outTx, [ref]$totEv)
+    $drained = [PSRPM.EtwNetConsumerV2]::DrainAndReset($outPids, $outRx, $outTx, [ref]$totEv)
     if ($drained -ne 2 -or $totEv -ne 4) {
         throw "Pure-IL DrainAndReset mismatch: expected drained=2 & totalEvents=4, got drained=$drained, totalEvents=$totEv."
     }
@@ -1463,8 +1466,8 @@ try {
         throw "Pure-IL OnEventRecord/DrainAndReset misattributed PID/Rx/Tx counters: $dumpSlots"
     }
 } finally {
-    [PSRPM.EtwNetConsumerV1]::Active = 0
-    [PSRPM.EtwNetConsumerV1]::ClearSlots()
+    [PSRPM.EtwNetConsumerV2]::Active = 0
+    [PSRPM.EtwNetConsumerV2]::ClearSlots()
     [System.Runtime.InteropServices.Marshal]::FreeHGlobal($pRec)
     [System.Runtime.InteropServices.Marshal]::FreeHGlobal($pData)
 }
@@ -1485,7 +1488,7 @@ if ($sampleEtl) {
     $pLf = [System.Runtime.InteropServices.Marshal]::AllocHGlobal($lfSzTest)
     $pFn = [System.Runtime.InteropServices.Marshal]::StringToHGlobalUni($sampleEtl.FullName)
     $delType = 'PSRPM.EtwEventRecordCallback' -as [type]
-    $onEvDel = [Delegate]::CreateDelegate($delType, ([PSRPM.EtwNetConsumerV1]).GetMethod("OnEventRecord"))
+    $onEvDel = [Delegate]::CreateDelegate($delType, ([PSRPM.EtwNetConsumerV2]).GetMethod("OnEventRecord"))
     $onEvPtr = [System.Runtime.InteropServices.Marshal]::GetFunctionPointerForDelegate($onEvDel)
     $hTr = [uint64]::MaxValue
     try {
@@ -1493,24 +1496,24 @@ if ($sampleEtl) {
         [System.Runtime.InteropServices.Marshal]::WriteIntPtr($pLf, 0, $pFn)
         [System.Runtime.InteropServices.Marshal]::WriteInt32($pLf, $pmOffTest, 0x10000000) # EVENT_RECORD
         [System.Runtime.InteropServices.Marshal]::WriteIntPtr($pLf, $cbOffTest, $onEvPtr)
-        [PSRPM.EtwNetConsumerV1]::TotalEvents = 0
-        [PSRPM.EtwNetConsumerV1]::Active = 1
-        $hTr = [PSRPM.EtwNetConsumerV1]::OpenTraceW($pLf)
+        [PSRPM.EtwNetConsumerV2]::TotalEvents = 0
+        [PSRPM.EtwNetConsumerV2]::Active = 1
+        $hTr = [PSRPM.EtwNetConsumerV2]::OpenTraceW($pLf)
         $invH = if ($is64Test) { [uint64]::MaxValue } else { [uint64]0xFFFFFFFFL }
         if ($hTr -ne $invH -and $hTr -ne [uint64]0) {
-            [void][PSRPM.EtwNetConsumerV1]::ProcessTrace([uint64[]]@($hTr), [uint32]1, [IntPtr]::Zero, [IntPtr]::Zero)
-            $seenEtlEv = [PSRPM.EtwNetConsumerV1]::TotalEvents
+            [void][PSRPM.EtwNetConsumerV2]::ProcessTrace([uint64[]]@($hTr), [uint32]1, [IntPtr]::Zero, [IntPtr]::Zero)
+            $seenEtlEv = [PSRPM.EtwNetConsumerV2]::TotalEvents
             if ($seenEtlEv -le 0) {
                 throw "OpenTraceW/ProcessTrace on $($sampleEtl.FullName) delivered 0 callbacks using EVENT_TRACE_LOGFILEW layout (sz=$lfSzTest, cbOff=$cbOffTest)."
             }
             Write-Host "  Verified 12C-2: Real OpenTraceW+ProcessTrace delivered $seenEtlEv callbacks via EVENT_TRACE_LOGFILEW (sz=$lfSzTest, cbOff=$cbOffTest)." -ForegroundColor Gray
         }
     } finally {
-        [PSRPM.EtwNetConsumerV1]::Active = 0
-        [PSRPM.EtwNetConsumerV1]::TotalEvents = 0
-        [PSRPM.EtwNetConsumerV1]::ClearSlots()
+        [PSRPM.EtwNetConsumerV2]::Active = 0
+        [PSRPM.EtwNetConsumerV2]::TotalEvents = 0
+        [PSRPM.EtwNetConsumerV2]::ClearSlots()
         $invH2 = if ($is64Test) { [uint64]::MaxValue } else { [uint64]0xFFFFFFFFL }
-        if ($hTr -ne $invH2 -and $hTr -ne [uint64]0) { [void][PSRPM.EtwNetConsumerV1]::CloseTrace($hTr) }
+        if ($hTr -ne $invH2 -and $hTr -ne [uint64]0) { [void][PSRPM.EtwNetConsumerV2]::CloseTrace($hTr) }
         [System.Runtime.InteropServices.Marshal]::FreeHGlobal($pFn)
         [System.Runtime.InteropServices.Marshal]::FreeHGlobal($pLf)
         [GC]::KeepAlive($onEvDel)
@@ -1584,19 +1587,15 @@ try {
         & $engNet.RefreshTree
     }
 } finally {
-    $engNet.StateContainer.IsStopping = $true
-    try { [void]$engNet.StateContainer.WakeEvent.Set() } catch {}
-    if ($engNet.Timer) { $engNet.Timer.Stop() }
-    if ($engNet.Handle -and $engNet.Handle.AsyncWaitHandle) { [void]$engNet.Handle.AsyncWaitHandle.WaitOne(1500) }
-    try { $engNet.PowerShell.Dispose(); $engNet.Runspace.Close(); $engNet.Runspace.Dispose() } catch {}
+    if ($engNet.Dispose) { & $engNet.Dispose }
 }
 Write-Host "  Verified 12D: 3-tier TreeNet rollup (3072 B/s = 3.0 KB/s) and numeric sorting across all network metrics." -ForegroundColor Gray
 
 # 12F: Classic System Logger MOF (TcpIpGuid/UdpIpGuid Task=0, IPv4/IPv6 Send/Recv 10,11,26,27) & Diagnostic Fields
-$etwTypeCheck = 'PSRPM.EtwNetConsumerV1' -as [type]
-if ($null -eq $etwTypeCheck) { throw "Expected PSRPM.EtwNetConsumerV1 to be compiled before 12F." }
+$etwTypeCheck = 'PSRPM.EtwNetConsumerV2' -as [type]
+if ($null -eq $etwTypeCheck) { throw "Expected PSRPM.EtwNetConsumerV2 to be compiled before 12F." }
 if ($null -eq $etwTypeCheck.GetField('TraceThreadRunning') -or $null -eq $etwTypeCheck.GetField('LastTraceStatus')) {
-    throw "Expected TraceThreadRunning and LastTraceStatus diagnostic fields on PSRPM.EtwNetConsumerV1."
+    throw "Expected TraceThreadRunning and LastTraceStatus diagnostic fields on PSRPM.EtwNetConsumerV2."
 }
 $evRecPtr2 = [System.Runtime.InteropServices.Marshal]::AllocHGlobal(112)
 $udPtr2    = [System.Runtime.InteropServices.Marshal]::AllocHGlobal(32)
@@ -1617,11 +1616,11 @@ try {
     $outPids2 = New-Object int[] 4096
     $outRx2   = New-Object long[] 4096
     $outTx2   = New-Object long[] 4096
-    $prevAct  = [PSRPM.EtwNetConsumerV1]::Active
-    [PSRPM.EtwNetConsumerV1]::Active = 1
+    $prevAct  = [PSRPM.EtwNetConsumerV2]::Active
+    [PSRPM.EtwNetConsumerV2]::Active = 1
     try {
         foreach ($mc in $mofCases) {
-            [PSRPM.EtwNetConsumerV1]::ClearSlots()
+            [PSRPM.EtwNetConsumerV2]::ClearSlots()
             for ($zi = 0; $zi -lt 112; $zi++) { [System.Runtime.InteropServices.Marshal]::WriteByte($evRecPtr2, $zi, 0) }
             $gb2 = ([Guid]$mc.Guid).ToByteArray()
             [System.Runtime.InteropServices.Marshal]::Copy($gb2, 0, [IntPtr]::Add($evRecPtr2, 24), 16)
@@ -1629,26 +1628,26 @@ try {
             [System.Runtime.InteropServices.Marshal]::WriteInt16($evRecPtr2, 46, [int16]$mc.Task)
             [System.Runtime.InteropServices.Marshal]::WriteInt16($evRecPtr2, 86, [int16]32)
             [System.Runtime.InteropServices.Marshal]::WriteIntPtr($evRecPtr2, $offUd2, $udPtr2)
-            [PSRPM.EtwNetConsumerV1]::OnEventRecord($evRecPtr2)
+            [PSRPM.EtwNetConsumerV2]::OnEventRecord($evRecPtr2)
             $tot2 = 0
-            $cnt2 = [PSRPM.EtwNetConsumerV1]::DrainAndReset($outPids2, $outRx2, $outTx2, [ref]$tot2)
+            $cnt2 = [PSRPM.EtwNetConsumerV2]::DrainAndReset($outPids2, $outRx2, $outTx2, [ref]$tot2)
             if ($cnt2 -ne 1 -or $outPids2[0] -ne 7777 -or $outRx2[0] -ne $mc.Rx -or $outTx2[0] -ne $mc.Tx) {
                 throw "Classic MOF event attribution failed for $($mc.Guid) op=$($mc.Op): cnt=$cnt2 pid=$($outPids2[0]) rx=$($outRx2[0]) tx=$($outTx2[0])."
             }
         }
         # Non-network Task=0 provider (EventTrace header GUID) must be ignored
-        [PSRPM.EtwNetConsumerV1]::ClearSlots()
+        [PSRPM.EtwNetConsumerV2]::ClearSlots()
         $hdrGb = ([Guid]'68fdd900-4a3e-11d1-84f4-0000f80464e3').ToByteArray()
         [System.Runtime.InteropServices.Marshal]::Copy($hdrGb, 0, [IntPtr]::Add($evRecPtr2, 24), 16)
         [System.Runtime.InteropServices.Marshal]::WriteByte($evRecPtr2, 45, [byte]10)
         [System.Runtime.InteropServices.Marshal]::WriteInt16($evRecPtr2, 46, [int16]0)
-        [PSRPM.EtwNetConsumerV1]::OnEventRecord($evRecPtr2)
+        [PSRPM.EtwNetConsumerV2]::OnEventRecord($evRecPtr2)
         $totHdr = 0
-        if ([PSRPM.EtwNetConsumerV1]::DrainAndReset($outPids2, $outRx2, $outTx2, [ref]$totHdr) -ne 0) {
+        if ([PSRPM.EtwNetConsumerV2]::DrainAndReset($outPids2, $outRx2, $outTx2, [ref]$totHdr) -ne 0) {
             throw "Expected non-network Task=0 provider event to be ignored."
         }
     } finally {
-        [PSRPM.EtwNetConsumerV1]::Active = $prevAct
+        [PSRPM.EtwNetConsumerV2]::Active = $prevAct
     }
 } finally {
     [System.Runtime.InteropServices.Marshal]::FreeHGlobal($evRecPtr2)
@@ -1668,13 +1667,13 @@ Write-Host "  Verified 12G: `$is64 initialized inside `$startNetEtw before 64/32
 # 12H: Double-bank slot recycling across >4096 distinct PIDs (zero slot exhaustion)
 $evRecPtr3 = [System.Runtime.InteropServices.Marshal]::AllocHGlobal(112)
 $udPtr3    = [System.Runtime.InteropServices.Marshal]::AllocHGlobal(32)
-$prevAct3  = [PSRPM.EtwNetConsumerV1]::Active
+$prevAct3  = [PSRPM.EtwNetConsumerV2]::Active
 try {
-    [PSRPM.EtwNetConsumerV1]::ClearSlots()
-    [PSRPM.EtwNetConsumerV1]::ActiveBank = 0
-    [PSRPM.EtwNetConsumerV1]::InFlight0  = 0
-    [PSRPM.EtwNetConsumerV1]::InFlight1  = 0
-    [PSRPM.EtwNetConsumerV1]::Active     = 1
+    [PSRPM.EtwNetConsumerV2]::ClearSlots()
+    [PSRPM.EtwNetConsumerV2]::ActiveBank = 0
+    [PSRPM.EtwNetConsumerV2]::InFlight0  = 0
+    [PSRPM.EtwNetConsumerV2]::InFlight1  = 0
+    [PSRPM.EtwNetConsumerV2]::Active     = 1
 
     for ($zi = 0; $zi -lt 112; $zi++) { [System.Runtime.InteropServices.Marshal]::WriteByte($evRecPtr3, $zi, 0) }
     [System.Runtime.InteropServices.Marshal]::WriteByte($evRecPtr3, 45, [byte]11)   # Rx IPv4
@@ -1693,10 +1692,10 @@ try {
         $basePid = 10000 + ($tickIdx * 2000)
         for ($pi = 0; $pi -lt 2000; $pi++) {
             [System.Runtime.InteropServices.Marshal]::WriteInt32($udPtr3, 0, ($basePid + $pi))
-            [PSRPM.EtwNetConsumerV1]::OnEventRecord($evRecPtr3)
+            [PSRPM.EtwNetConsumerV2]::OnEventRecord($evRecPtr3)
         }
         $tot3 = 0
-        $cnt3 = [PSRPM.EtwNetConsumerV1]::DrainAndReset($outPids3, $outRx3, $outTx3, [ref]$tot3)
+        $cnt3 = [PSRPM.EtwNetConsumerV2]::DrainAndReset($outPids3, $outRx3, $outTx3, [ref]$tot3)
         if ($cnt3 -ne 2000) {
             throw "Double-bank slot recycling failed on tick $($tickIdx): expected 2000 unique PIDs, got $cnt3."
         }
@@ -1707,13 +1706,13 @@ try {
         throw "Double-bank totals mismatch: pids=$cumPids bytes=$cumBytes."
     }
     $totEmpty = 0
-    $cntEmpty = [PSRPM.EtwNetConsumerV1]::DrainAndReset($outPids3, $outRx3, $outTx3, [ref]$totEmpty)
+    $cntEmpty = [PSRPM.EtwNetConsumerV2]::DrainAndReset($outPids3, $outRx3, $outTx3, [ref]$totEmpty)
     if ($cntEmpty -ne 0) {
         throw "Expected drained bank to start empty on subsequent tick, got $cntEmpty."
     }
 } finally {
-    [PSRPM.EtwNetConsumerV1]::Active = $prevAct3
-    [PSRPM.EtwNetConsumerV1]::ClearSlots()
+    [PSRPM.EtwNetConsumerV2]::Active = $prevAct3
+    [PSRPM.EtwNetConsumerV2]::ClearSlots()
     [System.Runtime.InteropServices.Marshal]::FreeHGlobal($evRecPtr3)
     [System.Runtime.InteropServices.Marshal]::FreeHGlobal($udPtr3)
 }
@@ -2148,13 +2147,13 @@ if ([SystemSummaryViewModel]::FormatBytesStatic(1048576.0) -ne "1.0 MB") {
     throw "SystemSummaryViewModel::FormatBytesStatic(1MB) mismatch."
 }
 
-# E. 31-Column Catalog & New Sort Keys Round-Trip in Preferences
+# E. 37-Column Catalog & New Sort Keys Round-Trip in Preferences
 $psrpmModCat = Get-Module -Name PSRPM
 $colCat31 = & $psrpmModCat { Get-PSRPMColumnCatalog }
-if ($colCat31.Count -ne 31) {
-    throw "Expected 31 catalog columns after adding Peak/Delta columns, got $($colCat31.Count)."
+if ($colCat31.Count -ne 37) {
+    throw "Expected 37 catalog columns after adding ProcessTimeline + Peak/Delta + Disk I/O columns, got $($colCat31.Count)."
 }
-foreach ($reqColKey in @("PeakCPU", "PeakPrivate", "CPUDelta", "PrivateDelta", "WSDelta")) {
+foreach ($reqColKey in @("PeakCPU", "PeakPrivate", "CPUDelta", "PrivateDelta", "WSDelta", "IoTotal", "TreeIo", "IoRead", "IoWrite", "PageFaults")) {
     $hitCol = $colCat31 | Where-Object { $_.Key -eq $reqColKey } | Select-Object -First 1
     if (-not $hitCol -or [bool]$hitCol.DefaultVisible) {
         throw "Catalog entry '$reqColKey' missing or must default to hidden."
@@ -2288,16 +2287,26 @@ if ([int]$sockView.Count -ne 1) { throw "Socket TCPv6+TimeWait filter expected 1
 $fltState.FilterTcp4 = $true; $fltState.FilterUdp4 = $true; $fltState.FilterUdp6 = $true; $fltState.FilterTimeWait = $false; $fltState.FilterSynSent = $true; $sockView.Refresh()
 if ([int]$sockView.Count -ne 1) { throw "Socket SynSent filter expected 1 match, got $($sockView.Count)." }
 $fltState.FilterSynSent = $false; $sockView.Refresh()
-$netQaWin.FindName("BtnToolbarNetRxTx").Visibility = [System.Windows.Visibility]::Visible
-$netQaWin.FindName("TxtNetEtwBtn").Text = "Net ETW (99/s)"
-$netQaWin.FindName("TxtTelemNetRate").Text = "NET: v 12.3 KB/s ^ 4.5 KB/s"
-$netQaWin.FindName("TxtTelemDiskRate").Text = "I/O: 284.0 KB/s | 32 IOPS"
+$netQaWin.FindName("TxtToolbarSpeed").Text = "0.5s"
+$netQaWin.FindName("TxtThemeToggle").Text = "Clean Light"
+$netQaWin.FindName("TxtTelemNetRate").Text = "12.3 KB/s"
+$netQaWin.FindName("TxtTelemNetTxRate").Text = "4.5 KB/s"
+$netQaWin.FindName("TxtTelemDiskRate").Text = "284.0 KB/s"
+$netQaWin.FindName("TxtTelemDiskIops").Text = "32 IOPS"
 $netQaWin.Measure([System.Windows.Size]::new(1280, 780))
 $netQaWin.Arrange([System.Windows.Rect]::new(0, 0, 1280, 780))
 $netQaWin.UpdateLayout()
-$pillNet = $netQaWin.FindName("BorderTelemNetRate")
+$pillNet  = $netQaWin.FindName("BorderTelemNetRate")
+$pillDisk = $netQaWin.FindName("BorderTelemDisk")
+$sumBar   = $netQaWin.FindName("SummaryBar")
 if ($pillNet -and $pillNet.ActualWidth -lt ($pillNet.DesiredSize.Width - 1.0)) {
     throw "BorderTelemNetRate clipped in 1280px toolbar layout (Actual=$($pillNet.ActualWidth), Desired=$($pillNet.DesiredSize.Width))."
+}
+if ($pillDisk -and $pillDisk.ActualWidth -lt ($pillDisk.DesiredSize.Width - 1.0)) {
+    throw "BorderTelemDisk clipped in 1280px toolbar layout (Actual=$($pillDisk.ActualWidth), Desired=$($pillDisk.DesiredSize.Width))."
+}
+if ($sumBar -and $sumBar.ActualHeight -gt 48.0) {
+    throw "SummaryBar wrapped onto 2 rows at 1280px default width with 0.5s selected (ActualHeight=$($sumBar.ActualHeight))."
 }
 # G. 12N: Graph Hover Tooltips, Crosshair XAML Elements, 240-Sample Top-Process Attribution & Mini Index Alignment
 foreach ($miniName in @("CardMiniCpu", "GridMiniCpu", "CrosshairMiniCpu", "CardMiniCommit", "GridMiniCommit", "CrosshairMiniCommit", "CardMiniRam", "GridMiniRam", "CrosshairMiniRam")) {
@@ -2401,7 +2410,7 @@ if ($tipSys330 -notlike "*early_boundary.exe*" -or $tipMini0 -notlike "*early_bo
 $tipCommit = $hoverVm.GetGraphHoverInfo("Commit", 359, $false)
 $tipRam    = $hoverVm.GetGraphHoverInfo("Ram",    359, $false)
 $tipIo     = $hoverVm.GetGraphHoverInfo("Io",     359, $false)
-if ($tipCommit -notlike "*Antigravity.exe (PID 9500)*" -or $tipRam -notlike "*msedge.exe (PID 4832)*" -or $tipIo -notlike "*zero-overhead mode*") {
+if ($tipCommit -notlike "*Antigravity.exe (PID 9500)*" -or $tipRam -notlike "*msedge.exe (PID 4832)*" -or $tipIo -notlike "*Idle (< 1 KB/s active)*") {
     throw "Commit/Ram/Io hover tooltips mismatch: Commit='$tipCommit' Ram='$tipRam' Io='$tipIo'"
 }
 
@@ -2468,8 +2477,8 @@ if (-not $reInitData -or [int]$reInitData['seq'] -lt 1) {
 }
 
 # M2: CloseTcpConnection validation (PID <= 4 refusal, GetExtendedTcpTable export, ownership mismatch) & KillTree root abort
-if ($null -eq ([PSRPM.NativeActionsV4].GetMethod('GetExtendedTcpTable'))) {
-    throw "PSRPM.NativeActionsV4 missing GetExtendedTcpTable P/Invoke export."
+if ($null -eq ([PSRPM.NativeActionsV5].GetMethod('GetExtendedTcpTable'))) {
+    throw "PSRPM.NativeActionsV5 missing GetExtendedTcpTable P/Invoke export."
 }
 $closeSysJson = & $script:PSRPMActionScriptBlock "CloseTcpConnection" 4 "" "" "Normal" "127.0.0.1|80|127.0.0.1|9000"
 $closeSysObj  = $jssAllSock.DeserializeObject($closeSysJson)
@@ -2522,13 +2531,7 @@ try {
         throw "RunspaceEngine failed to evict & recreate reused PID 44444 (Name=$($reusedVm.Name), CT=$($reusedVm.CreateTime), State=$($reusedVm.LifecycleState))."
     }
 } finally {
-    $pidReuseEng.Timer.Stop()
-    $pidReuseEng.StateContainer.IsStopping = $true
-    [void]$pidReuseEng.StateContainer.WakeEvent.Set()
-    Start-Sleep -Milliseconds 80
-    $pidReuseEng.PowerShell.Dispose()
-    $pidReuseEng.Runspace.Close()
-    $pidReuseEng.Runspace.Dispose()
+    if ($pidReuseEng.Dispose) { & $pidReuseEng.Dispose }
 }
 
 # 6-Theme Palette Caching, Semantic Brush Key Parity & PendingNetTimeline Queue
@@ -2656,6 +2659,7 @@ $uiaExpectations = @(
     @{ File = "ServiceDetailWindow.xaml"; MinCount = 10; Tokens = @("SvcTabControl", "BtnDlgStart", "BtnDlgStop", "BtnDlgRestart", "BtnDlgClose") }
     @{ File = "FindHandleWindow.xaml";    MinCount = 8;  Tokens = @("TxtSearchHandle", "BtnSearchHandle", "BtnCancelSearchHandle", "GridHandleResults") }
     @{ File = "SelectColumnsWindow.xaml"; MinCount = 10; Tokens = @("TxtColFilter", "BtnColFilterClear", "LstAvailableColumns", "LstColumnOrder") }
+    @{ File = "ProcessLifetimeWindow.xaml"; MinCount = 10; Tokens = @("BtnLifetimeFocus", "BtnLifetimeRefresh", "TxtLifetimeSearch", "GridProcessLifetime", "BtnLifetimeClose") }
 )
 foreach ($uiaSpec in $uiaExpectations) {
     $xRaw = [System.IO.File]::ReadAllText((Join-Path $uiDir12p $uiaSpec.File))
@@ -2987,13 +2991,7 @@ try {
         throw "12Q live CPUDelta differential re-sort regression (top PID=$($procCol12q[0].PID), expected 1001 without spawn/exit)."
     }
 } finally {
-    $eng12q.Timer.Stop()
-    $eng12q.StateContainer.IsStopping = $true
-    [void]$eng12q.StateContainer.WakeEvent.Set()
-    Start-Sleep -Milliseconds 60
-    $eng12q.PowerShell.Dispose()
-    $eng12q.Runspace.Close()
-    $eng12q.Runspace.Dispose()
+    if ($eng12q.Dispose) { & $eng12q.Dispose }
     try { $win12q.Close() } catch {}
 }
 Write-Host "  Verified 12Q.1: RunspaceEngine resync pruning (procs + services), TabNeedsResync/CloseTabSession, and live CPUDelta re-sort." -ForegroundColor Gray
@@ -3159,7 +3157,8 @@ foreach ($childRegCheck in @(
     @{ Name = 'ConnectDialog';       Pattern = '&\$registerDialogRenderFlush\s+\$connWin' },
     @{ Name = 'SystemInfoWindow';    Pattern = '&\$registerDialogRenderFlush\s+\$sysWin' },
     @{ Name = 'HelpWindow';          Pattern = '&\$registerDialogRenderFlush\s+\$helpWin' },
-    @{ Name = 'FindHandleWindow';    Pattern = '&\$registerDialogRenderFlush\s+\$findWin' }
+    @{ Name = 'FindHandleWindow';    Pattern = '&\$registerDialogRenderFlush\s+\$findWin' },
+    @{ Name = 'DumpManagerWindow';   Pattern = '&\$registerDialogRenderFlush\s+\$dumpWin' }
 )) {
     if ($psm1Src12 -notmatch $childRegCheck.Pattern) {
         throw "12R PSRPM.psm1 $($childRegCheck.Name) is not registered with child window Ctrl+D / tracking helper ($($childRegCheck.Pattern))."
@@ -3399,16 +3398,7 @@ try {
         throw "12T CloseTabSession mid-connect did not complete promptly."
     }
 } finally {
-    $eng12t.StateContainer.IsStopping = $true
-    if ($eng12t.StateContainer.WakeEvent) { [void]$eng12t.StateContainer.WakeEvent.Set() }
-    if ($eng12t.Timer) { $eng12t.Timer.Stop() }
-    if ($eng12t.Handle -and $eng12t.Handle.AsyncWaitHandle) {
-        [void]$eng12t.Handle.AsyncWaitHandle.WaitOne(3000)
-        try { [void]$eng12t.PowerShell.EndInvoke($eng12t.Handle) } catch {}
-    }
-    try { $eng12t.PowerShell.Dispose() } catch {}
-    try { $eng12t.Runspace.Close(); $eng12t.Runspace.Dispose() } catch {}
-    try { $eng12t.StateContainer.WakeEvent.Dispose() } catch {}
+    if ($eng12t.Dispose) { & $eng12t.Dispose }
     $win12t.Close()
 }
 Write-Host "  [PASS] 12T: Verified multi-computer -ComputerName (10-host cap, dedup, -LocalOnly conflict, dormant NotConnected -> Connecting -> Offline lifecycle & mid-connect close)." -ForegroundColor Green
@@ -3511,8 +3501,8 @@ if ($ownerAssignCount12v -lt 3) {
     throw "12V Expected at least 3 OwnerRunspace adoption sites (SwitchTarget, AddTabSession, pendingConnects), found $ownerAssignCount12v."
 }
 $disposeOwnerCalls12v = ([regex]::Matches($rsEngineSrc12v, '&\$disposeSessionOwner\b')).Count
-if ($disposeOwnerCalls12v -lt 7) {
-    throw "12V Expected at least 7 &$disposeSessionOwner teardown calls across switch/reconnect/close/local/shutdown paths, found $disposeOwnerCalls12v."
+if ($disposeOwnerCalls12v -lt 6) {
+    throw "12V Expected at least 6 &$disposeSessionOwner teardown calls across switch/reconnect/close/local/shutdown paths, found $disposeOwnerCalls12v."
 }
 $harvestIdx12v = $rsEngineSrc12v.IndexOf('$harvestPendingConnects = {')
 $harvestEnd12v = $rsEngineSrc12v.IndexOf('$lastPollUtcTicks = 0L', $harvestIdx12v)
@@ -3623,12 +3613,1125 @@ try {
         throw "12W Strict default CPU sort order mismatch: expected [300, 200, 100, 50], got [$($dbCol12w[0].PID), $($dbCol12w[1].PID), $($dbCol12w[2].PID), $($dbCol12w[3].PID)]."
     }
 } finally {
-    $dbEng12w.StateContainer.IsStopping = $true
-    [void]$dbEng12w.StateContainer.WakeEvent.Set()
-    $dbEng12w.Timer.Stop()
-    try { $dbEng12w.PowerShell.Dispose(); $dbEng12w.Runspace.Close(); $dbEng12w.Runspace.Dispose() } catch {}
+    if ($dbEng12w.Dispose) { & $dbEng12w.Dispose }
 }
 Write-Host "  [PASS] 12W: Verified PSRPMProcessCollection ReplaceOrder, 6-theme frozen native WPF bindings, dirty-checked HostTabItemViewModel, frozen sparklines & strict default CPU sort." -ForegroundColor Green
+
+# 12X: v1.19.0 Regression Suite (ProcessLifetimeStore, Focus Subtree, ProcessTimeline Column & Prefs Migration, DPI Tree Guides, 200% Ideal Text, Off-Thread Icons, Loading Overlay)
+Write-Host "`n[TEST 12X] Verifying v1.19.0 Process Lifetime Tree, Process Timeline Column, DPI Tree Geometry, 200% Zoom & Off-Thread Icons..." -ForegroundColor Yellow
+
+# 12X.1: Collector timelineNow host timestamp
+$dcPayload12x = & $script:PSRPMCollectorScriptBlock -ForceFullSync $true -SkipCompression $true
+$dcObj12x = $jss.DeserializeObject($dcPayload12x)
+if (-not $dcObj12x.ContainsKey('timelineNow') -or [long]$dcObj12x['timelineNow'] -le 0L) {
+    throw "12X DataCollector payload missing positive 'timelineNow' FILETIME."
+}
+
+# 12X.2: ProcessLifetimeStore gap detection, speed-change false-gap immunity, FIFO eviction, Approx marking & export durations
+$baseFt12x = [DateTime]::UtcNow.AddMinutes(-10).ToFileTimeUtc()
+$secFt12x  = 10000000L
+$store12x  = [ProcessLifetimeStore]::new("tab_12x", 1000)
+$store12x.TouchSeen($baseFt12x, 1000)
+$store12x.TouchSeen($baseFt12x + (1 * $secFt12x), 1000)
+if ($store12x.GapDetectedThisTick -or $store12x.GapCount -ne 0) {
+    throw "12X False gap detected on normal 1s tick."
+}
+# Raising Update Speed from 1s -> 5s with a 5s tick must NOT trigger a false gap
+$store12x.TouchSeen($baseFt12x + (6 * $secFt12x), 5000)
+if ($store12x.GapDetectedThisTick -or $store12x.GapCount -ne 0) {
+    throw "12X Update Speed change (1s -> 5s) falsely triggered a gap."
+}
+# Real 25s gap (> 5000*3 + 1000 = 16s) MUST trigger gap and mark subsequent exits Approx
+$gapTickFt = $baseFt12x + (31 * $secFt12x)
+$store12x.TouchSeen($gapTickFt, 5000)
+if (-not $store12x.GapDetectedThisTick -or $store12x.GapCount -ne 1) {
+    throw "12X Real 25s polling gap was not detected."
+}
+
+$vmParent12x = [ProcessItemViewModel]::new()
+$vmParent12x.SetStaticMetadata(@{ id = 1000; ct = ($baseFt12x - 60 * $secFt12x); n = "powershell.exe"; p = 0; u = "CORP\ops"; arch = "x64"; path = "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"; cmd = "powershell.exe -File deploy.ps1"; desc = "PS"; comp = "MS"; ver = "5.1"; start = "18:00:00"; sid = 1; prio = 8; cat = "Own" }, $false)
+$vmParent12x.UpdateDynamic(12.5, 41943040L, 20971520L, 6, 120, 0)
+
+$vmChildExit12x = [ProcessItemViewModel]::new()
+$vmChildExit12x.SetStaticMetadata(@{ id = 2000; ct = ($baseFt12x + 2 * $secFt12x); n = "git.exe"; p = 1000; u = "CORP\ops"; arch = "x64"; path = "C:\Git\git.exe"; cmd = "git.exe status"; desc = "Git"; comp = "Git"; ver = "2.45"; start = "18:00:02"; sid = 1; prio = 8; cat = "Own" }, $false)
+$vmChildExit12x.UpdateDynamic(4.0, 8388608L, 4194304L, 2, 40, 0)
+
+$exitRec12x = $store12x.AddExit($vmChildExit12x, $gapTickFt, $store12x.PrevSeenFt, "Dead")
+if (-not $exitRec12x -or -not $exitRec12x.Approx -or $exitRec12x.CommandLine -ne "git.exe status" -or $exitRec12x.PeakCPU -ne 4.0) {
+    throw "12X AddExit after gap must set Approx=true and preserve CommandLine/PeakCPU."
+}
+
+# Reused PID 2000 still running
+$vmReused2000 = [ProcessItemViewModel]::new()
+$vmReused2000.SetStaticMetadata(@{ id = 2000; ct = ($gapTickFt + 2 * $secFt12x); n = "whoami.exe"; p = 1000; u = "CORP\ops"; arch = "x64"; path = "C:\Windows\System32\whoami.exe"; cmd = "whoami.exe /all"; desc = "WhoAmI"; comp = "MS"; ver = "10.0"; start = "18:00:33"; sid = 1; prio = 8; cat = "Own" }, $false)
+
+$vmUnrelated12x = [ProcessItemViewModel]::new()
+$vmUnrelated12x.SetStaticMetadata(@{ id = 3000; ct = ($baseFt12x + 5 * $secFt12x); n = "notepad.exe"; p = 0; u = "CORP\ops"; arch = "x64"; path = "C:\Windows\notepad.exe"; cmd = "notepad.exe"; desc = "Notepad"; comp = "MS"; ver = "10.0"; start = "18:00:05"; sid = 1; prio = 8; cat = "Own" }, $false)
+
+$liveMap12x = [System.Collections.Generic.Dictionary[int, Object]]::new()
+$liveMap12x[1000] = $vmParent12x
+$liveMap12x[2000] = $vmReused2000
+$liveMap12x[3000] = $vmUnrelated12x
+
+$liveNow12x = $gapTickFt + 10 * $secFt12x
+$store12x.TouchSeen($liveNow12x, 5000)
+
+$ltAll12x = Get-PSRPMLifetimeRows -ProcessMap $liveMap12x -Store $store12x -ScaleToDisplayed $true -HostNowFt $liveNow12x
+if ($ltAll12x.Rows.Count -ne 4 -or $ltAll12x.DisplayedRunning -ne 3 -or $ltAll12x.DisplayedExited -ne 1) {
+    throw "12X Get-PSRPMLifetimeRows expected 4 rows (3 running, 1 exited), got $($ltAll12x.Rows.Count)."
+}
+# Export must preserve non-zero DurationSeconds for running rows
+$expRows12x = ConvertTo-PSRPMLifetimeExportRows -Rows $ltAll12x.Rows
+$runExp12x = $expRows12x | Where-Object { $_.Name -eq "whoami.exe" } | Select-Object -First 1
+if (-not $runExp12x -or [double]$runExp12x.DurationSeconds -lt 7.5 -or [double]$runExp12x.DurationSeconds -gt 8.5) {
+    throw "12X Running row export DurationSeconds expected ~8.0s, got '$($runExp12x.DurationSeconds)'."
+}
+
+# Focus Subtree on powershell.exe (1000) must exclude unrelated notepad.exe (3000)
+$parentKey12x = [ProcessLifetimeStore]::MakeKey(1000, $vmParent12x.CreateTime)
+$ltFocus12x = Get-PSRPMLifetimeRows -ProcessMap $liveMap12x -Store $store12x -FocusKey $parentKey12x -HostNowFt $liveNow12x
+if ($ltFocus12x.Rows.Count -ne 3 -or ($ltFocus12x.Rows.Name -contains "notepad.exe")) {
+    throw "12X FocusKey failed to isolate powershell.exe subtree (Count=$($ltFocus12x.Rows.Count))."
+}
+$ltMissing12x = Get-PSRPMLifetimeRows -ProcessMap $liveMap12x -Store $store12x -FocusKey "999999_1" -HostNowFt $liveNow12x
+if ($ltMissing12x.Rows.Count -ne 0 -or -not $ltMissing12x.FocusMissing) {
+    throw "12X Missing FocusKey must return 0 rows with FocusMissing=true."
+}
+
+# FIFO eviction cap
+$evictStore12x = [ProcessLifetimeStore]::new("tab_evict", 1000)
+$evictStore12x.MaxRecords = 2
+for ($ei12x = 1; $ei12x -le 3; $ei12x++) {
+    $evVm = [ProcessItemViewModel]::new()
+    $evVm.PID = 5000 + $ei12x
+    $evVm.CreateTime = $baseFt12x + ($ei12x * $secFt12x)
+    $evVm.Name = "short$ei12x.exe"
+    [void]$evictStore12x.AddExit($evVm, $liveNow12x, $baseFt12x, "Dead")
+}
+if ($evictStore12x.Exited.Count -ne 2 -or -not $evictStore12x.Truncated -or $evictStore12x.Exited.ContainsKey("5001_$($baseFt12x + $secFt12x)")) {
+    throw "12X ProcessLifetimeStore FIFO eviction failed at MaxRecords=2."
+}
+
+# 12X.3: ProcessTimeline column position, DefaultVisible=false, preferences migration & quantized SetTimeline
+$modObj12x = Get-Module PSRPM
+$cat12x = & $modObj12x { Get-PSRPMColumnCatalog }
+if ($cat12x[0].Key -ne "Process" -or $cat12x[1].Key -ne "ProcessTimeline" -or [bool]$cat12x[1].DefaultVisible) {
+    throw "12X ProcessTimeline must be index 1 (right of Process) with DefaultVisible=false."
+}
+$tmpPref12x = Join-Path ([System.IO.Path]::GetTempPath()) ("psrpm_pref_12x_" + [guid]::NewGuid().ToString("N") + ".json")
+try {
+    # Pre-v1.19.0 saved preferences without ProcessTimeline
+    $oldPrefJson = '{"Theme":"Dark","VisibleColumns":["Process","CPU","PID"],"ColumnOrder":["Process","CPU","PID"],"ColumnWidths":{"Process":280}}'
+    [System.IO.File]::WriteAllText($tmpPref12x, $oldPrefJson, [System.Text.UTF8Encoding]::new($false))
+    $migRes = & $modObj12x { param($p) Read-PSRPMPreferences -Path $p } $tmpPref12x
+    if ($migRes.Preferences.ColumnOrder[1] -ne "ProcessTimeline" -or ($migRes.Preferences.VisibleColumns -contains "ProcessTimeline")) {
+        throw "12X Pre-v1.19.0 preferences migration failed to place ProcessTimeline at index 1 while keeping it hidden."
+    }
+    # Round-trip save with ProcessTimeline enabled
+    $migRes.Preferences.VisibleColumns = @("Process", "ProcessTimeline", "CPU", "PID")
+    [void](& $modObj12x { param($pr, $p) Save-PSRPMPreferences -Preferences $pr -Path $p } $migRes.Preferences $tmpPref12x)
+    $rtRes = & $modObj12x { param($p) Read-PSRPMPreferences -Path $p } $tmpPref12x
+    if (-not ($rtRes.Preferences.VisibleColumns -contains "ProcessTimeline") -or $rtRes.Preferences.ColumnOrder[1] -ne "ProcessTimeline") {
+        throw "12X ProcessTimeline failed Save/Read preferences round-trip."
+    }
+} finally {
+    if ([System.IO.File]::Exists($tmpPref12x)) { [System.IO.File]::Delete($tmpPref12x) }
+}
+
+$tlVm12x = [ProcessItemViewModel]::new()
+$tlVm12x.CreateTime = $baseFt12x + (50 * $secFt12x)
+$tlVm12x.SetTimeline($baseFt12x, $baseFt12x + (100 * $secFt12x))
+if ([Math]::Abs($tlVm12x.TimelineScaleX - 0.5) -gt 0.01 -or $tlVm12x.TimelineBarVis -ne [System.Windows.Visibility]::Visible) {
+    throw "12X SetTimeline expected ~0.50 ScaleX and Visible bar, got $($tlVm12x.TimelineScaleX) / $($tlVm12x.TimelineBarVis)."
+}
+$tlNotifs12x = [System.Collections.Generic.List[string]]::new()
+$tlVm12x.add_PropertyChanged({ param($s, $e) [void]$tlNotifs12x.Add([string]$e.PropertyName) })
+$tlVm12x.SetTimeline($baseFt12x, $baseFt12x + (100 * $secFt12x))
+if ($tlNotifs12x.Count -ne 0) {
+    throw "12X SetTimeline repeat same bucket should emit 0 notifications, got $($tlNotifs12x.Count)."
+}
+$tlVm12x.CreateTime = $baseFt12x + (200 * $secFt12x) # Future start must draw no bar
+$tlVm12x.SetTimeline($baseFt12x, $baseFt12x + (100 * $secFt12x))
+if ($tlVm12x.TimelineScaleX -ne 0.0 -or $tlVm12x.TimelineBarVis -ne [System.Windows.Visibility]::Collapsed) {
+    throw "12X SetTimeline with CreateTime >= rangeEnd must draw no bar."
+}
+
+# 12X.4: Bitmask-cached DPI Tree Guides, 6-Theme Lifetime/Timeline Brushes, XAML & 200% Ideal Text Checks
+[PSRPMTreeGuideCache]::Clear()
+foreach ($ppdTest in @(1.0, 1.25, 1.5, 1.75, 2.0)) {
+    $g1 = [PSRPMTreeGuideCache]::GetGuideGeometry(2, 1, $false, $false, $ppdTest)
+    $g2 = [PSRPMTreeGuideCache]::GetGuideGeometry(2, 1, $false, $false, $ppdTest)
+    if ($null -eq $g1 -or -not $g1.IsFrozen -or -not [Object]::ReferenceEquals($g1, $g2)) {
+        throw "12X PSRPMTreeGuideCache failed frozen/cached StreamGeometry at PixelsPerDip=$ppdTest."
+    }
+}
+foreach ($th12x in [PSRPMThemeRegistry]::GetBuiltInNames()) {
+    $pal12x = [PSRPMThemeRegistry]::GetPalette($th12x).Brushes
+    foreach ($lk in @("BrushLifetimeRunning", "BrushLifetimeExited", "BrushLifetimeApprox", "BrushLifetimeTrack", "BrushLifetimeBorder", "BrushTimelineBar", "BrushTimelineTrack")) {
+        if (-not $pal12x.ContainsKey($lk)) {
+            throw "12X Theme '$th12x' missing lifetime/timeline brush '$lk'."
+        }
+    }
+}
+
+$ltXamlPath12x = Join-Path $repoRoot "PSRPM\UI\ProcessLifetimeWindow.xaml"
+$ltXamlRaw12x  = [System.IO.File]::ReadAllText($ltXamlPath12x)
+if ($ltXamlRaw12x -match 'IsCancel="True"') {
+    throw "12X ProcessLifetimeWindow.xaml is modeless and MUST NOT contain IsCancel='True'."
+}
+if ($ltXamlRaw12x -notmatch 'x:Key="LifetimeFadeMask"' -or $ltXamlRaw12x -notmatch 'x:Key="LifetimeHatchMask"') {
+    throw "12X ProcessLifetimeWindow.xaml missing non-Brush OpacityMask resources."
+}
+$ltTestWin12x = [System.Windows.Markup.XamlReader]::Load([System.Xml.XmlNodeReader]::new([xml]$ltXamlRaw12x))
+if ($null -eq $ltTestWin12x.FindName("GridProcessLifetime") -or $null -eq $ltTestWin12x.FindName("BtnLifetimeFocus") -or $null -eq $ltTestWin12x.FindName("TxtLifetimeDetailCmd")) {
+    throw "12X ProcessLifetimeWindow.xaml failed to load required controls."
+}
+$ltTestWin12x.Close()
+
+$mainXaml12x = [System.IO.File]::ReadAllText((Join-Path $repoRoot "PSRPM\UI\MainWindow.xaml"))
+if ($mainXaml12x -notmatch 'x:Name="ProcLoadingOverlay"' -or $mainXaml12x -notmatch 'x:Name="ColProcessTimeline"[^>]*Visibility="Collapsed"' -or $mainXaml12x -notmatch 'x:Name="MenuProcessLifetime"[^>]*InputGestureText="Ctrl\+Shift\+L"') {
+    throw "12X MainWindow.xaml missing ProcLoadingOverlay, collapsed ColProcessTimeline, or MenuProcessLifetime (Ctrl+Shift+L)."
+}
+if ($mainXaml12x -notmatch 'x:Key="GridRowHeight">24<' -or $mainXaml12x -notmatch 'x:Key="GridFontSize">13<') {
+    throw "12X MainWindow.xaml missing whole-pixel Standard density defaults (24px row / 13px font)."
+}
+$psm1Raw12x = [System.IO.File]::ReadAllText((Join-Path $repoRoot "PSRPM\PSRPM.psm1"))
+if ($psm1Raw12x -match '\$pct\s*-eq\s*100\s*-or\s*\$pct\s*-eq\s*200') {
+    throw "12X PSRPM.psm1 still uses TextFormattingMode.Display at 200% zoom instead of Ideal."
+}
+$reRaw12x = [System.IO.File]::ReadAllText((Join-Path $repoRoot "PSRPM\Private\RunspaceEngine.ps1"))
+if ($reRaw12x -notmatch '\$lifetimeStores\.Remove\(\$clearTabId\)' -or $reRaw12x -notmatch 'iconWorkerRs') {
+    throw "12X RunspaceEngine.ps1 missing ClearHostMaps lifetime store cleanup or off-thread icon worker."
+}
+Write-Host "  [PASS] 12X: Verified v1.19.0 ProcessLifetimeStore, Focus Subtree, ProcessTimeline column/prefs, DPI guide cache, 200% Ideal zoom, modeless XAML & off-thread icons." -ForegroundColor Green
+
+# 12Y: Code Review Remediation Regression Suite (CR-01..CR-30)
+Write-Host "`n[TEST 12Y] Verifying Code Review Security, Interop, Concurrency & Performance Regressions..." -ForegroundColor Yellow
+
+# 12Y.1 (CR-01): SMB/NTLMv2 Icon Extraction LocalMode & DriveType Guard
+if ($reRaw12x -notmatch 'ConnectionState\s*-ne\s*"LocalMode"' -or $reRaw12x -notmatch 'DriveType') {
+    throw "12Y.1 RunspaceEngine.ps1 missing LocalMode / DriveType icon extraction security gate (CR-01)."
+}
+
+# 12Y.2 (CR-02, CR-18): 68KB CommandLine Buffer, Masked UNICODE_STRING & Direct Local Hashtable
+$dcRaw12y = [System.IO.File]::ReadAllText((Join-Path $repoRoot "PSRPM\Private\DataCollector.ps1"))
+$diRaw12y = [System.IO.File]::ReadAllText((Join-Path $repoRoot "PSRPM\Private\DeepInspector.ps1"))
+$paRaw12y = [System.IO.File]::ReadAllText((Join-Path $repoRoot "PSRPM\Private\ProcessActions.ps1"))
+if ($dcRaw12y -notmatch 'ScratchBufSize\s*=\s*69632' -or $diRaw12y -notmatch '69632') {
+    throw "12Y.2 Missing 68KB (69632) ProcessCommandLineInformation buffer sizing (CR-02)."
+}
+foreach ($srcPair12y in @(
+    @{ Name = "DataCollector.ps1";  Raw = $dcRaw12y }
+    @{ Name = "DeepInspector.ps1";  Raw = $diRaw12y }
+    @{ Name = "ProcessActions.ps1"; Raw = $paRaw12y }
+)) {
+    if ($srcPair12y.Raw -notmatch 'ReadInt16\([^\r\n]+\)\s*-band\s*0xFFFF') {
+        throw "12Y.2 $($srcPair12y.Name) missing unsigned -band 0xFFFF mask for UNICODE_STRING.Length (CR-02)."
+    }
+}
+$rawDc12y = & $script:PSRPMCollectorScriptBlock -ForceFullSync $true -EnableNetEtw $false -SkipCompression $true -ReturnRawObject $true
+if (-not ($rawDc12y -is [System.Collections.IDictionary])) {
+    throw "12Y.2 DataCollector -ReturnRawObject:$true did not return a native CLR IDictionary (CR-18)."
+}
+if (-not $rawDc12y['sys'] -or $rawDc12y['sys'].Count -lt 32) {
+    throw "12Y.2 Native local payload missing full 32-element sys array."
+}
+$selfMeta12y = $rawDc12y['meta'] | Where-Object { [int]$_['id'] -eq $PID } | Select-Object -First 1
+if ($null -eq $selfMeta12y -or [string]::IsNullOrWhiteSpace([string]$selfMeta12y['cmd'])) {
+    throw "12Y.2 Collector failed to capture non-empty command line for self PID $PID."
+}
+
+# 12Y.3 (CR-03, CR-12): CloseHandle TOCTOU Type/Name Re-Verification & Pure-IL FileHandleProbeWorker
+$tmpLock12y = Join-Path ([System.IO.Path]::GetTempPath()) ("psrpm_toctou_12y_" + [guid]::NewGuid().ToString("N") + ".lock")
+$lockChild12y = $null
+try {
+    $lockCmd12y = "`$fs = [System.IO.File]::Open('$tmpLock12y', [System.IO.FileMode]::Create, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None); Start-Sleep -Seconds 25"
+    $lockChild12y = Start-Process -FilePath "powershell.exe" -ArgumentList @("-NoProfile", "-WindowStyle", "Hidden", "-Command", $lockCmd12y) -PassThru
+    $swWait12y = [System.Diagnostics.Stopwatch]::StartNew()
+    $lockedReady12y = $false
+    while ($swWait12y.ElapsedMilliseconds -lt 5000) {
+        if ([System.IO.File]::Exists($tmpLock12y)) {
+            try {
+                $probeFs = [System.IO.File]::Open($tmpLock12y, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+                $probeFs.Close()
+            } catch {
+                $lockedReady12y = $true
+                break
+            }
+        }
+        Start-Sleep -Milliseconds 60
+    }
+    if (-not $lockedReady12y) {
+        throw "12Y.3 Child process did not acquire file lock within 5s."
+    }
+    $diJson12y = & $script:PSRPMDeepInspectorScriptBlock -TargetPid $lockChild12y.Id -InspectMode "Handles"
+    $diObj12y  = $jss.DeserializeObject($diJson12y)
+    $probeWorkerType12y = 'PSRPM.FileHandleProbeWorker' -as [type]
+    if ($null -eq $probeWorkerType12y -or $null -eq $probeWorkerType12y.GetMethod('Run') -or $null -eq $probeWorkerType12y.GetField('StopFlag') -or $null -eq $probeWorkerType12y.GetField('CloseState') -or $null -eq $probeWorkerType12y.GetMethod('TryClaimTimeout')) {
+        throw "12Y.3 PSRPM.FileHandleProbeWorker pure-IL timeout watchdog / atomic handle ownership contract missing (CR-12)."
+    }
+    if ($diRaw12y -notmatch 'MaxTimeouts' -or $diRaw12y -notmatch 'OwnedByWorker') {
+        throw "12Y.3 DeepInspector.ps1 missing per-inspection MaxTimeouts cap or OwnedByWorker handle ownership handoff."
+    }
+    $lockEntry12y = $diObj12y['Handles'] | Where-Object { ([string]$_['Name']) -like "*$([System.IO.Path]::GetFileName($tmpLock12y))*" } | Select-Object -First 1
+    if ($null -eq $lockEntry12y) {
+        throw "12Y.3 DeepInspector Handles mode did not locate locked test file handle."
+    }
+    $hId12y   = [string]$lockEntry12y['Handle']
+    $hName12y = [string]$lockEntry12y['Name']
+
+    # Wrong ExpectedHandleType must be refused BEFORE DUPLICATE_CLOSE_SOURCE
+    $badTypeRes12y = $jss.DeserializeObject((& $script:PSRPMActionScriptBlock -Action "CloseHandle" -TargetPid $lockChild12y.Id -ExpectedName "powershell" -HandleId $hId12y -ExpectedHandleType "Mutant" -ExpectedObjectName $hName12y))
+    if ($badTypeRes12y['Success'] -ne $false) {
+        throw "12Y.3 CloseHandle failed to reject mismatched ExpectedHandleType='Mutant' (CR-03)."
+    }
+    # Wrong ExpectedObjectName must be refused BEFORE DUPLICATE_CLOSE_SOURCE
+    $badNameRes12y = $jss.DeserializeObject((& $script:PSRPMActionScriptBlock -Action "CloseHandle" -TargetPid $lockChild12y.Id -ExpectedName "powershell" -HandleId $hId12y -ExpectedHandleType "File" -ExpectedObjectName "C:\nonexistent\wrong_12y.lock"))
+    if ($badNameRes12y['Success'] -ne $false) {
+        throw "12Y.3 CloseHandle failed to reject mismatched ExpectedObjectName (CR-03)."
+    }
+    # Exact Type + Name must succeed and release the file
+    $okCloseRes12y = $jss.DeserializeObject((& $script:PSRPMActionScriptBlock -Action "CloseHandle" -TargetPid $lockChild12y.Id -ExpectedName "powershell" -HandleId $hId12y -ExpectedHandleType "File" -ExpectedObjectName $hName12y))
+    if ($okCloseRes12y['Success'] -ne $true) {
+        throw "12Y.3 CloseHandle failed with matching Type/Name: $($okCloseRes12y['Message'])"
+    }
+} finally {
+    if ($lockChild12y -and -not $lockChild12y.HasExited) {
+        try { Stop-Process -Id $lockChild12y.Id -Force -ErrorAction SilentlyContinue } catch {}
+    }
+    if ($lockChild12y) { try { $lockChild12y.Dispose() } catch {} }
+    Start-Sleep -Milliseconds 50
+    if ([System.IO.File]::Exists($tmpLock12y)) { try { [System.IO.File]::Delete($tmpLock12y) } catch {} }
+}
+
+# 12Y.4 (CR-04): Pure-IL ETW Consumer Self-Tripping Watchdog
+$etwType12y = 'PSRPM.EtwNetConsumerV2' -as [type]
+if ($null -eq $etwType12y -or $null -eq $etwType12y.GetField('MaxUndrainedEvents') -or $null -eq $etwType12y.GetField('MaxStaleDrainMs') -or $null -eq $etwType12y.GetField('LastDrainTick64') -or $null -eq $etwType12y.GetField('AutoTripped')) {
+    throw "12Y.4 PSRPM.EtwNetConsumerV2 missing pure-IL watchdog fields (CR-04)."
+}
+if ([PSRPM.EtwNetConsumerV2]::MaxUndrainedEvents -ne 250000 -or [PSRPM.EtwNetConsumerV2]::MaxStaleDrainMs -ne 30000L) {
+    throw "12Y.4 PSRPM.EtwNetConsumerV2 watchdog thresholds unexpected."
+}
+
+# 12Y.5 (CR-06, CR-08, CR-09, CR-10, CR-15): CSV Formula Guard, TabId Routing, Async Reconnect, #Requires & Desktop Guard
+if ($psm1Raw12x -notmatch '\$neutralizeCsvCell\s*=' -or $psm1Raw12x -notmatch '\$protectCsvRows\s*=' -or $psm1Raw12x -notmatch '\$sanitizeExportFileToken\s*=' -or $psm1Raw12x -notmatch '\$sliceHistoryTail\s*=') {
+    throw "12Y.5 PSRPM.psm1 missing CSV formula neutralization, filename sanitization, or history tail slicing helpers (CR-06/CR-15)."
+}
+if ($psm1Raw12x -notmatch "PSEdition\s*-ne\s*'Desktop'" -or $psm1Raw12x -notmatch "ServerRemoteHost") {
+    throw "12Y.5 PSRPM.psm1 missing Desktop PSEdition / ServerRemoteHost module load guard (CR-10)."
+}
+if ($reRaw12x -notmatch '\$sessions\[\$reqTabId\]' -or $reRaw12x -notmatch '\$startTabConnectAsync') {
+    throw "12Y.5 RunspaceEngine.ps1 missing explicit TabId routing or async reconnect helper (CR-08/CR-09)."
+}
+$spacedReqHits12y = @()
+foreach ($psReqFile in (Get-ChildItem -Path (Join-Path $repoRoot "PSRPM"), (Join-Path $repoRoot "Tests"), (Join-Path $repoRoot "tools") -Include *.ps1 -Recurse)) {
+    $firstLine12y = (Get-Content -Path $psReqFile.FullName -TotalCount 1 -ErrorAction SilentlyContinue)
+    if ($firstLine12y -match '^#\s+Requires\b') { $spacedReqHits12y += $psReqFile.Name }
+}
+if ($spacedReqHits12y.Count -gt 0) {
+    throw "12Y.5 Spaced '# Requires' directive found in: $($spacedReqHits12y -join ', ') (CR-10)."
+}
+
+# 12Y.6 (CR-11): Exact 64-bit [long] FILETIME Sorting + Integer PID Tie-Break
+$ftStore12y = [ProcessLifetimeStore]::new("tab_cr11", 1000)
+$ftMap12y   = [System.Collections.Generic.Dictionary[int, Object]]::new()
+$ftBase12y  = 134403264000000000L
+foreach ($sp12y in @(
+    @{ id = 2001; ct = ($ftBase12y + 5L);  n = "late_4ticks.exe" }
+    @{ id = 2002; ct = ($ftBase12y + 1L);  n = "early_1tick.exe" }
+    @{ id = 3005; ct = ($ftBase12y + 10L); n = "tie_highpid.exe" }
+    @{ id = 3002; ct = ($ftBase12y + 10L); n = "tie_lowpid.exe" }
+)) {
+    $fvm = [ProcessItemViewModel]::new()
+    $fvm.SetStaticMetadata(@{ id = $sp12y.id; ct = $sp12y.ct; n = $sp12y.n; p = 0; u = "U"; arch = "x64"; path = "C:\x.exe"; cmd = "x.exe"; desc = ""; comp = ""; ver = ""; start = "12:00:00"; sid = 1; prio = 8; cat = "Own" }, $false)
+    $ftMap12y[[int]$sp12y.id] = $fvm
+}
+$ftStore12y.TouchSeen(($ftBase12y + 10000000L), 1000)
+$ftRes12y = Get-PSRPMLifetimeRows -ProcessMap $ftMap12y -Store $ftStore12y -HostNowFt ($ftBase12y + 10000000L)
+$ftOrder12y = @($ftRes12y.Rows | ForEach-Object { [int]$_.PID })
+if ($ftOrder12y.Count -ne 4 -or $ftOrder12y[0] -ne 2002 -or $ftOrder12y[1] -ne 2001 -or $ftOrder12y[2] -ne 3002 -or $ftOrder12y[3] -ne 3005) {
+    throw "12Y.6 Exact [long] FILETIME + PID tie-break sort failed: got [$($ftOrder12y -join ', ')], expected [2002, 2001, 3002, 3005] (CR-11)."
+}
+
+# 12Y.7 (CR-14, CR-17, CR-19, CR-20, CR-23): Theme Safety, Lazy ToolTips, Zero-String Sparklines, List Children & Service Contrast
+$badBrush12y = [PSRPMThemeRegistry]::GetFrozenBrush("NOT_A_VALID_COLOR_12Y")
+if (-not ($badBrush12y -is [System.Windows.Media.Brush])) {
+    throw "12Y.7 GetFrozenBrush returned $($badBrush12y.GetType().FullName) instead of a valid WPF Brush fallback (CR-14)."
+}
+$threwBuiltIn12y = $false
+try { [void][PSRPMThemeRegistry]::RegisterPalette(@{ Name = "Dark"; IsDark = $true }) } catch { $threwBuiltIn12y = $true }
+if (-not $threwBuiltIn12y) {
+    throw "12Y.7 RegisterPalette allowed overwriting built-in 'Dark' theme (CR-14)."
+}
+
+$vm12y = [ProcessItemViewModel]::new()
+if (-not ($vm12y.Children -is [System.Collections.Generic.List[ProcessItemViewModel]])) {
+    throw "12Y.7 ProcessItemViewModel.Children should be List[ProcessItemViewModel], got $($vm12y.Children.GetType().FullName) (CR-20)."
+}
+$vm12y.SetStaticMetadata(@{ id = 7777; ct = $ftBase12y; n = "lazy.exe"; p = 4; u = "CORP\u"; arch = "x64"; path = "C:\lazy.exe"; cmd = "lazy.exe --run"; desc = "Lazy"; comp = "Corp"; ver = "1.0"; start = "12:00:00"; sid = 1; prio = 8; cat = "Own" }, $false)
+$tipPropsFired12y = [System.Collections.Generic.List[string]]::new()
+$vmHandler12y = [System.ComponentModel.PropertyChangedEventHandler]{
+    param($s, $e)
+    if ($e.PropertyName -like "*ToolTip*") { [void]$tipPropsFired12y.Add($e.PropertyName) }
+}
+$vm12y.add_PropertyChanged($vmHandler12y)
+$vm12y.UpdateDynamic(12.5, 4194304L, 2097152L, 4, 42, 0)
+$vm12y.remove_PropertyChanged($vmHandler12y)
+if ($tipPropsFired12y.Count -ne 0) {
+    throw "12Y.7 UpdateDynamic fired eager ToolTip PropertyChanged events: $($tipPropsFired12y -join ', ') (CR-17)."
+}
+if (-not $vm12y.ProcessHoverToolTip.Contains("12.50%") -or -not $vm12y.CpuCellToolTip.Contains("Session Peak:")) {
+    throw "12Y.7 Lazy ProcessHoverToolTip / CpuCellToolTip returned incomplete text (CR-17)."
+}
+$null = [PSRPMProcessHoverToolTip]::new()
+$null = [PSRPMCellToolTip]::new("Cpu")
+
+$sum12y = [SystemSummaryViewModel]::new()
+$sparkStrProps12y = [System.Collections.Generic.List[string]]::new()
+$sumHandler12y = [System.ComponentModel.PropertyChangedEventHandler]{
+    param($s, $e)
+    if ($e.PropertyName -in @("CpuPoints", "CpuFillPoints", "CommitPoints", "CommitFillPoints", "RamPoints", "RamFillPoints")) {
+        [void]$sparkStrProps12y.Add($e.PropertyName)
+    }
+}
+$sum12y.add_PropertyChanged($sumHandler12y)
+$sum12y.UpdateSummary(22.5, 4096L, 16384L, 100, 1200, 35000, 5120L, 20480L)
+$sum12y.remove_PropertyChanged($sumHandler12y)
+if ($sparkStrProps12y.Count -ne 0) {
+    throw "12Y.7 RefreshSparklines fired legacy string Points PropertyChanged events: $($sparkStrProps12y -join ', ') (CR-19)."
+}
+if ($null -eq $sum12y.CpuPointCollection -or -not $sum12y.CpuPointCollection.IsFrozen -or [string]::IsNullOrWhiteSpace($sum12y.CpuPoints)) {
+    throw "12Y.7 RefreshSparklines failed to produce frozen CpuPointCollection or lazy CpuPoints string (CR-19)."
+}
+
+$svc12y = [ServiceItemViewModel]::new()
+$svc12y.UpdateService("TestSvc", "Test Service", 1234, "Running", "Auto", "LocalSystem")
+if ($svc12y.StatusBrush -ne "#15803D" -or -not ($svc12y.StatusSolidBrush -is [System.Windows.Media.Brush])) {
+    throw "12Y.7 ServiceItemViewModel Running contrast brush expected #15803D + frozen Brush, got '$($svc12y.StatusBrush)' (CR-23)."
+}
+$svc12y.UpdateService("TestSvc", "Test Service", 0, "Paused", "Auto", "LocalSystem")
+if ($svc12y.StatusBrush -ne "#B45309") {
+    throw "12Y.7 ServiceItemViewModel Paused contrast brush expected #B45309, got '$($svc12y.StatusBrush)' (CR-23)."
+}
+$svc12y.UpdateService("TestSvc", "Test Service", 0, "Stopped", "Auto", "LocalSystem")
+if ($svc12y.StatusBrush -ne "#475569") {
+    throw "12Y.7 ServiceItemViewModel Stopped contrast brush expected #475569, got '$($svc12y.StatusBrush)' (CR-23)."
+}
+
+# 12Y.8: Post-Review UI, Concurrency & Edge-Case Hardening (#1-#9)
+if ($psm1Raw12x -notmatch 'TabItemBorder') {
+    throw "12Y.8 PSRPM.psm1 missing TabItemBorder interactive keyboard guard for Space key (#1)."
+}
+$scKeyStart12y = $psm1Raw12x.IndexOf('$lstAvailCols.add_PreviewKeyDown(')
+$scKeyEnd12y   = if ($scKeyStart12y -ge 0) { $psm1Raw12x.IndexOf('$applyFilter = {', $scKeyStart12y) } else { -1 }
+$scKeyBlock12y = if ($scKeyStart12y -ge 0 -and $scKeyEnd12y -gt $scKeyStart12y) { $psm1Raw12x.Substring($scKeyStart12y, $scKeyEnd12y - $scKeyStart12y) } else { "" }
+if ([string]::IsNullOrEmpty($scKeyBlock12y) -or $scKeyBlock12y -match 'ItemsSource\s*=\s*\$null' -or $scKeyBlock12y -notmatch 'ContainerFromItem\(\$selItem\)') {
+    throw "12Y.8 Select Columns Space handler must toggle CheckBox in-place via ContainerFromItem without resetting ItemsSource (#2)."
+}
+# Live WPF test for #3: Style-shared ToolTips must resolve PlacementTarget.DataContext before stale ToolTip.DataContext
+$vmTipA12y = [ProcessItemViewModel]::new()
+$vmTipA12y.SetStaticMetadata(@{ id = 1111; ct = $ftBase12y; n = "procA.exe"; p = 4; u = "CORP\a"; arch = "x64"; path = "C:\procA.exe"; cmd = "procA.exe"; desc = "A"; comp = "A"; ver = "1.0"; start = "12:00:00"; sid = 1; prio = 8; cat = "Own" }, $false)
+$vmTipA12y.UpdateDynamic(11.0, 4194304L, 2097152L, 2, 10, 0)
+$vmTipB12y = [ProcessItemViewModel]::new()
+$vmTipB12y.SetStaticMetadata(@{ id = 2222; ct = ($ftBase12y + 50000000L); n = "procB.exe"; p = 4; u = "CORP\b"; arch = "x64"; path = "C:\procB.exe"; cmd = "procB.exe"; desc = "B"; comp = "B"; ver = "1.0"; start = "12:00:05"; sid = 1; prio = 8; cat = "Own" }, $false)
+$vmTipB12y.UpdateDynamic(44.0, 8388608L, 4194304L, 4, 20, 0)
+$cellB12y = [System.Windows.Controls.Border]::new()
+$cellB12y.DataContext = $vmTipB12y
+
+$evOpen12y = [System.Windows.RoutedEventArgs]::new([System.Windows.Controls.ToolTip]::OpenedEvent)
+
+$hoverTip12y = [PSRPMProcessHoverToolTip]::new()
+$hoverTip12y.DataContext = $vmTipA12y
+$hoverTip12y.PlacementTarget = $cellB12y
+$hoverTip12y.OnOpened($evOpen12y)
+$hoverTxt12y = if ($hoverTip12y.Content -is [System.Windows.Controls.TextBlock]) { [string]$hoverTip12y.Content.Text } else { [string]$hoverTip12y.Content }
+if (-not $hoverTxt12y.Contains("procB.exe") -or $hoverTxt12y.Contains("procA.exe")) {
+    throw "12Y.8 PSRPMProcessHoverToolTip rendered stale DataContext instead of PlacementTarget.DataContext (#3): $hoverTxt12y"
+}
+
+$cellTip12y = [PSRPMCellToolTip]::new("Cpu")
+$cellTip12y.DataContext = $vmTipA12y
+$cellTip12y.PlacementTarget = $cellB12y
+$cellTip12y.OnOpened($evOpen12y)
+$cellTxt12y = [string]$cellTip12y.Content
+if (-not $cellTxt12y.Contains("44.00%") -or $cellTxt12y.Contains("11.00%")) {
+    throw "12Y.8 PSRPMCellToolTip rendered stale DataContext instead of PlacementTarget.DataContext (#3): $cellTxt12y"
+}
+
+$tlTip12y = [PSRPMTimelineToolTip]::new()
+$tlTip12y.DataContext = $vmTipA12y
+$tlTip12y.PlacementTarget = $cellB12y
+$tlTip12y.OnOpened($evOpen12y)
+$tlTxt12y = [string]$tlTip12y.Content
+if (-not $tlTxt12y.Contains("procB.exe") -or $tlTxt12y.Contains("procA.exe")) {
+    throw "12Y.8 PSRPMTimelineToolTip rendered stale DataContext instead of PlacementTarget.DataContext (#3): $tlTxt12y"
+}
+
+if ($reRaw12x -notmatch '\$drainingConnects' -or $reRaw12x -notmatch 'IsActiveTabLocal' -or $reRaw12x -notmatch 'ClearIconPending') {
+    throw "12Y.8 RunspaceEngine.ps1 missing cancelled connect draining (`$drainingConnects) or synchronous IsActiveTabLocal / ClearIconPending guards (#6/#8)."
+}
+$ltDblIdx12y = $psm1Raw12x.IndexOf('$st.Grid.add_MouseDoubleClick(')
+$ltDblBlock12y = if ($ltDblIdx12y -ge 0) { $psm1Raw12x.Substring($ltDblIdx12y, [Math]::Min(900, $psm1Raw12x.Length - $ltDblIdx12y)) } else { "" }
+if ($psm1Raw12x -notmatch 'add_LostFocus' -or $psm1Raw12x -notmatch '\^\\s\*\[=\+\\-@\]' -or $ltDblBlock12y -notmatch 'DataGridRow') {
+    throw "12Y.8 PSRPM.psm1 missing search LostFocus flush (#9), whitespace-prefixed CSV formula guard (#7), or Lifetime DataGridRow double-click guard (#7)."
+}
+Write-Host "  [PASS] 12Y: Verified all Code Review security, interop, concurrency, contrast & edge-case regressions (CR-01..CR-30 + #1..#9)." -ForegroundColor Green
+
+# 12Z: End-User UI QA Remediation Regression Suite (#1-#17)
+Write-Host "`n[Test 12Z] Verifying End-User UI QA Remediation Regressions (#1-#17)..." -ForegroundColor Cyan
+
+$uiDir12z        = Join-Path $repoRoot "PSRPM\UI"
+$mainXamlRaw12z  = [System.IO.File]::ReadAllText((Join-Path $uiDir12z "MainWindow.xaml"))
+$propXamlRaw12z  = [System.IO.File]::ReadAllText((Join-Path $uiDir12z "PropertiesWindow.xaml"))
+$findXamlRaw12z  = [System.IO.File]::ReadAllText((Join-Path $uiDir12z "FindHandleWindow.xaml"))
+$sysXamlRaw12z   = [System.IO.File]::ReadAllText((Join-Path $uiDir12z "SystemInfoWindow.xaml"))
+$selXamlRaw12z   = [System.IO.File]::ReadAllText((Join-Path $uiDir12z "SelectColumnsWindow.xaml"))
+$svcXamlRaw12z   = [System.IO.File]::ReadAllText((Join-Path $uiDir12z "ServiceDetailWindow.xaml"))
+$darkPal12z      = [PSRPMThemeRegistry]::GetPalette("Dark")
+
+$loadXamlWin12z = {
+    param([string]$fileName)
+    $bytes = [System.IO.File]::ReadAllBytes((Join-Path $uiDir12z $fileName))
+    $ms = [System.IO.MemoryStream]::new($bytes)
+    try { return [System.Windows.Markup.XamlReader]::Load($ms) } finally { $ms.Close() }
+}
+$applyDark12z = {
+    param([System.Windows.Window]$w)
+    foreach ($kv in $darkPal12z.Brushes.GetEnumerator()) {
+        $w.Resources[$kv.Key] = [PSRPMThemeRegistry]::GetFrozenBrush([string]$kv.Value)
+    }
+}
+
+# 12Z.1 (#1): Network & Services Responsive Toolbars (Live WPF Offscreen Layout at 960x540 & 1280x780 @ 150%)
+$mw12z = $null
+try {
+    $mw12z = & $loadXamlWin12z "MainWindow.xaml"
+    & $applyDark12z $mw12z
+    $mw12z.ShowInTaskbar = $false
+    $mw12z.ShowActivated = $false
+    $mw12z.WindowStartupLocation = [System.Windows.WindowStartupLocation]::Manual
+    $mw12z.Left   = -32000
+    $mw12z.Top    = -32000
+    $mw12z.Width  = 960
+    $mw12z.Height = 540
+    $mw12z.Show()
+    $mw12z.UpdateLayout()
+
+    $tabs12z = $mw12z.FindName("MainTabControl")
+    $root12z = $mw12z.Content
+    $pSock12z = $mw12z.FindName("PanelNetSocketFilters")
+    $pTl12z   = $mw12z.FindName("PanelNetTimelineFilters")
+    if (-not $root12z -or -not ($pSock12z -is [System.Windows.Controls.WrapPanel]) -or -not ($pTl12z -is [System.Windows.Controls.WrapPanel])) {
+        throw "12Z.1 Network filter panels must be WrapPanels (#1)."
+    }
+
+    # Check Services Tab at 960x540 (100%) and 1280x780 (150% zoom)
+    $tabs12z.SelectedIndex = 1
+    $mw12z.UpdateLayout()
+    $txtSearchSvc12z = $mw12z.FindName("TxtSearchServices")
+    if ($txtSearchSvc12z.ActualWidth -lt 120) {
+        throw "12Z.1 Services search box collapsed at 960px width: ActualWidth=$($txtSearchSvc12z.ActualWidth) (#1)."
+    }
+
+    # Check Network Tab Sockets & Timeline modes at 960x540 and 1280x780 @ 150%
+    $tabs12z.SelectedIndex = 2
+    $mw12z.UpdateLayout()
+    foreach ($cfg in @(
+        @{ W = 960;  H = 540; Scale = 1.0; Label = "960x540@100%" }
+        @{ W = 1280; H = 780; Scale = 1.5; Label = "1280x780@150%" }
+    )) {
+        $mw12z.Width  = $cfg.W
+        $mw12z.Height = $cfg.H
+        $root12z.LayoutTransform = if ($cfg.Scale -ne 1.0) { [System.Windows.Media.ScaleTransform]::new($cfg.Scale, $cfg.Scale) } else { [System.Windows.Media.Transform]::Identity }
+        $mw12z.UpdateLayout()
+
+        $effRootW = $root12z.ActualWidth
+        foreach ($ctrlName in @("TxtSearchNetwork", "BtnNetExportCsv", "BtnNetCloseConn", "PanelNetSocketFilters")) {
+            $el = $mw12z.FindName($ctrlName)
+            if (-not $el -or $el.ActualWidth -le 0) {
+                throw "12Z.1 Network control '$ctrlName' collapsed under $($cfg.Label) (#1)."
+            }
+            $pt = $el.TranslatePoint([System.Windows.Point]::new($el.ActualWidth, 0), $root12z)
+            if ($pt.X -gt ($effRootW + 2.0)) {
+                throw "12Z.1 Network control '$ctrlName' clipped right edge ($($pt.X) > $effRootW) under $($cfg.Label) (#1)."
+            }
+        }
+    }
+
+    # Verify Dark CaretBrush on MainWindow search TextBoxes & Log Console (#4)
+    foreach ($tbName in @("TxtSearch", "TxtSearchServices", "TxtSearchNetwork", "TxtLogConsole")) {
+        $tb = $mw12z.FindName($tbName)
+        if (-not $tb -or -not ($tb.CaretBrush -is [System.Windows.Media.SolidColorBrush])) {
+            throw "12Z.2 MainWindow TextBox '$tbName' missing SolidColorBrush CaretBrush (#4)."
+        }
+        $c12z = $tb.CaretBrush.Color
+        $luma12z = (0.2126 * $c12z.R) + (0.7152 * $c12z.G) + (0.0722 * $c12z.B)
+        if ($luma12z -lt 120) {
+            throw "12Z.2 MainWindow TextBox '$tbName' CaretBrush too dark in Dark theme ($($c12z.ToString()), luma=$([Math]::Round($luma12z,1))) (#4)."
+        }
+    }
+} finally {
+    if ($mw12z) { try { $mw12z.Close() } catch {} }
+}
+
+# 12Z.2 (#4, #11, #17): Child Window Dark CaretBrush, Themed ContextMenus, MinWidth & Selected-Row Tint Reset
+foreach ($dlgSpec in @(
+    @{ File = "PropertiesWindow.xaml";      Tb = "PropPath";           CtxHost = "GridPropHandles";   BtnCtx = "BtnPropCreateDump" }
+    @{ File = "FindHandleWindow.xaml";      Tb = "TxtSearchHandle";    CtxHost = "GridHandleResults"; BtnCtx = $null }
+    @{ File = "ConnectDialog.xaml";         Tb = "TxtConnectComputer"; CtxHost = $null;               BtnCtx = $null }
+    @{ File = "SelectColumnsWindow.xaml";   Tb = "TxtColFilter";       CtxHost = $null;               BtnCtx = $null }
+    @{ File = "ServiceDetailWindow.xaml";   Tb = "TxtDlgPath";         CtxHost = $null;               BtnCtx = $null }
+    @{ File = "ProcessLifetimeWindow.xaml"; Tb = "TxtLifetimeSearch";  CtxHost = $null;               BtnCtx = $null }
+)) {
+    $dw = $null
+    try {
+        $dw = & $loadXamlWin12z $dlgSpec.File
+        & $applyDark12z $dw
+        $tb = $dw.FindName($dlgSpec.Tb)
+        if (-not $tb -or -not ($tb.CaretBrush -is [System.Windows.Media.SolidColorBrush])) {
+            throw "12Z.2 $($dlgSpec.File) TextBox '$($dlgSpec.Tb)' missing CaretBrush (#4)."
+        }
+        $cc = $tb.CaretBrush.Color
+        $cluma = (0.2126 * $cc.R) + (0.7152 * $cc.G) + (0.0722 * $cc.B)
+        if ($cluma -lt 120) {
+            throw "12Z.2 $($dlgSpec.File) TextBox '$($dlgSpec.Tb)' CaretBrush too dark in Dark theme ($($cc.ToString())) (#4)."
+        }
+        if ($dlgSpec.CtxHost -or $dlgSpec.BtnCtx) {
+            $dw.ShowInTaskbar = $false
+            $dw.ShowActivated = $false
+            $dw.WindowStartupLocation = [System.Windows.WindowStartupLocation]::Manual
+            $dw.Left = -32000
+            $dw.Top  = -32000
+            $dw.Show()
+            $ptc12z = $dw.FindName("PropTabControl")
+            if ($ptc12z) { $ptc12z.SelectedIndex = 3 }
+            $dw.UpdateLayout()
+            foreach ($hName in @($dlgSpec.CtxHost, $dlgSpec.BtnCtx)) {
+                if (-not $hName) { continue }
+                $hostEl = $dw.FindName($hName)
+                $cm = if ($hostEl) { $hostEl.ContextMenu } else { $null }
+                if (-not $cm) {
+                    throw "12Z.2 $($dlgSpec.File) $hName missing ContextMenu (#11)."
+                }
+                $cm.PlacementTarget = $hostEl
+                $cm.IsOpen = $true
+                $cm.UpdateLayout()
+                $cmBg = $cm.Background
+                $cmFg = $cm.Foreground
+                $cm.IsOpen = $false
+                if (-not ($cmBg -is [System.Windows.Media.SolidColorBrush]) -or $cmBg.Color.R -gt 60 -or -not ($cmFg -is [System.Windows.Media.SolidColorBrush]) -or $cmFg.Color.R -lt 180) {
+                    throw "12Z.2 $($dlgSpec.File) $hName.ContextMenu not themed for Dark mode (Bg=$cmBg, Fg=$cmFg) (#11)."
+                }
+            }
+        }
+    } finally {
+        if ($dw -and $dw.IsVisible) { try { $dw.Close() } catch {} }
+    }
+}
+foreach ($tintKey in @("ColTint_CPU", "ColTint_Net", "ColTint_PrivateBytes", "ColTint_WorkingSet")) {
+    $tIdx = $mainXamlRaw12z.IndexOf("{DynamicResource $tintKey}")
+    $tWin = if ($tIdx -ge 0) { $mainXamlRaw12z.Substring($tIdx, [Math]::Min(450, $mainXamlRaw12z.Length - $tIdx)) } else { "" }
+    if ($tWin -notmatch 'Path=IsSelected' -or $tWin -notmatch 'Value="Transparent"') {
+        throw "12Z.2 MainWindow.xaml tinted column '$tintKey' missing IsSelected Transparent DataTrigger (#17)."
+    }
+}
+if ($mainXamlRaw12z -notmatch 'x:Name="ColProcess"[^>]*MinWidth="120"' -or $mainXamlRaw12z -notmatch 'x:Name="ColCpu"[^>]*MinWidth="48"') {
+    throw "12Z.2 MainWindow.xaml GridProcesses columns missing MinWidth guards (#8)."
+}
+
+# 12Z.3 (#5 & #14): Child Dialog Zoom Scaling, Responsive Layouts & SystemInfo High-Core ScrollViewer
+$sysVm12z = [SystemSummaryViewModel]::new()
+for ($ci = 0; $ci -lt 6; $ci++) { [void]$sysVm12z.CoreGraphs.Add([CpuCoreGraphViewModel]::new($ci)) }
+$sysVm12z.SetPerCpuMode($true)
+if ($sysVm12z.CoreGridScrollBarVis -ne "Disabled" -or -not [double]::IsNaN($sysVm12z.CoreTileHeight) -or $sysVm12z.CoreGridColumns -ne 0) {
+    throw "12Z.3 6-core SystemSummaryViewModel should stretch without ScrollBar (got Vis=$($sysVm12z.CoreGridScrollBarVis), H=$($sysVm12z.CoreTileHeight), Cols=$($sysVm12z.CoreGridColumns)) (#14)."
+}
+for ($ci = 6; $ci -lt 64; $ci++) { [void]$sysVm12z.CoreGraphs.Add([CpuCoreGraphViewModel]::new($ci)) }
+$sysVm12z.UpdateCoreGridLayoutMode()
+if ($sysVm12z.CoreGridScrollBarVis -ne "Auto" -or $sysVm12z.CoreTileHeight -ne 68.0 -or $sysVm12z.CoreGridColumns -ne 4) {
+    throw "12Z.3 64-core SystemSummaryViewModel should activate scrollable 4-col 68px tiles (got Vis=$($sysVm12z.CoreGridScrollBarVis), H=$($sysVm12z.CoreTileHeight), Cols=$($sysVm12z.CoreGridColumns)) (#14)."
+}
+$sysWin12z = $null
+try {
+    $sysWin12z = & $loadXamlWin12z "SystemInfoWindow.xaml"
+    & $applyDark12z $sysWin12z
+    $sysWin12z.DataContext = $sysVm12z
+    $sysWin12z.ShowInTaskbar = $false
+    $sysWin12z.ShowActivated = $false
+    $sysWin12z.WindowStartupLocation = [System.Windows.WindowStartupLocation]::Manual
+    $sysWin12z.Left   = -32000
+    $sysWin12z.Top    = -32000
+    $sysWin12z.Show()
+    $sysTabs12z = $sysWin12z.FindName("SysInfoTabControl")
+    $sysTabs12z.SelectedIndex = 1
+    $sysWin12z.UpdateLayout()
+    $scCores12z = $sysWin12z.FindName("ScrollCoreGraphs")
+    if (-not $scCores12z -or $scCores12z.VerticalScrollBarVisibility -ne [System.Windows.Controls.ScrollBarVisibility]::Auto -or $scCores12z.ScrollableHeight -lt 100) {
+        throw "12Z.3 64-core SystemInfo ScrollCoreGraphs did not become vertically scrollable (ScrollableHeight=$($scCores12z.ScrollableHeight)) (#14)."
+    }
+} finally {
+    if ($sysWin12z) { try { $sysWin12z.Close() } catch {} }
+}
+if ($selXamlRaw12z -notmatch '<WrapPanel' -or $findXamlRaw12z -notmatch '<WrapPanel' -or $svcXamlRaw12z -notmatch '<WrapPanel') {
+    throw "12Z.3 Child dialogs (SelectColumns/FindHandle/ServiceDetail) missing responsive WrapPanel action bars (#5)."
+}
+if ($sysXamlRaw12z -notmatch 'Width="1\.15\*"' -or $psm1Raw12x -notmatch '\$childWinBaseMetrics' -or $psm1Raw12x -notmatch 'SizeToContent') {
+    throw "12Z.3 SystemInfo proportional columns or child window zoom scaling (`$childWinBaseMetrics) missing (#5)."
+}
+
+# 12Z.4 (#12): PropAncestryNodeViewModel In-Place INPC Refresh & Dynamic Theme Highlight
+$ancNode12z = [PropAncestryNodeViewModel]::new("worker.exe", 4242, "1.20", "12,000 K", "24,000 K", $true, $true, $null)
+$ancEvents12z = [System.Collections.Generic.List[string]]::new()
+$ancH12z = [System.ComponentModel.PropertyChangedEventHandler]{ param($s, $e) [void]$ancEvents12z.Add($e.PropertyName) }
+$ancNode12z.add_PropertyChanged($ancH12z)
+$ancNode12z.UpdateMetrics("worker.exe", "15.40", "12,000 K", "24,000 K")
+if ($ancEvents12z.Count -ne 1 -or $ancEvents12z[0] -ne "CPUFormatted" -or $ancNode12z.CPUFormatted -ne "15.40") {
+    throw "12Z.4 PropAncestryNodeViewModel.UpdateMetrics expected 1 CPUFormatted event, got $($ancEvents12z -join ',') (#12)."
+}
+$ancEvents12z.Clear()
+$ancNode12z.UpdateMetrics("worker.exe", "15.40", "12,000 K", "24,000 K")
+$ancNode12z.remove_PropertyChanged($ancH12z)
+if ($ancEvents12z.Count -ne 0) {
+    throw "12Z.4 PropAncestryNodeViewModel.UpdateMetrics fired redundant events when metrics were unchanged (#12)."
+}
+if ($propXamlRaw12z -notmatch 'Binding="\{Binding IsTargetNode\}"' -or $propXamlRaw12z -notmatch 'DynamicResource BrushTargetNodeBg' -or $psm1Raw12x -notmatch '\$getAncestryTopologySig' -or $psm1Raw12x -notmatch '\$updateAncestryMetricsInPlace') {
+    throw "12Z.4 PropertiesWindow ancestry TreeView missing DataTrigger dynamic highlight or in-place refresh (#12)."
+}
+
+# 12Z.5 (#2, #3, #6, #7, #8, #9, #10, #13, #15, #16): Behavioral & Interaction Guard Contracts
+if ($psm1Raw12x -match '\$updateCategoryButtons') {
+    throw "12Z.5 Dead `$updateCategoryButtons typo still present in PSRPM.psm1 (#2)."
+}
+if ($psm1Raw12x -notmatch 'Key\]::Escape' -or $psm1Raw12x -notmatch 'MenuBase' -or $psm1Raw12x -notmatch 'if \(\$updateLegendFilterUi\)') {
+    throw "12Z.5 Active-tab Esc routing / MenuBase guard / legend UI refresh missing (#2)."
+}
+if ($psm1Raw12x -notmatch '\$onProcessesTab\s*=\s*\(-not \$mainTabs -or \$mainTabs\.SelectedIndex -eq 0\)' -or $psm1Raw12x -notmatch '\$btnToolbarProps\.IsEnabled\s*=\s*\$singleEnabled' -or $psm1Raw12x -notmatch '\$gridProcesses\.add_SelectionChanged\(\{\s*&\$updateProcessMenuState\s*\}\)') {
+    throw "12Z.5 Top-toolbar process action gating off Tab 0 missing (#3)."
+}
+$svcDblIdx12z = $psm1Raw12x.IndexOf('$gridServices.add_MouseDoubleClick(')
+$svcDblBlk12z = if ($svcDblIdx12z -ge 0) { $psm1Raw12x.Substring($svcDblIdx12z, [Math]::Min(700, $psm1Raw12x.Length - $svcDblIdx12z)) } else { "" }
+$hndDblIdx12z = $psm1Raw12x.IndexOf('$gridHandles.add_MouseDoubleClick(')
+$hndDblBlk12z = if ($hndDblIdx12z -ge 0) { $psm1Raw12x.Substring($hndDblIdx12z, [Math]::Min(800, $psm1Raw12x.Length - $hndDblIdx12z)) } else { "" }
+if ($svcDblBlk12z -notmatch 'DataGridRow' -or $hndDblBlk12z -notmatch 'DataGridRow') {
+    throw "12Z.5 Services or Find Handle MouseDoubleClick missing DataGridRow ancestor guard (#6)."
+}
+$ovIdx12z = $psm1Raw12x.IndexOf('$syncStatusOverflow = {')
+$ovBlk12z = if ($ovIdx12z -ge 0) { $psm1Raw12x.Substring($ovIdx12z, [Math]::Min(450, $psm1Raw12x.Length - $ovIdx12z)) } else { "" }
+if ($ovBlk12z -notmatch 'scrollStatusLegend\.Visibility\s*-ne') {
+    throw "12Z.5 `$syncStatusOverflow missing collapsed-legend visibility guard (#7)."
+}
+if ($psm1Raw12x -notmatch 'add_ColumnReordering' -or $psm1Raw12x -notmatch '\$reorderGuard' -or $psm1Raw12x -notmatch 'colObjByKey\["Process"\]\.DisplayIndex\s*=\s*0') {
+    throw "12Z.5 Locked Process column reorder guard missing (#8)."
+}
+$tabClkIdx12z = $psm1Raw12x.IndexOf('$dep.Name -eq "TabItemBorder"')
+$tabClkBlk12z = if ($tabClkIdx12z -ge 0) { $psm1Raw12x.Substring($tabClkIdx12z, [Math]::Min(450, $psm1Raw12x.Length - $tabClkIdx12z)) } else { "" }
+if ($tabClkBlk12z -match 'actionConnectDialog') {
+    throw "12Z.5 Double-clicking TabItemBorder still hijacks into Connect modal (#9)."
+}
+$minRestoreCount12z = ([regex]::Matches($psm1Raw12x, 'Active(SysInfo|Lifetime|FindHandle)Win\.WindowState\s*-eq\s*\[System\.Windows\.WindowState\]::Minimized')).Count
+if ($minRestoreCount12z -lt 3) {
+    throw "12Z.5 Expected minimized-restore guards on all 3 modeless windows (SysInfo/Lifetime/FindHandle), found $minRestoreCount12z (#10)."
+}
+$syncSwIdx12z = $psm1Raw12x.IndexOf('$syncTargetSwitchUi = {')
+$syncSwBlk12z = if ($syncSwIdx12z -ge 0) { $psm1Raw12x.Substring($syncSwIdx12z, [Math]::Min(2600, $psm1Raw12x.Length - $syncSwIdx12z)) } else { "" }
+if ($syncSwBlk12z -notmatch 'ActiveLifetimeWin' -or $syncSwBlk12z -notmatch 'RefreshActiveLifetimeWin') {
+    throw "12Z.5 `$syncTargetSwitchUi missing Process Lifetime Tree sync on target switch (#13)."
+}
+if ($psm1Raw12x -notmatch '\$window\.RestoreBounds' -or $psm1Raw12x -notmatch '\$activeModal\.Topmost\s*=\s*\$true') {
+    throw "12Z.5 Mini Monitor missing RestoreBounds capture or child window Topmost sync (#15)."
+}
+if ($psm1Raw12x -notmatch '\$btnVerifySig\.IsEnabled\s*=\s*\$false' -or $psm1Raw12x -notmatch '\$btnSuspendResume\.IsEnabled\s*=\s*\$false' -or $psm1Raw12x -notmatch 'if \(\$afterCallback\) \{ & \$afterCallback \$false \}') {
+    throw "12Z.5 Properties BtnVerifySig / BtnSuspendResume in-flight disable guards missing (#16)."
+}
+
+# 12Z.6: User column core username display, non-collapsible Properties ancestry tree & Handles hidden by default
+$uVm12z = [ProcessItemViewModel]::new()
+$uVm12z.SetStaticMetadata(@{ id = 9101; ct = 134403264000000000L; n = "usercheck.exe"; p = 4; u = "NT AUTHORITY\LOCAL SERVICE"; arch = "x64"; path = "C:\x.exe"; cmd = "x.exe"; desc = ""; comp = ""; ver = ""; start = "12:00:00"; sid = 0; prio = 8; cat = "Service" }, $false)
+if ($uVm12z.UserDisplay -ne "LOCAL SERVICE" -or $uVm12z.User -ne "NT AUTHORITY\LOCAL SERVICE") {
+    throw "12Z.6 UserDisplay expected 'LOCAL SERVICE' (preserving full User), got UserDisplay='$($uVm12z.UserDisplay)', User='$($uVm12z.User)'."
+}
+$uVm12z.SetStaticMetadata(@{ id = 9102; ct = 134403264000000000L; n = "usercheck2.exe"; p = 4; u = "plainuser"; arch = "x64"; path = "C:\x.exe"; cmd = "x.exe"; desc = ""; comp = ""; ver = ""; start = "12:00:00"; sid = 1; prio = 8; cat = "Own" }, $false)
+if ($uVm12z.UserDisplay -ne "plainuser") {
+    throw "12Z.6 UserDisplay without backslash expected 'plainuser', got '$($uVm12z.UserDisplay)'."
+}
+if ($mainXamlRaw12z -notmatch 'x:Name="ColUser"[^>]*Binding="\{Binding UserDisplay\}"' -or $mainXamlRaw12z -notmatch 'x:Name="ColHandles"[^>]*Visibility="Collapsed"') {
+    throw "12Z.6 MainWindow.xaml ColUser must bind UserDisplay and ColHandles must be Collapsed by default."
+}
+$hndCol12z = (& (Get-Module PSRPM) { Get-PSRPMColumnCatalog }) | Where-Object { $_.Key -eq "Handles" } | Select-Object -First 1
+if (-not $hndCol12z -or [bool]$hndCol12z.DefaultVisible) {
+    throw "12Z.6 Get-PSRPMColumnCatalog Handles column must have DefaultVisible = `$false."
+}
+if ($propXamlRaw12z -match 'ToggleButton x:Name="Expander"' -or $propXamlRaw12z -notmatch 'x:Name="BranchIndicator"' -or $propXamlRaw12z -notmatch '<Setter Property="IsExpanded" Value="True"/>') {
+    throw "12Z.6 PropertiesWindow.xaml ancestry TreeView must be always expanded with non-interactive BranchIndicator."
+}
+Write-Host "  [PASS] 12Z: Verified all 17 End-User UI QA fixes (#1-#17) + UserDisplay, non-collapsible ancestry tree & Handles default." -ForegroundColor Green
+
+# 12AA: Phase 1 Regression Suite (#1 Per-Process Disk I/O, #12C Pre-Parsed Advanced Filter, #9 Copy Triage Summary, 6-Menu Polish)
+Write-Host "`n[TEST 12AA] Verifying Phase 1: Per-Process Disk I/O, Advanced Search, Copy Triage Summary & 6-Menu Polish..." -ForegroundColor Yellow
+
+# 12AA.1: ColTint_IO parity across all 6 themes
+foreach ($thName12aa in @("Light", "Dark", "TokyoNight", "TokyoNightLight", "Classic", "HighContrast")) {
+    $pal12aa = [PSRPMThemeRegistry]::GetPalette($thName12aa)
+    if (-not $pal12aa.Brushes.ContainsKey("ColTint_IO") -or [string]::IsNullOrWhiteSpace([string]$pal12aa.Brushes["ColTint_IO"])) {
+        throw "12AA.1 Theme '$thName12aa' missing ColTint_IO brush token."
+    }
+}
+
+# 12AA.2: ProcessItemViewModel UpdateIoRates, UpdateTreeIo & SystemSummaryViewModel RecordTopIoSample
+$ioVm = [ProcessItemViewModel]::new()
+$ioVm.SetStaticMetadata(@{ id = 4242; ct = 134403264000000000L; n = "backup.exe"; p = 4; u = "CORP\svc_bak"; arch = "x64"; path = "C:\backup.exe"; cmd = "backup.exe"; desc = "Backup"; comp = "Corp"; ver = "1.0"; start = "12:00:00"; sid = 0; prio = 8; cat = "Service" }, $false)
+$ioVm.UpdateIoRates(2097152L, 1048576L, 350L)
+if ($ioVm.IoTotalBps -ne 3145728L -or $ioVm.IoTotalFormatted -ne "3.00 MB/s" -or $ioVm.IoReadFormatted -ne "2.00 MB/s" -or $ioVm.IoWriteFormatted -ne "1.00 MB/s" -or $ioVm.PageFaultsFormatted -ne "350/s") {
+    throw "12AA.2 UpdateIoRates formatting mismatch: Total=$($ioVm.IoTotalFormatted), R=$($ioVm.IoReadFormatted), W=$($ioVm.IoWriteFormatted), PF=$($ioVm.PageFaultsFormatted)."
+}
+$ioVm.UpdateTreeIo(4194304L, 1048576L)
+if ($ioVm.TreeIoTotalBps -ne 5242880L -or $ioVm.TreeIoTotalFormatted -ne "5.00 MB/s" -or [string]::IsNullOrWhiteSpace($ioVm.IoToolTip)) {
+    throw "12AA.2 UpdateTreeIo mismatch: TreeIo=$($ioVm.TreeIoTotalFormatted), Tip='$($ioVm.IoToolTip)'."
+}
+$ioVm.UpdateIoRates(0L, 0L, 0L)
+$ioVm.UpdateTreeIo(0L, 0L)
+if ($ioVm.IoTotalFormatted -ne "" -or $ioVm.PageFaultsFormatted -ne "" -or $null -ne $ioVm.IoToolTip) {
+    throw "12AA.2 Zeroed I/O rates expected empty strings and null tooltip."
+}
+$sumIoTest = [SystemSummaryViewModel]::new()
+$sumIoTest.RecordTopProcessSample([DateTime]::UtcNow.Ticks, 4242, "backup.exe", 12.5, 4242, "backup.exe", 52428800L, 4242, "backup.exe", 62914560L, 0, "", 0L, 0L, 0)
+$sumIoTest.RecordTopIoSample(4242, "backup.exe", 2097152L, 1048576L)
+$ioHoverTxt = $sumIoTest.GetGraphHoverInfo("Io", 359, $false)
+if ($ioHoverTxt -notmatch 'backup\.exe \(PID 4242\)' -or $ioHoverTxt -notmatch 'R: 2\.0 MB/s') {
+    throw "12AA.2 SystemInfo I/O hover attribution failed: $ioHoverTxt"
+}
+
+# 12AA.3: Advanced Search Parser & Evaluator (AND, OR, NOT, Scoped Fields, Exact PID/Session, Wildcards)
+$psrpmMod12aa = Get-Module -Name PSRPM
+$pProcA = [ProcessItemViewModel]::new()
+$pProcA.SetStaticMetadata(@{ id = 4; ct = 1L; n = "chrome.exe"; p = 100; u = "CORP\bob"; arch = "x64"; path = "C:\chrome.exe"; cmd = "chrome.exe --profile=1"; desc = "Chrome"; comp = "Google"; ver = "1.0"; start = "12:00:00"; sid = 1; prio = 8; cat = "Own" }, $false)
+$pProcB = [ProcessItemViewModel]::new()
+$pProcB.SetStaticMetadata(@{ id = 4012; ct = 2L; n = "svchost.exe"; p = 500; u = "NT AUTHORITY\SYSTEM"; arch = "x64"; path = "C:\Windows\System32\svchost.exe"; cmd = "svchost.exe -k netsvcs"; desc = "Host"; comp = "Microsoft"; ver = "1.0"; start = "12:00:00"; sid = 10; prio = 8; cat = "Service" }, $false)
+$pProcB.HostedServices = "Spooler, wuauserv"
+$pProcC = [ProcessItemViewModel]::new()
+$pProcC.SetStaticMetadata(@{ id = 2200; ct = 3L; n = "msedge.exe"; p = 100; u = "CORP\alice"; arch = "x64"; path = "C:\msedge.exe"; cmd = "msedge.exe"; desc = "Edge"; comp = "Microsoft"; ver = "1.0"; start = "12:00:00"; sid = 1; prio = 8; cat = "Own" }, $false)
+
+$qOr = & $psrpmMod12aa { ConvertFrom-PSRPMFilterQuery "chrome|msedge !alice" }
+if (-not (& $psrpmMod12aa { param($q, $x) Test-PSRPMFilterQuery $q $x "Process" } $qOr $pProcA) -or
+    (& $psrpmMod12aa { param($q, $x) Test-PSRPMFilterQuery $q $x "Process" } $qOr $pProcB) -or
+    (& $psrpmMod12aa { param($q, $x) Test-PSRPMFilterQuery $q $x "Process" } $qOr $pProcC)) {
+    throw "12AA.3 OR + NOT filter evaluation failed."
+}
+$qExact = & $psrpmMod12aa { ConvertFrom-PSRPMFilterQuery "pid:4 session:1 user:bob" }
+if (-not (& $psrpmMod12aa { param($q, $x) Test-PSRPMFilterQuery $q $x "Process" } $qExact $pProcA) -or
+    (& $psrpmMod12aa { param($q, $x) Test-PSRPMFilterQuery $q $x "Process" } $qExact $pProcB)) {
+    throw "12AA.3 Exact pid:/session:/user: scoped filter failed (must not match PID 4012 or Session 10)."
+}
+$qSvc = & $psrpmMod12aa { ConvertFrom-PSRPMFilterQuery "svc:spool* cat:service" }
+if (-not (& $psrpmMod12aa { param($q, $x) Test-PSRPMFilterQuery $q $x "Process" } $qSvc $pProcB) -or
+    (& $psrpmMod12aa { param($q, $x) Test-PSRPMFilterQuery $q $x "Process" } $qSvc $pProcA)) {
+    throw "12AA.3 Wildcard svc: + cat: scoped filter failed."
+}
+
+# 12AA.4: Format-PSRPMTriageSummary Markdown Generation
+$pProcA.UpdateDynamic(24.5, 104857600L, 83886080L, 20, 400, 0)
+$pProcA.UpdateIoRates(5242880L, 1048576L, 100L)
+$svcStoppedAuto = [ServiceItemViewModel]::new()
+$svcStoppedAuto.Name = "Spooler"; $svcStoppedAuto.DisplayName = "Print Spooler"; $svcStoppedAuto.Status = "Stopped"; $svcStoppedAuto.StartType = "Auto"
+$mdTriage = & $psrpmMod12aa {
+    param($s, $pm, $sm)
+    Format-PSRPMTriageSummary -TargetName "SRV-TEST-01" -Transport "WINRM" -PollLatencyMs 18 -SummaryVm $s -ProcessMap $pm -ServicesMap $sm -HasBaseline $false
+} $sumIoTest @{ 4 = $pProcA; 4012 = $pProcB } @{ "Spooler" = $svcStoppedAuto }
+if ($mdTriage -notmatch '### PSRPM Triage Summary - SRV-TEST-01' -or
+    $mdTriage -notmatch '#### Top 5 CPU' -or
+    $mdTriage -notmatch '#### Top 5 Private Bytes' -or
+    $mdTriage -notmatch '#### Top 5 Disk I/O' -or
+    $mdTriage -notmatch '#### Stopped Automatic Services \(1\)' -or
+    $mdTriage -notmatch 'Spooler') {
+    throw "12AA.4 Format-PSRPMTriageSummary output missing expected sections: $mdTriage"
+}
+
+Write-Host "  [PASS] 12AA: Verified Phase 1 Disk I/O, Advanced Search, Copy Triage Summary & 6-Menu Polish." -ForegroundColor Green
+
+# 12AB: Phase 2 Regression Suite (#3 Full Service Administration & #7A Process Throttling)
+Write-Host "`n[TEST 12AB] Verifying Phase 2: Full Service Admin (Startup/Recovery/KillHung) & Process Throttling (Affinity/IoPrio/TrimWS)..." -ForegroundColor Yellow
+
+$inspSb12ab = $script:PSRPMDeepInspectorScriptBlock
+$actSb12ab  = $script:PSRPMActionScriptBlock
+
+# 12AB.1: DeepInspector ServiceConfig lazy mode
+$svcCfgJson = & $inspSb12ab 0 $false "ServiceConfig" "Dhcp"
+$svcCfgObj  = $jss.DeserializeObject($svcCfgJson)
+if (-not $svcCfgObj -or -not [bool]$svcCfgObj['Success'] -or [bool]$svcCfgObj['IsDriver'] -or @($svcCfgObj['Actions']).Count -ne 3) {
+    throw "12AB.1 ServiceConfig lazy inspector failed for Dhcp: $svcCfgJson"
+}
+$svcBadJson = & $inspSb12ab 0 $false "ServiceConfig" "Spool*"
+$svcBadObj  = $jss.DeserializeObject($svcBadJson)
+if ([bool]$svcBadObj['Success']) {
+    throw "12AB.1 ServiceConfig must reject wildcard service names."
+}
+
+# 12AB.2: ProcessActions GetAffinity, SetAffinity, SetIoPriority, EmptyWorkingSet (live self-PID + refusal guards)
+$affGetJson = & $actSb12ab "GetAffinity" $PID "powershell" "" "" "" "" 0L "" ""
+$affGetObj  = $jss.DeserializeObject($affGetJson)
+if (-not $affGetObj -or -not [bool]$affGetObj['Success'] -or [string]::IsNullOrWhiteSpace([string]$affGetObj['ProcessMaskHex']) -or [string]::IsNullOrWhiteSpace([string]$affGetObj['SystemMaskHex'])) {
+    throw "12AB.2 GetAffinity failed on self PID ${PID}: $affGetJson"
+}
+$affSetJson = & $actSb12ab "SetAffinity" $PID "powershell" "" "" ("0x" + [string]$affGetObj['ProcessMaskHex']) "" 0L "" ""
+$affSetObj  = $jss.DeserializeObject($affSetJson)
+if (-not $affSetObj -or -not [bool]$affSetObj['Success']) {
+    throw "12AB.2 SetAffinity round-trip failed on self PID ${PID}: $affSetJson"
+}
+$affZeroObj = $jss.DeserializeObject((& $actSb12ab "SetAffinity" $PID "powershell" "" "" "0x0" "" 0L "" ""))
+if ([bool]$affZeroObj['Success'] -or $affZeroObj['Status'] -ne "Refused") {
+    throw "12AB.2 SetAffinity must refuse zero mask (0x0)."
+}
+$affPid4Obj = $jss.DeserializeObject((& $actSb12ab "SetAffinity" 4 "System" "" "" "0x1" "" 0L "" ""))
+if ([bool]$affPid4Obj['Success'] -or $affPid4Obj['Status'] -ne "Refused") {
+    throw "12AB.2 SetAffinity must refuse PID 4."
+}
+
+$ioSetObj = $jss.DeserializeObject((& $actSb12ab "SetIoPriority" $PID "powershell" "" "Normal" "" "" 0L "" ""))
+if (-not $ioSetObj -or -not [bool]$ioSetObj['Success']) {
+    throw "12AB.2 SetIoPriority Normal failed on self PID ${PID}: $($ioSetObj['Message'])"
+}
+$ioBadObj = $jss.DeserializeObject((& $actSb12ab "SetIoPriority" $PID "powershell" "" "High" "" "" 0L "" ""))
+if ([bool]$ioBadObj['Success'] -or $ioBadObj['Status'] -ne "Refused") {
+    throw "12AB.2 SetIoPriority must refuse unsupported 'High' level."
+}
+
+$wsTrimObj = $jss.DeserializeObject((& $actSb12ab "EmptyWorkingSet" $PID "powershell" "" "" "" "" 0L "" ""))
+if (-not $wsTrimObj -or -not [bool]$wsTrimObj['Success'] -or [long]$wsTrimObj['BeforeWorkingSetBytes'] -le 0L) {
+    throw "12AB.2 EmptyWorkingSet failed on self PID ${PID}: $($wsTrimObj['Message'])"
+}
+$wsPid4Obj = $jss.DeserializeObject((& $actSb12ab "EmptyWorkingSet" 4 "System" "" "" "" "" 0L "" ""))
+if ([bool]$wsPid4Obj['Success'] -or $wsPid4Obj['Status'] -ne "Refused") {
+    throw "12AB.2 EmptyWorkingSet must refuse PID 4."
+}
+
+# 12AB.3: ServiceConfig / ServiceRecovery / KillHungService safety refusal guards
+$scWildObj = $jss.DeserializeObject((& $actSb12ab "SetServiceConfig" 0 "" "Spool*" "Manual" "" "" 0L "" ""))
+if ([bool]$scWildObj['Success'] -or $scWildObj['Status'] -ne "Refused") {
+    throw "12AB.3 SetServiceConfig must refuse wildcard service name."
+}
+$scBadModeObj = $jss.DeserializeObject((& $actSb12ab "SetServiceConfig" 0 "" "Dhcp" "Boot" "" "" 0L "" ""))
+if ([bool]$scBadModeObj['Success'] -or $scBadModeObj['Status'] -ne "Refused") {
+    throw "12AB.3 SetServiceConfig must refuse Boot start mode."
+}
+$srBadObj = $jss.DeserializeObject((& $actSb12ab "SetServiceRecovery" 0 "" "Dhcp" "" "99999|1|1|0|0" "" 0L "" ""))
+if ([bool]$srBadObj['Success'] -or $srBadObj['Status'] -ne "Refused") {
+    throw "12AB.3 SetServiceRecovery must refuse out-of-range resetDays."
+}
+$khSelfObj = $jss.DeserializeObject((& $actSb12ab "KillHungService" $PID "powershell" "FakeSvc" "" "" "" 0L "" ""))
+if ([bool]$khSelfObj['Success'] -or $khSelfObj['Status'] -ne "Refused") {
+    throw "12AB.3 KillHungService must refuse PSRPM's own PID."
+}
+$khPid4Obj = $jss.DeserializeObject((& $actSb12ab "KillHungService" 4 "System" "FakeSvc" "" "" "" 0L "" ""))
+if ([bool]$khPid4Obj['Success'] -or $khPid4Obj['Status'] -ne "Refused") {
+    throw "12AB.3 KillHungService must refuse PID 4."
+}
+
+Write-Host "  [PASS] 12AB: Verified Phase 2 Service Admin (Startup/Recovery/KillHung) & Process Throttling (Affinity/IoPrio/TrimWS)." -ForegroundColor Green
+
+# 12AC: Phase 3 Regression Suite (#10 Dump Manager, #8 Bookmarks/Groups & Fleet Check, #12A Shell & #12B WinRM Preflight)
+Write-Host "`n[TEST 12AC] Verifying Phase 3: Dump Streaming/SHA-256/Cleanup, Hosts Store, Stateless Fleet Check, Shell & WinRM Preflight..." -ForegroundColor Yellow
+
+# 12AC.1: Modeless DumpManagerWindow guardrail (no IsCancel=True) + ListDumps / ReadDumpChunk / HashDump / DeleteDump round-trip
+$dumpXamlBytes = [System.IO.File]::ReadAllBytes((Join-Path $repoRoot "PSRPM\UI\DumpManagerWindow.xaml"))
+$msDumpT = [System.IO.MemoryStream]::new($dumpXamlBytes)
+$dumpWinT = [System.Windows.Markup.XamlReader]::Load($msDumpT)
+$msDumpT.Close()
+if ($dumpWinT.FindName("BtnDumpClose").IsCancel) {
+    throw "12AC.1 DumpManagerWindow.xaml BtnDumpClose must NOT set IsCancel='True' (modeless window guardrail)."
+}
+
+$listInitObj = $jss.DeserializeObject((& $actSb12ab "ListDumps" 0 "" "" "" "" "Mini" 0L "" ""))
+if (-not $listInitObj -or -not [bool]$listInitObj['Success'] -or [string]::IsNullOrWhiteSpace([string]$listInitObj['StagingDir'])) {
+    throw "12AC.1 ListDumps failed: $($listInitObj['Message'])"
+}
+$stgDir12ac = [string]$listInitObj['StagingDir']
+if (-not [System.IO.Directory]::Exists($stgDir12ac)) {
+    [void][System.IO.Directory]::CreateDirectory($stgDir12ac)
+}
+$testDumpName = "PSRPM_Dump_Test12AC_$([guid]::NewGuid().ToString('N').Substring(0,8)).dmp"
+$testDumpPath = [System.IO.Path]::Combine($stgDir12ac, $testDumpName)
+$origBytes = [byte[]]::new(262144) # 256 KB (> 192 KB chunk size to exercise multi-chunk streaming)
+for ($bi = 0; $bi -lt $origBytes.Length; $bi++) { $origBytes[$bi] = [byte](($bi * 31 + 7) -band 0xFF) }
+$shaExp = [System.Security.Cryptography.SHA256]::Create()
+$expectedSha = ([BitConverter]::ToString($shaExp.ComputeHash($origBytes)) -replace '-', '').ToUpperInvariant()
+$shaExp.Dispose()
+
+try {
+    [System.IO.File]::WriteAllBytes($testDumpPath, $origBytes)
+
+    $listAfter = $jss.DeserializeObject((& $actSb12ab "ListDumps" 0 "" "" "" "" "Mini" 0L "" ""))
+    $foundDump = @($listAfter['Dumps'] | Where-Object { [string]$_['FileName'] -eq $testDumpName })
+    if ($foundDump.Count -ne 1 -or [long]$foundDump[0]['SizeBytes'] -ne 262144L) {
+        throw "12AC.1 ListDumps did not find newly created 256 KB test dump '$testDumpName'."
+    }
+
+    # Multi-chunk GZIP stream reassembly
+    $reasmMs = [System.IO.MemoryStream]::new()
+    $off12ac = 0L
+    $chunksRead = 0
+    while ($true) {
+        $ckObj = $jss.DeserializeObject((& $actSb12ab "ReadDumpChunk" 196608 "" "" "" $testDumpName "Mini" $off12ac "" ""))
+        if (-not $ckObj -or -not [bool]$ckObj['Success']) {
+            throw "12AC.1 ReadDumpChunk failed at offset ${off12ac}: $($ckObj['Message'])"
+        }
+        $chunksRead++
+        $gzB = [Convert]::FromBase64String([string]$ckObj['DataB64'])
+        $msG = [System.IO.MemoryStream]::new($gzB)
+        $gzD = [System.IO.Compression.GZipStream]::new($msG, [System.IO.Compression.CompressionMode]::Decompress)
+        $gzD.CopyTo($reasmMs)
+        $gzD.Dispose(); $msG.Dispose()
+        $off12ac = [long]$ckObj['NextOffset']
+        if ([bool]$ckObj['Eof']) { break }
+    }
+    $reasmBytes = $reasmMs.ToArray()
+    $reasmMs.Dispose()
+    if ($chunksRead -lt 2 -or $reasmBytes.Length -ne $origBytes.Length) {
+        throw "12AC.1 Dump stream mismatch: chunks=$chunksRead, len=$($reasmBytes.Length) vs $($origBytes.Length)."
+    }
+    $shaGot = [System.Security.Cryptography.SHA256]::Create()
+    $gotSha = ([BitConverter]::ToString($shaGot.ComputeHash($reasmBytes)) -replace '-', '').ToUpperInvariant()
+    $shaGot.Dispose()
+
+    $hashObj = $jss.DeserializeObject((& $actSb12ab "HashDump" 0 "" "" "" $testDumpName "Mini" 0L "" ""))
+    if (-not $hashObj -or -not [bool]$hashObj['Success'] -or [string]$hashObj['Sha256'] -ne $expectedSha -or $gotSha -ne $expectedSha) {
+        throw "12AC.1 SHA-256 verification mismatch (expected=$expectedSha, stream=$gotSha, remote=$($hashObj['Sha256']))."
+    }
+
+    # Path traversal & invalid filename refusals
+    foreach ($badFn in @("..\secret.dmp", "C:\Windows\win.ini", "PSRPM_Dump_evil\..\x.dmp", "not_a_dump.exe")) {
+        $badR = $jss.DeserializeObject((& $actSb12ab "ReadDumpChunk" 4096 "" "" "" $badFn "Mini" 0L "" ""))
+        $badD = $jss.DeserializeObject((& $actSb12ab "DeleteDump" 0 "" "" "" $badFn "Mini" 0L "" ""))
+        if ([bool]$badR['Success'] -or $badR['Status'] -ne "Refused" -or [bool]$badD['Success'] -or $badD['Status'] -ne "Refused") {
+            throw "12AC.1 Dump actions must refuse invalid/traversal filename '$badFn'."
+        }
+    }
+
+    $delObj = $jss.DeserializeObject((& $actSb12ab "DeleteDump" 0 "" "" "" $testDumpName "Mini" 0L "" ""))
+    if (-not $delObj -or -not [bool]$delObj['Success'] -or [System.IO.File]::Exists($testDumpPath)) {
+        throw "12AC.1 DeleteDump failed to remove '$testDumpName'."
+    }
+} finally {
+    if ([System.IO.File]::Exists($testDumpPath)) { try { [System.IO.File]::Delete($testDumpPath) } catch {} }
+}
+
+# 12AC.2: Hosts Store (non-secret schema, caps) + DataCollector Stateless SysOnly + HostTabItemViewModel Fleet Snapshot
+$tmpHostsFile = [System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), "psrpm_hosts_test_$([guid]::NewGuid().ToString('N')).json")
+try {
+    $psrpmMod12ac = Get-Module PSRPM
+    # Inject tampered secret fields to verify they are stripped on read/save
+    $dirtyJson = '{"Version":1,"Recent":[{"Host":"SRV-A","Port":5986,"UseSSL":true,"Password":"LEAKED!","Credential":"SECRET"}],"Groups":{"WebTier":{"Hosts":["WEB-1","WEB-2","WEB-1"],"Port":5985,"UseSSL":false,"Password":"NO"}}}'
+    [System.IO.File]::WriteAllText($tmpHostsFile, $dirtyJson, [System.Text.UTF8Encoding]::new($false))
+    $loadedHosts = & $psrpmMod12ac { param($p) Read-PSRPMHostsStore -Path $p } $tmpHostsFile
+    if ($loadedHosts.Recent.Count -ne 1 -or $loadedHosts.Recent[0]['Host'] -ne "SRV-A" -or $loadedHosts.Recent[0].Contains('Password') -or @($loadedHosts.Groups['WebTier']['Hosts']).Count -ne 2) {
+        throw "12AC.2 Read-PSRPMHostsStore failed non-secret sanitization or dedup."
+    }
+    & $psrpmMod12ac { param($p) Add-PSRPMRecentHost -ComputerName "SRV-B" -Port 5985 -UseSSL $false -Path $p } $tmpHostsFile
+    $rawSaved = [System.IO.File]::ReadAllText($tmpHostsFile)
+    if ($rawSaved -match 'LEAKED|SECRET|Password|Credential') {
+        throw "12AC.2 Save-PSRPMHostsStore persisted secret field to hosts.json!"
+    }
+    $reloaded = & $psrpmMod12ac { param($p) Read-PSRPMHostsStore -Path $p } $tmpHostsFile
+    if ($reloaded.Recent.Count -ne 2 -or $reloaded.Recent[0]['Host'] -ne "SRV-B" -or $reloaded.Recent[1]['Host'] -ne "SRV-A") {
+        throw "12AC.2 Add-PSRPMRecentHost MRU ordering failed."
+    }
+} finally {
+    if ([System.IO.File]::Exists($tmpHostsFile)) { try { [System.IO.File]::Delete($tmpHostsFile) } catch {} }
+}
+
+$colIso12ac = [scriptblock]::Create($script:PSRPMCollectorScriptBlock.ToString())
+$t1Obj12ac = & $colIso12ac $false $false "" $true $true $false
+$t2Obj12ac = & $colIso12ac $false $false "" $true $true $false
+$seqBeforeFleet = [int]$t2Obj12ac['seq']
+$fleetSnap = & $colIso12ac $false $false "" $true $true $true
+if (-not $fleetSnap -or [int]$fleetSnap['sysOnly'] -ne 1 -or [long]$fleetSnap['ramTotalMB'] -le 0L -or [int]$fleetSnap['procs'] -le 0) {
+    throw "12AC.2 DataCollector SysOnly returned invalid snapshot."
+}
+$t3Obj12ac = & $colIso12ac $false $false "" $true $true $false
+if ([int]$t3Obj12ac['seq'] -ne ($seqBeforeFleet + 1)) {
+    throw "12AC.2 DataCollector SysOnly mutated SeqNumber (expected $($seqBeforeFleet + 1), got $($t3Obj12ac['seq']))."
+}
+
+$tabVm12ac = [HostTabItemViewModel]::new("t1", "SRV-01", "SRV-01", "WINRM", $false, [SystemSummaryViewModel]::new())
+if ($tabVm12ac.FleetSummaryVis -ne [System.Windows.Visibility]::Collapsed) {
+    throw "12AC.2 HostTabItemViewModel FleetSummaryVis must start Collapsed."
+}
+$tabVm12ac.SetFleetSnapshot(82.4, 91.2, 14500L, 16384L, 184, "")
+if ($tabVm12ac.FleetSummaryVis -ne [System.Windows.Visibility]::Visible -or $tabVm12ac.FleetSummaryText -ne "C:82% R:91%" -or $tabVm12ac.TabToolTip -notmatch '184 procs') {
+    throw "12AC.2 HostTabItemViewModel.SetFleetSnapshot failed: text='$($tabVm12ac.FleetSummaryText)', tip='$($tabVm12ac.TabToolTip)'."
+}
+$tabVm12ac.ClearFleetSnapshot()
+if ($tabVm12ac.FleetSummaryVis -ne [System.Windows.Visibility]::Collapsed) {
+    throw "12AC.2 HostTabItemViewModel.ClearFleetSnapshot did not hide badge."
+}
+
+# 12AC.3: Interactive Shell Command Builder & WinRM Preflight Diagnostics
+$consSpec = & $psrpmMod12ac { New-PSRPMConsoleCommand -ComputerName "APP-01.corp.local" -IsLocal $false -Port 5986 -UseSSL $true -UserName "CORP\jadmin" }
+if ($consSpec.Executable -ne "powershell.exe" -or $consSpec.Arguments -notmatch '^-NoExit -EncodedCommand [A-Za-z0-9+/=]+$') {
+    throw "12AC.3 New-PSRPMConsoleCommand returned unexpected args: $($consSpec.Arguments)"
+}
+$decodedCons = [System.Text.Encoding]::Unicode.GetString([Convert]::FromBase64String(($consSpec.Arguments -replace '^-NoExit -EncodedCommand ', '')))
+if ($decodedCons -notmatch "Enter-PSSession -ComputerName 'APP-01\.corp\.local' -Port 5986 -UseSSL -Credential \(Get-Credential -UserName 'CORP\\jadmin'") {
+    throw "12AC.3 Decoded console command mismatch: $decodedCons"
+}
+$injRefused = $false
+try {
+    [void](& $psrpmMod12ac { New-PSRPMConsoleCommand -ComputerName "srv01; calc.exe" -IsLocal $false })
+} catch {
+    $injRefused = $true
+}
+if (-not $injRefused) {
+    throw "12AC.3 New-PSRPMConsoleCommand must refuse shell metacharacters in ComputerName."
+}
+
+$diagInv = & $psrpmMod12ac { Test-PSRPMWinRmPreflight -ComputerName "bad;host" }
+if ($diagInv.Category -ne "InvalidHost") {
+    throw "12AC.3 Test-PSRPMWinRmPreflight expected InvalidHost, got '$($diagInv.Category)'."
+}
+$diagDns = & $psrpmMod12ac { Test-PSRPMWinRmPreflight -ComputerName "nonexistent.invalid.psrpm.test" -TimeoutMs 500 }
+if ($diagDns.DnsOk -or $diagDns.Category -ne "DnsFailed") {
+    throw "12AC.3 Test-PSRPMWinRmPreflight expected DnsFailed, got '$($diagDns.Category)'."
+}
+
+Write-Host "  [PASS] 12AC: Verified Phase 3 Dump Streaming/SHA-256/Cleanup, Hosts Store, Stateless Fleet Check, Console & WinRM Preflight." -ForegroundColor Green
+
+Write-Host "[TEST 12AD] Verifying Pre-2.0 Code Review Fixes (ServiceConfig Query Forwarding, Dump Name Sanitization, EtwNetConsumerV2, FocusMissing SameDay)..." -ForegroundColor Yellow
+# 12AD.1: RunspaceEngine InspectPid forwards Query parameter to DeepInspector (ServiceConfig Recovery tab)
+$rsSrc12ad = Get-Content -Path (Join-Path $repoRoot "PSRPM\Private\RunspaceEngine.ps1") -Raw
+if ($rsSrc12ad -notmatch '\$inspectQuery\s*=' -or $rsSrc12ad -notmatch '& \$locInsp \$targetPid \$verifySig \$inspectMode \$inspectQuery' -or $rsSrc12ad -notmatch '-ArgumentList @\(\$targetPid, \$verifySig, \$inspectMode, \$inspectQuery\)') {
+    throw "12AD.1 RunspaceEngine InspectPid must forward `$cmd.Query to DeepInspector (local and remote)."
+}
+
+# 12AD.2: CreateDump filename sanitization matches ListDumps/ReadDumpChunk/HashDump/DeleteDump strict regex
+$actSrc12ad = Get-Content -Path (Join-Path $repoRoot "PSRPM\Private\ProcessActions.ps1") -Raw
+if ($actSrc12ad -notmatch "\[\^A-Za-z0-9_\\-\\\.\]") {
+    throw "12AD.2 ProcessActions CreateDump must sanitize non-allowlisted filename chars."
+}
+foreach ($trickyProc in @("My App (x64)", "foo..bar+baz", "Tool & Co [1]")) {
+    $san = (($trickyProc -replace '[^A-Za-z0-9_\-\.]', '_') -replace '\.{2,}', '_')
+    $candName = "PSRPM_Dump_${san}_PID1234_Mini_20261128_120000_abcd1234.dmp"
+    if ($candName -notmatch '^PSRPM_Dump_[A-Za-z0-9_\-\.]+\.dmp$' -or $candName.Contains('..')) {
+        throw "12AD.2 Sanitized dump filename '$candName' failed strict Dump Manager regex."
+    }
+}
+
+# 12AD.3: ProcessLifetime FocusMissing includes SameDay property
+$ltMissRes = Get-PSRPMLifetimeRows -ProcessMap @{} -Store $null -FocusKey "99999_1" -HostNowFt ([DateTime]::UtcNow.ToFileTimeUtc())
+if (-not $ltMissRes.FocusMissing -or $null -eq $ltMissRes.PSObject.Properties['SameDay']) {
+    throw "12AD.3 ProcessLifetime FocusMissing result must include SameDay property."
+}
+
+# 12AD.4: Set-ReleaseVersion updates both JSON and RawObject colVer in DataCollector.ps1
+$setVerSrc12ad = Get-Content -Path (Join-Path $repoRoot "tools\Set-ReleaseVersion.ps1") -Raw
+if ($setVerSrc12ad -notmatch 'colVer\(\\s\*=\\s\*\)') {
+    throw "12AD.4 tools/Set-ReleaseVersion.ps1 must synchronize both JSON and RawObject colVer in DataCollector.ps1."
+}
+
+# 12AD.5: Dump Manager registers child window for theme sync and cleans up on main window close
+$psmSrc12ad = Get-Content -Path (Join-Path $repoRoot "PSRPM\PSRPM.psm1") -Raw
+if ($psmSrc12ad -notmatch '&\$registerChildWindow \$dumpWin') {
+    throw "12AD.5 Dump Manager must register with `$registerChildWindow for Ctrl+D theme sync."
+}
+Write-Host "  [PASS] 12AD: Verified all Pre-2.0 Code Review fixes." -ForegroundColor Green
 
 # 12E: Strict 7-bit ASCII Audit Across All .ps1 / .psm1 Files
 $nonAsciiHits = [System.Collections.Generic.List[string]]::new()

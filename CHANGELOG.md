@@ -7,6 +7,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-11-28
+
+### Added
+- **Modeless Process Lifetime Tree (`Ctrl+Shift+L`, `PSRPM/Private/ProcessLifetime.ps1`, `PSRPM/UI/ProcessLifetimeWindow.xaml`, `PSRPM/PSRPM.psm1`)**:
+  - Added poll-based per-host-tab `ProcessLifetimeStore` (`10,000`-record FIFO eviction cap, `Truncated` and gap detection synced to Update Speed, `Dead`/`PidReuse`/`ResyncPruned` exit tracking, and automatic cleanup on tab close and same-tab host switch).
+  - Added non-blocking modeless `View -> Process Lifetime Tree...` (`Ctrl+Shift+L`) with cycle-safe historical parent-child lineage, **Focus Subtree** (double-click / button) & **Show All (`Esc`)** timeline rescaling, ancestor-preserving search, `Only running` / `Scale to displayed` / dirty-checked `Auto-refresh` toggles, a bottom ProcMon-style forensic detail strip (`CommandLine`, `Path`, `Peak CPU`, `Peak Private`, `HostedServices`), **Select in Main Grid** / **Properties...** actions for live processes, and CSV/JSON export.
+  - Extended Forensic JSON snapshots (`File -> Export Forensic Snapshot (JSON)...`) with `CaptureStartUtc` and `ExitedProcesses`, and capped `[PROC+]` / `[PROC-]` in-memory audit lines at `25` per tick.
+- **Opt-In Process Timeline Column (`PSRPM/Private/DataCollector.ps1`, `PSRPM/Private/ViewModelClasses.ps1`, `PSRPM/Private/RunspaceEngine.ps1`, `PSRPM/UI/MainWindow.xaml`, `PSRPM/PSRPM.psm1`)**:
+  - Added host-clock `"timelineNow"` (`FILETIME`) to differential payloads for skew-free timeline bars.
+  - Added opt-in `Process Timeline` column (`ColProcessTimeline`, hidden by default; positioned immediately right of `Process` when enabled via Select Columns or column header menu, with one-time `ProcessTimelineColumnVersion = 1` preferences migration and full save/restore in `preferences.json`).
+  - Implemented zero-layout Render-only `ScaleTransform` bar updates (`1/1024` quantization, `0.00 ms` skipped when hidden) and lazy `PSRPMTimelineToolTip` (`OnOpened` hover formatting).
+- **Per-Process Disk I/O, Advanced Search & One-Click Triage Summary (`PSRPM/Private/DataCollector.ps1`, `PSRPM/PSRPM.psm1`, `PSRPM/UI/MainWindow.xaml`)**:
+  - Added zero-WMI per-process `I/O Total`, `Tree I/O`, `I/O Read`, `I/O Write`, and `Page Faults/s` columns with a one-click `Disk I/O` column preset and System Information I/O graph top-process hover attribution.
+  - Added advanced search grammar (`AND`, `a|b` `OR`, `!term` exclusions, and scoped prefixes `user:`, `pid:`, `session:`, `svc:`, `cat:`, `name:`, `path:`, `cmd:`, `status:`, `start:`, `state:`, `proto:`) plus right-click quick filters (`Filter to User`, `Filter to Session`, `Exclude Process`).
+  - Added **`Ctrl+Alt+C`** (`File -> Copy Triage Summary (Markdown)`) generating a ticket-ready host report directly from local memory (`0` WinRM roundtrips).
+- **Full Windows Service Administration & Process Resource Throttling (`PSRPM/Private/ProcessActions.ps1`, `PSRPM/UI/AffinityDialog.xaml`, `PSRPM/UI/ServiceDetailWindow.xaml`, `PSRPM/PSRPM.psm1`)**:
+  - Added **Change Startup Type** (`Automatic`, `Automatic (Delayed Start)`, `Manual`, `Disabled`), lazy-loaded **Failure Recovery** configuration in Service Properties, quick filter chips (`Stopped Auto (N)`, `Pending`), and **Kill Hung Service Process...** with co-hosted `svchost.exe` blast-radius warning.
+  - Added `Process -> Resources & Affinity` with interactive **Set CPU Affinity...** (`AffinityDialog.xaml` with `All`/`First Half`/`Second Half`/`Even`/`Odd` presets and live hex mask), **Set I/O Priority** (`Normal`/`Low`/`Very Low`), and **Trim Working Set** (`SetProcessWorkingSetSizeEx`).
+- **Modeless Memory Dump Manager & SHA-256 WinRM Streaming (`PSRPM/UI/DumpManagerWindow.xaml`, `PSRPM/Private/ProcessActions.ps1`, `PSRPM/PSRPM.psm1`)**:
+  - Added `Process -> Memory Dump -> Manage / Download Dumps...` to browse dumps on the active host, copy remote or Admin UNC paths (`\\Host\C$\...`), stream-download over an isolated background WinRM `PSSession` (`192 KB` GZIP chunks) with live progress/Cancel, end-to-end SHA-256 verification, optional delete-after-verify, and remote dump cleanup.
+- **Multi-Host Productivity: Host Groups, Fleet Check (`Ctrl+F5`), PowerShell Console (`Ctrl+Shift+P`) & WinRM Preflight Diagnostics (`PSRPM/UI/ConnectDialog.xaml`, `PSRPM/Private/RunspaceEngine.ps1`, `PSRPM/PSRPM.psm1`)**:
+  - Added non-secret Recent Hosts (up to 20) and Saved Host Groups (up to 10 hosts/group) in `%LOCALAPPDATA%\PSRPM\hosts.json` (zero credentials stored).
+  - Added async **WinRM Preflight Diagnostics** (DNS, TCP `5985`/`5986`, `TrustedHosts`) with one-click **Copy Fix Command** on connection failure.
+  - Added **`Ctrl+F5`** (**Fleet Check All Tabs**) for a one-shot lightweight CPU/RAM/Process snapshot across all warm tabs without breaking `0 KB/s` standby, and **`Ctrl+Shift+P`** (**Open PowerShell Console...**) launching a detached `Enter-PSSession` window.
+- **First-Load Friendly Status Overlay, Off-Thread Icon Worker & Redesigned Brand Logo (`PSRPM/Assets/psrpm*`, `PSRPM/UI/MainWindow.xaml`, `PSRPM/Private/RunspaceEngine.ps1`)**:
+  - Added `ProcLoadingOverlay` displaying connection/loading/paused status until the first process snapshot populates.
+  - Moved `ExtractAssociatedIcon` + `CreateBitmapSourceFromHIcon` + `.Freeze()` onto a path-deduped background worker runspace (`0 ms` UI-thread disk/AV stalls) with PID + `CreateTime` reuse validation.
+  - Updated application icon and SVG/PNG brand assets across `PSRPM/Assets/` (`psrpm.ico`, `psrpm.svg`, `psrpm_16/24/32/48/256.png`) and featured the new logo in `README.md`, `HelpWindow.xaml`, and screenshots.
+- **First-Class 6-Theme Lifetime & Timeline Brushes (`PSRPM/Private/ViewModelClasses.ps1`)**:
+  - Added `BrushLifetimeRunning`, `BrushLifetimeExited`, `BrushLifetimeApprox`, `BrushLifetimeTrack`, `BrushLifetimeBorder`, `BrushTimelineBar`, and `BrushTimelineTrack` across all 6 built-in themes.
+
+### Changed
+- **Whole-Pixel Grid Typography & DPI-Snapped Filled Tree Connectors (`PSRPM/UI/MainWindow.xaml`, `PSRPM/PSRPM.psm1`, `PSRPM/Private/ViewModelClasses.ps1`, `PSRPM/Private/RunspaceEngine.ps1`)**:
+  - Updated grid density metrics to `24 px` rows / `13 px` text / `16 px` icons (`Standard`) and `16 px` rows / `11 px` text / `12 px` icons (`Compact` & `Mini`) across Processes, Services, and Network grids so row heights and vertical midpoints scale to exact whole pixels across `75%`–`200%` zoom and Windows DPI.
+  - Replaced stroke-based tree connectors with `[PSRPMTreeGuideCache]` bitmask-cached 1-physical-pixel filled `StreamGeometry` bars synchronized to monitor DPI (`DpiChanged`) and in-app UI zoom.
+- **Debounced Process Search, Net ETW Copy & Comprehensive v2.0 Documentation (`PSRPM/PSRPM.psm1`, `PSRPM/UI/MainWindow.xaml`, `PSRPM/UI/HelpWindow.xaml`, `README.md`, `docs/USER_GUIDE.md`, `docs/screenshots/`)**:
+  - Added `120 ms` search debouncing (with instant `0 ms` clear on empty/`Esc`/`X` and `Enter`), and clarified Net ETW tooltips/banners that per-process ETW CPU overhead occurs primarily on the monitored host.
+  - Rewrote `README.md` and `docs/USER_GUIDE.md` for v2.0, updated `HelpWindow.xaml` (Architecture, Connectivity, About), and regenerated all 13 crisp 96 DPI screenshots including the new Process Lifetime Tree capture (`13_process_lifetime_tree_light.png`).
+
+### Fixed
+- **200% UI Zoom Text Clarity & Pre-2.0 Hardening (`PSRPM/PSRPM.psm1`, `PSRPM/Private/DeepInspector.ps1`, `PSRPM/Private/ProcessActions.ps1`, `PSRPM/Private/DataCollector.ps1`)**:
+  - Updated `$applyScaleToWindow` to apply `TextFormattingMode.Display` only at `100%` zoom and `TextFormattingMode.Ideal` at all scaled zooms (`75%`, `125%`, `150%`, `175%`, `200%`) across both main and child windows.
+  - Hardened ServiceConfig query forwarding, dump file name sanitization, `EtwNetConsumerV2` lifecycle, `50 ms` `PSRPM.FileHandleProbeWorker` handle probe watchdog, and same-day focus handling.
+
 ## [1.18.0] - 2026-11-22
 
 ### Added
