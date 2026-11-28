@@ -25,6 +25,88 @@ $privateDir = Join-Path $PSScriptRoot "Private"
 . (Join-Path $privateDir "ProcessActions.ps1")
 . (Join-Path $privateDir "RunspaceEngine.ps1")
 
+# Define Shell32 & Win32 Clipboard P/Invoke via Reflection.Emit (100% Fileless & EDR-Safe)
+if (-not ([System.Management.Automation.PSTypeName]'PSRPM.ClipboardNativeV1').Type) {
+    try {
+        $domCb = [AppDomain]::CurrentDomain
+        $anCb  = [System.Reflection.AssemblyName]::new("PSRPM_ClipboardAssemblyV1")
+        $abCb  = $domCb.DefineDynamicAssembly($anCb, [System.Reflection.Emit.AssemblyBuilderAccess]::Run)
+        $mbCb  = $abCb.DefineDynamicModule("PSRPM_ClipboardModuleV1")
+        $tbCb  = $mbCb.DefineType("PSRPM.ClipboardNativeV1", [System.Reflection.TypeAttributes]::Public)
+        $mAttr = [System.Reflection.MethodAttributes]"Public,Static,PinvokeImpl"
+        $cConv = [System.Reflection.CallingConventions]::Standard
+        $wApi  = [System.Runtime.InteropServices.CallingConvention]::Winapi
+        $cSet  = [System.Runtime.InteropServices.CharSet]::Unicode
+
+        [void]$tbCb.DefinePInvokeMethod("OpenClipboard", "user32.dll", "OpenClipboard", $mAttr, $cConv, [bool], @([IntPtr]), $wApi, $cSet)
+        [void]$tbCb.DefinePInvokeMethod("EmptyClipboard", "user32.dll", "EmptyClipboard", $mAttr, $cConv, [bool], [Type]::EmptyTypes, $wApi, $cSet)
+        [void]$tbCb.DefinePInvokeMethod("SetClipboardData", "user32.dll", "SetClipboardData", $mAttr, $cConv, [IntPtr], @([uint32], [IntPtr]), $wApi, $cSet)
+        [void]$tbCb.DefinePInvokeMethod("CloseClipboard", "user32.dll", "CloseClipboard", $mAttr, $cConv, [bool], [Type]::EmptyTypes, $wApi, $cSet)
+        [void]$tbCb.DefinePInvokeMethod("GlobalAlloc", "kernel32.dll", "GlobalAlloc", $mAttr, $cConv, [IntPtr], @([uint32], [UIntPtr]), $wApi, $cSet)
+        [void]$tbCb.DefinePInvokeMethod("GlobalLock", "kernel32.dll", "GlobalLock", $mAttr, $cConv, [IntPtr], @([IntPtr]), $wApi, $cSet)
+        [void]$tbCb.DefinePInvokeMethod("GlobalUnlock", "kernel32.dll", "GlobalUnlock", $mAttr, $cConv, [bool], @([IntPtr]), $wApi, $cSet)
+        [void]$tbCb.DefinePInvokeMethod("GlobalFree", "kernel32.dll", "GlobalFree", $mAttr, $cConv, [IntPtr], @([IntPtr]), $wApi, $cSet)
+        [void]$tbCb.CreateType()
+    } catch {}
+}
+
+function Set-PSRPMClipboardText {
+    param([string]$Text)
+    if ([string]::IsNullOrEmpty($Text)) { return $false }
+
+    if (([System.Management.Automation.PSTypeName]'PSRPM.ClipboardNativeV1').Type) {
+        $opened = $false
+        for ($i = 0; $i -lt 5; $i++) {
+            if ([PSRPM.ClipboardNativeV1]::OpenClipboard([IntPtr]::Zero)) {
+                $opened = $true
+                break
+            }
+            [System.Threading.Thread]::Sleep(10)
+        }
+        if ($opened) {
+            $hGlobal = [IntPtr]::Zero
+            $ownedBySystem = $false
+            try {
+                [void][PSRPM.ClipboardNativeV1]::EmptyClipboard()
+                $chars  = $Text.ToCharArray()
+                $byteSz = [UIntPtr]::new([uint64](($chars.Length + 1) * 2))
+                $hGlobal = [PSRPM.ClipboardNativeV1]::GlobalAlloc([uint32]0x0042, $byteSz)
+                if ($hGlobal -ne [IntPtr]::Zero) {
+                    $ptr = [PSRPM.ClipboardNativeV1]::GlobalLock($hGlobal)
+                    if ($ptr -ne [IntPtr]::Zero) {
+                        try {
+                            if ($chars.Length -gt 0) {
+                                [System.Runtime.InteropServices.Marshal]::Copy($chars, 0, $ptr, $chars.Length)
+                            }
+                            [System.Runtime.InteropServices.Marshal]::WriteInt16($ptr, ($chars.Length * 2), [int16]0)
+                        } finally {
+                            [void][PSRPM.ClipboardNativeV1]::GlobalUnlock($hGlobal)
+                        }
+                        $res = [PSRPM.ClipboardNativeV1]::SetClipboardData([uint32]13, $hGlobal)
+                        if ($res -ne [IntPtr]::Zero) {
+                            $ownedBySystem = $true
+                            return $true
+                        }
+                    }
+                }
+            } finally {
+                [void][PSRPM.ClipboardNativeV1]::CloseClipboard()
+                if (-not $ownedBySystem -and $hGlobal -ne [IntPtr]::Zero) {
+                    [void][PSRPM.ClipboardNativeV1]::GlobalFree($hGlobal)
+                }
+            }
+        }
+        return $false
+    }
+
+    try {
+        [System.Windows.Clipboard]::SetDataObject($Text, $false)
+        return $true
+    } catch {
+        return $false
+    }
+}
+
 # Define Shell32 P/Invoke for Application User Model ID via Reflection.Emit (100% Fileless & EDR-Safe)
 if (-not ([System.Management.Automation.PSTypeName]'PSRPM.Shell32Native').Type) {
     try {
@@ -265,20 +347,65 @@ function Format-PSRPMTriageSummary {
         [void]$sb.AppendLine("- **Active Baseline:** $BaselineLabel")
     }
 
-    $liveProcs = [System.Collections.Generic.List[Object]]::new()
+    $topCpu = [System.Collections.Generic.List[Object]]::new(6)
+    $topMem = [System.Collections.Generic.List[Object]]::new(6)
+    $topIo  = [System.Collections.Generic.List[Object]]::new(6)
+    $liveCount = 0
+
     if ($ProcessMap) {
         $vals = if ($ProcessMap -is [System.Collections.IDictionary]) { $ProcessMap.Values } else { $ProcessMap }
         foreach ($p in $vals) {
-            if ($null -ne $p -and [int]$p.PID -gt 0 -and [int]$p.LifecycleState -ne 2) {
-                $liveProcs.Add($p)
+            if ($null -eq $p) { continue }
+            $pPid = [int]$p.PID
+            if ($pPid -le 0 -or [int]$p.LifecycleState -eq 2) { continue }
+            $liveCount++
+
+            # Top 5 CPU (CPU desc, PID asc)
+            $pCpu = [double]$p.CPU
+            $cnt = $topCpu.Count
+            if ($cnt -lt 5 -or $pCpu -gt [double]$topCpu[$cnt - 1].CPU -or ($pCpu -eq [double]$topCpu[$cnt - 1].CPU -and $pPid -lt [int]$topCpu[$cnt - 1].PID)) {
+                $ins = $cnt
+                for ($k = 0; $k -lt $cnt; $k++) {
+                    $cCpu = [double]$topCpu[$k].CPU
+                    if ($pCpu -gt $cCpu -or ($pCpu -eq $cCpu -and $pPid -lt [int]$topCpu[$k].PID)) { $ins = $k; break }
+                }
+                $topCpu.Insert($ins, $p)
+                if ($topCpu.Count -gt 5) { $topCpu.RemoveAt(5) }
+            }
+
+            # Top 5 Private Bytes (PrivateBytes desc, PID asc)
+            $pMem = [long]$p.PrivateBytes
+            $cnt = $topMem.Count
+            if ($cnt -lt 5 -or $pMem -gt [long]$topMem[$cnt - 1].PrivateBytes -or ($pMem -eq [long]$topMem[$cnt - 1].PrivateBytes -and $pPid -lt [int]$topMem[$cnt - 1].PID)) {
+                $ins = $cnt
+                for ($k = 0; $k -lt $cnt; $k++) {
+                    $cMem = [long]$topMem[$k].PrivateBytes
+                    if ($pMem -gt $cMem -or ($pMem -eq $cMem -and $pPid -lt [int]$topMem[$k].PID)) { $ins = $k; break }
+                }
+                $topMem.Insert($ins, $p)
+                if ($topMem.Count -gt 5) { $topMem.RemoveAt(5) }
+            }
+
+            # Top 5 Active Disk I/O (IoTotalBps > 0, desc, PID asc)
+            $pIo = [long]$p.IoTotalBps
+            if ($pIo -gt 0L) {
+                $cnt = $topIo.Count
+                if ($cnt -lt 5 -or $pIo -gt [long]$topIo[$cnt - 1].IoTotalBps -or ($pIo -eq [long]$topIo[$cnt - 1].IoTotalBps -and $pPid -lt [int]$topIo[$cnt - 1].PID)) {
+                    $ins = $cnt
+                    for ($k = 0; $k -lt $cnt; $k++) {
+                        $cIo = [long]$topIo[$k].IoTotalBps
+                        if ($pIo -gt $cIo -or ($pIo -eq $cIo -and $pPid -lt [int]$topIo[$k].PID)) { $ins = $k; break }
+                    }
+                    $topIo.Insert($ins, $p)
+                    if ($topIo.Count -gt 5) { $topIo.RemoveAt(5) }
+                }
             }
         }
     }
 
-    if ($liveProcs.Count -gt 0) {
+    if ($liveCount -gt 0) {
         [void]$sb.AppendLine("")
         [void]$sb.AppendLine("#### Top 5 CPU")
-        $topCpu = @($liveProcs | Sort-Object -Property @{ Expression = { [double]$_.CPU }; Descending = $true }, @{ Expression = { [int]$_.PID }; Ascending = $true } | Select-Object -First 5)
         foreach ($p in $topCpu) {
             $cpuV = ([double]$p.CPU).ToString("F2")
             $trV  = if ([double]$p.TreeCPU -gt [double]$p.CPU) { " (Tree: $(([double]$p.TreeCPU).ToString('F2'))%)" } else { "" }
@@ -287,17 +414,15 @@ function Format-PSRPMTriageSummary {
 
         [void]$sb.AppendLine("")
         [void]$sb.AppendLine("#### Top 5 Private Bytes")
-        $topMem = @($liveProcs | Sort-Object -Property @{ Expression = { [long]$_.PrivateBytes }; Descending = $true }, @{ Expression = { [int]$_.PID }; Ascending = $true } | Select-Object -First 5)
         foreach ($p in $topMem) {
             $deltaTag = if ($HasBaseline -and -not [string]::IsNullOrWhiteSpace([string]$p.PrivateDeltaFormatted)) { " [Delta: $($p.PrivateDeltaFormatted)]" } else { "" }
             [void]$sb.AppendLine("- ``$($p.Name)`` (PID $($p.PID)) - **$($p.PrivateBytesFormatted)**$deltaTag | WS: $($p.MemoryFormatted) | Handles: $($p.HandlesFormatted)")
         }
 
-        $activeIo = @($liveProcs | Where-Object { [long]$_.IoTotalBps -gt 0L } | Sort-Object -Property @{ Expression = { [long]$_.IoTotalBps }; Descending = $true }, @{ Expression = { [int]$_.PID }; Ascending = $true } | Select-Object -First 5)
-        if ($activeIo.Count -gt 0) {
+        if ($topIo.Count -gt 0) {
             [void]$sb.AppendLine("")
             [void]$sb.AppendLine("#### Top 5 Disk I/O")
-            foreach ($p in $activeIo) {
+            foreach ($p in $topIo) {
                 $rStr = if ([string]::IsNullOrWhiteSpace([string]$p.IoReadFormatted))  { "0 B/s" } else { $p.IoReadFormatted }
                 $wStr = if ([string]::IsNullOrWhiteSpace([string]$p.IoWriteFormatted)) { "0 B/s" } else { $p.IoWriteFormatted }
                 [void]$sb.AppendLine("- ``$($p.Name)`` (PID $($p.PID)) - **$($p.IoTotalFormatted)** (R: $rStr, W: $wStr) | User: $($p.User)")
@@ -307,11 +432,20 @@ function Format-PSRPMTriageSummary {
 
     if ($ServicesMap) {
         $svcVals = if ($ServicesMap -is [System.Collections.IDictionary]) { $ServicesMap.Values } else { $ServicesMap }
-        $stoppedAuto = @($svcVals | Where-Object {
-            $null -ne $_ -and
-            [string]$_.Status -ne "Running" -and
-            ([string]$_.StartType -like "Auto*")
-        } | Sort-Object -Property Name)
+        $stoppedAuto = [System.Collections.Generic.List[Object]]::new()
+        foreach ($sv in $svcVals) {
+            if ($null -eq $sv) { continue }
+            if ([string]$sv.Status -ne "Running" -and ([string]$sv.StartType).StartsWith("Auto", [System.StringComparison]::OrdinalIgnoreCase)) {
+                $svName = [string]$sv.Name
+                $ins = $stoppedAuto.Count
+                for ($k = 0; $k -lt $stoppedAuto.Count; $k++) {
+                    if ([string]::Compare($svName, [string]$stoppedAuto[$k].Name, [System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
+                        $ins = $k; break
+                    }
+                }
+                $stoppedAuto.Insert($ins, $sv)
+            }
+        }
         if ($stoppedAuto.Count -gt 0) {
             [void]$sb.AppendLine("")
             [void]$sb.AppendLine("#### Stopped Automatic Services ($($stoppedAuto.Count))")
@@ -2973,17 +3107,10 @@ function Start-PSRPM {
         if ([string]::IsNullOrEmpty($text)) { return $false }
         $copied = $false
         $lastErr = $null
-        for ($attempt = 0; $attempt -lt 3; $attempt++) {
-            try {
-                [System.Windows.Clipboard]::SetText($text)
-                $copied = $true
-                break
-            } catch {
-                $lastErr = $_
-                if ($attempt -lt 2) {
-                    [System.Threading.Thread]::Sleep((($attempt + 1) * 15))
-                }
-            }
+        try {
+            $copied = Set-PSRPMClipboardText -Text $text
+        } catch {
+            $lastErr = $_
         }
         if ($copied) {
             if ($auditCategory -and $auditMessage) {
