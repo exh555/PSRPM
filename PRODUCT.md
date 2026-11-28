@@ -3,7 +3,7 @@
 ## 1. Executive Summary & Vision
 **PSRPM (PowerShell Remote Process Manager)** is an enterprise-grade, **100% fileless**, agentless Windows process monitoring, forensics, and administration application. Built natively for **Windows PowerShell 5.1** (`Desktop` edition) using pure WPF and in-memory `.NET Reflection.Emit`, PSRPM bridges the gap between raw remote command-line tools and native desktop inspection utilities.
 
-Inspired by **Sysinternals Process Explorer**, PSRPM provides a unified hierarchical **Tree-Grid**, semantic row coloring across **6 themes**, real-time telemetry sparklines, an interactive **Multi-Host Tabbed Session Bar**, a live **5-tab System Information** modal, a **7-tab Deep Process Properties Inspector**, and a live **Audit & Network Telemetry Console**--delivered entirely over persistent WinRM `PSSession`s (`-ComputerName`) or zero-privilege local execution (`-LocalOnly`).
+Inspired by **Sysinternals Process Explorer** and **TCPView**, PSRPM provides a unified hierarchical **Tree-Grid** with DPI-snapped 1px connectors, semantic row coloring across **6 built-in + custom JSON themes**, a modeless **Process Lifetime Tree (`Ctrl+Shift+L`)** and opt-in **Process Timeline** column, real-time telemetry sparklines, an interactive **Multi-Host Tabbed Session Bar** (with Saved Host Groups and one-shot **Fleet Check `Ctrl+F5`**), a live **5-tab System Information** modal, a **7-tab Deep Process Properties Inspector**, full **Windows Services Administration**, a modeless **Memory Dump Manager**, and a live **Audit & Network Telemetry Console**--delivered entirely over persistent WinRM `PSSession`s (`-ComputerName`) or zero-privilege local execution (`-LocalOnly`).
 
 ---
 
@@ -106,11 +106,13 @@ flowchart TD
 - Streams live lifecycle events: `[SYNC]`, `[TELEM]`, `[PROC+]`, `[PROC-]`, `[INSPECT]`, and `[ACTION]`.
 - Auto-capped rolling text buffer (max 72,000 characters, trimming back to 48,000 characters) prevents terminal memory growth.
 
-### F. Atomic Operations & Process Control
+### F. Atomic Operations, Resource Throttling, Dump Manager & Process Lifetime
+- **Process Lifetime Tree (`Ctrl+Shift+L`) & Inline `Process Timeline`**: Poll-derived per-host `ProcessLifetimeStore` (`10,000`-record FIFO cap, `Dead`/`PidReuse`/`ResyncPruned` tracking, gap detection) with proportional Gantt bars, **Focus Subtree** / **Show All (`Esc`)**, bottom ProcMon-style forensic detail strip, and CSV/JSON export.
 - **Two-Phase Atomic `KillTree`**: Suspends the entire tree top-down via `ntdll!NtSuspendProcess`, validates `CreationTime` against PID reuse, and terminates bottom-up.
-- **Process Operations**: Suspend Process, Resume Process, Kill Process, and Priority Class adjustments (Idle, BelowNormal, Normal, AboveNormal, High).
-- **Service Operations**: Start, Stop, and Restart hosted Windows Services.
-- **Forensic Snapshots**: Export live process tables to structured CSV or JSON with timestamped filenames.
+- **Process Operations & Throttling**: Suspend/Resume, Kill Process, Priority Class adjustments, interactive **CPU Affinity**, **I/O Priority** (`Normal`/`Low`/`Very Low`), and **Trim Working Set**.
+- **Full Service Administration**: Start, Stop, Restart, Change Startup Type (including `Auto (Delayed)`), lazy-loaded **Failure Recovery** rules, `Stopped Auto (N)` / `Pending` quick chips, and **Kill Hung Service Process...** with co-hosted `svchost.exe` blast-radius warning.
+- **Modeless Memory Dump Manager**: Generate restricted-ACL Minidumps or Full Dumps, copy Admin UNC paths, or stream-download over an isolated WinRM `PSSession` (`192 KB` GZIP chunks) with SHA-256 verification and optional delete-after-verify.
+- **Forensic Snapshots & Triage Summary**: Copy a ticket-ready Markdown Triage Summary (`Ctrl+Alt+C`, `0` WinRM roundtrips) or export structured CSV / Forensic JSON (including `CaptureStartUtc` and `ExitedProcesses`).
 
 ---
 
@@ -136,14 +138,18 @@ psrpm -ComputerName "SRV-PROD-01" -Wait
 ### Parameter Matrix
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `-ComputerName` | `String` | `"localhost"` | Hostname or IP address of remote Windows target. |
+| `-ComputerName` | `String[]` | Local Mode | One or more target hostnames or IPs for WinRM remoting (up to 10 targets; additional tabs connect lazily). |
 | `-Credential` | `PSCredential` | Current User | Credentials for authenticating remote WinRM session. |
 | `-Port` | `Int32` | `5985` / `5986` | Custom WinRM port. |
 | `-UseSSL` | `Switch` | `$false` | Enforce HTTPS encryption for WinRM remoting. |
 | `-RefreshIntervalMs` | `Int32` | `1000` | Polling rate in milliseconds (`250` to `60000`). |
-| `-LocalOnly` (`-Local`) | `Switch` | `$false` | Run directly in-process without WinRM remoting. |
+| `-LocalOnly` (`-Local`) | `Switch` | Auto when zero-arg | Run directly in-process without WinRM remoting. |
 | `-Wait` | `Switch` | `$false` | Block the calling terminal synchronously until closed (default launches asynchronously in a background STA runspace). |
 | `-NoWait` (`-Background`) | `Switch` | Legacy alias | Retained for backwards compatibility (background non-blocking launch is now active by default). |
+| `-Theme` | `String` | `"Light"` | Initial theme: `Light`, `Dark`, `TokyoNight`, `TokyoNightLight`, `Classic`, or `HighContrast`. |
+| `-Dark` | `Switch` | `$false` | Shortcut switch to launch with the dark theme. |
+| `-AlwaysOnTop` (`-Topmost`) | `Switch` | `$false` | Pin PSRPM above standard desktop windows. |
+| `-IconPath` | `String` | Bundled Icon | Optional custom `.ico`/image path for window branding. |
 | `-Defaults` (`-Default`, `-NoConfig`, `-NoPreferences`) | `Switch` | `$false` | Skip loading saved `%LOCALAPPDATA%\PSRPM\preferences.json` for the session and start with factory defaults (leaves saved config untouched on disk). |
 
 ---

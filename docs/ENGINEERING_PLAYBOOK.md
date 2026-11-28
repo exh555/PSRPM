@@ -94,7 +94,7 @@ Every rule below was learned from real-world failure modes during PSRPM's develo
 ### 10. NEVER use unbounded history arrays or build hidden chart strings every tick
 - **Why**: Unbounded metric lists leak memory over multi-hour sessions, and building large `PointCollection` strings when a modal is closed wastes UI thread CPU.
 - **Do This Instead**:
-  - Store history in fixed-capacity circular `Queue[double]` ring buffers (`240` samples = `< 20 KB` total RAM) and only execute `RefreshSysInfoGraphs()` when `$summaryVm.IsSysInfoOpen -eq $true`.
+  - Store history in fixed-capacity circular `Queue[double]` ring buffers (`360` samples = `< 25 KB` total RAM) and only execute `RefreshSysInfoGraphs()` when `$summaryVm.IsSysInfoOpen -eq $true`.
 
 ### 11. NEVER use `IsCancel="True"` on buttons in modeless (`.Show()`) WPF windows
 - **Why**: In WPF, `IsCancel="True"` automatically assigns `Window.DialogResult = false` when the button is clicked or Escape is pressed. On modeless windows displayed with `.Show()` (instead of `.ShowDialog()`), setting `DialogResult` throws an unhandled `InvalidOperationException: DialogResult can be set only after Window is created and shown as Dialog.`

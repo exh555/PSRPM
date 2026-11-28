@@ -16,8 +16,8 @@
 
 | Hierarchy Role | Font Family | Size | Weight | Alignment | Context / Usage |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Grid Data (Text)** | `Segoe UI` | `12px` | Normal | Left | Process Names, Descriptions, Companies, Users |
-| **Grid Data (Numeric)** | `Segoe UI` | `12px` | Normal | **Right** | CPU, Private Bytes, Working Set, PID, Handles, Threads |
+| **Grid Data (Text)** | `Segoe UI` | `13px` (`11px` Compact/Mini) | Normal | Left | Process Names, Descriptions, Companies, Users (`24px` / `16px` whole-pixel rows) |
+| **Grid Data (Numeric)** | `Segoe UI` | `13px` (`11px` Compact/Mini) | Normal | **Right** | CPU, Private Bytes, Working Set, Disk I/O, PID, Handles, Threads |
 | **Grid Headers** | `Segoe UI` | `11px` | SemiBold | Match Column | DataGrid column header titles |
 | **Tab Titles (Active)** | `Segoe UI` | `11px` | Bold | Left | Selected Host Session Tab |
 | **Tab Titles (Standby)**| `Segoe UI` | `11px` | Normal | Left | Inactive Host Session Tabs |
@@ -52,7 +52,7 @@
 | `BrushMenuHover` | `#F1F5F9` | `#26354D` | `#202330` | `#E1E2E8` | Menu and context item interactive hover background |
 | `BrushLogBg` | `#0F172A` | `#090D16` | `#16161E` | `#E6E7ED` | Audit & Network Telemetry console background |
 
-> **Full 6-Theme Registry**: In addition to the four palettes tabulated above, `[PSRPMThemeRegistry]` provides **Classic** (`#ECE9D8` chrome / `#FFFFFF` grid) and **High-Contrast** (`#000000` black canvas), and propagates `31` semantic `BrushGauge*`, `BrushMini*`, `BrushSig*`, `BrushStatus*`, and `BrushSvc*` tokens to every dialog and custom control via `DynamicResource`.
+> **Full 6-Theme Registry & Display Scaling**: In addition to the four palettes tabulated above, `[PSRPMThemeRegistry]` provides **Classic** (`#ECE9D8` chrome / `#FFFFFF` grid) and **High-Contrast** (`#000000` black canvas), supports custom JSON palettes (`tools/Theme-Sandbox.ps1`), and propagates semantic `BrushGauge*`, `BrushMini*`, `BrushSig*`, `BrushStatus*`, `BrushSvc*`, `BrushLifetime*` (`Running`, `Exited`, `Approx`, `Track`, `Border`), and `BrushTimeline*` (`Bar`, `Track`) tokens to MainWindow and all 10 child windows via cached `DynamicResource` dictionaries. Display Density supports **Standard** (`24px` rows / `13px` text), **Compact** (`Ctrl+Shift+C`, `16px` rows / `11px` text), and **Mini Monitor** (`Ctrl+Shift+M`), paired with `75%`–`200%` in-app UI Zoom (`TextFormattingMode.Display` at `100%`, `TextFormattingMode.Ideal` at scaled zooms) and 1-physical-pixel DPI-snapped filled `[PSRPMTreeGuideCache]` tree connectors.
 
 ### B. Process Explorer Semantic Row Categories
 Semantic row coloring matches Sysinternals Process Explorer conventions, ordered by strict precedence:
