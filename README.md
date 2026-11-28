@@ -5,7 +5,7 @@
 <h1 align="center">PSRPM — PowerShell Remote Process Manager</h1>
 
 <p align="center">
-  <strong>Process Explorer, TCPView, Services &amp; Process Lifetime Forensics over a single WinRM <code>PSSession</code> — zero remote agents, zero files on disk, and <code>&lt; 0.25%</code> remote CPU.</strong>
+  <strong>Process, Socket, Service &amp; Process Lifetime Forensics inspired by Sysinternals Process Explorer and TCPView — over a single WinRM <code>PSSession</code> with zero remote agents, zero files on disk, and <code>&lt; 0.25%</code> remote CPU.</strong>
 </p>
 
 <p align="center">
@@ -97,7 +97,7 @@ Track ephemeral child processes and build/deployment chains without leaving your
 
 ---
 
-### 2. Process Explorer Tree-Grid, 38-Column Catalog & Baseline Diffs (`Ctrl+B`)
+### 2. Process Explorer-Inspired Tree-Grid, 38-Column Catalog & Baseline Diffs (`Ctrl+B`)
 - **Pixel-Snapped Vector Hierarchy**: 1-physical-pixel filled tree connectors (`|`, `+-`, `\-`) synced to monitor DPI and in-app UI zoom (`75%`–`200%`). Clicking the `Process` column cycles 4 ways (`Tree Newest First` -> `Tree Classic Oldest First` -> `Flat Asc` -> `Flat Desc`); clicking metric headers switches to **Flat View** for global ranking (`Ctrl+T` returns to Tree View).
 - **Advanced Ancestor-Preserving Live Filter (`Ctrl+F` / `Esc`)**: Supports space-separated `AND`, `a|b` `OR`, `!term` exclusion, and scoped fields (`user:`, `pid:`, `session:`, `svc:`, `cat:`, `name:`, `path:`, `cmd:`, `status:`, `start:`, `state:`, `proto:`) with `120 ms` debouncing (`0 ms` clear) while keeping parent ancestry chains visible, plus right-click quick filters (`Filter to User`, `Filter to Session`, `Exclude Process`).
 - **Per-Process Disk I/O & Page Faults/s**: Continuously collects zero-WMI `I/O Total`, `Tree I/O`, `I/O Read`, `I/O Write`, and `Page Faults/s` deltas from `NtQuerySystemInformation(5)` (one-click `Disk I/O` preset in **Select Columns**, plus System Information I/O graph top-process hover attribution).

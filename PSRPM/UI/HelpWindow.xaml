@@ -535,7 +535,7 @@
                                             <TextBlock x:Name="TxtAboutVersion" Text="2.0.0" Foreground="{DynamicResource BrushAccent}" FontSize="11" FontWeight="Bold"/>
                                         </Border>
                                     </StackPanel>
-                                    <TextBlock Text="100% Fileless Process Explorer, TCPView &amp; Forensic Triage over WinRM &amp; Localhost" Foreground="{DynamicResource BrushTextSecondary}" FontSize="11" Margin="0,2,0,4"/>
+                                    <TextBlock Text="100% Fileless Process, Socket &amp; Service Triage (Inspired by Process Explorer &amp; TCPView)" Foreground="{DynamicResource BrushTextSecondary}" FontSize="11" Margin="0,2,0,4"/>
                                     <TextBlock Text="Copyright (c) 2026 exh555. Licensed under the MIT License." Foreground="{DynamicResource BrushTextMuted}" FontSize="10.5"/>
                                     <TextBlock Text="Project &amp; Documentation: https://github.com/exh555/psrpm" Foreground="{DynamicResource BrushAccent}" FontSize="10.5" Margin="0,2,0,0"/>
                                 </StackPanel>
