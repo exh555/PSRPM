@@ -4664,25 +4664,7 @@ if ($tabVm12ac.FleetSummaryVis -ne [System.Windows.Visibility]::Collapsed) {
     throw "12AC.2 HostTabItemViewModel.ClearFleetSnapshot did not hide badge."
 }
 
-# 12AC.3: Interactive Shell Command Builder & WinRM Preflight Diagnostics
-$consSpec = & $psrpmMod12ac { New-PSRPMConsoleCommand -ComputerName "APP-01.corp.local" -IsLocal $false -Port 5986 -UseSSL $true -UserName "CORP\jadmin" }
-if ($consSpec.Executable -ne "powershell.exe" -or $consSpec.Arguments -notmatch '^-NoExit -EncodedCommand [A-Za-z0-9+/=]+$') {
-    throw "12AC.3 New-PSRPMConsoleCommand returned unexpected args: $($consSpec.Arguments)"
-}
-$decodedCons = [System.Text.Encoding]::Unicode.GetString([Convert]::FromBase64String(($consSpec.Arguments -replace '^-NoExit -EncodedCommand ', '')))
-if ($decodedCons -notmatch "Enter-PSSession -ComputerName 'APP-01\.corp\.local' -Port 5986 -UseSSL -Credential \(Get-Credential -UserName 'CORP\\jadmin'") {
-    throw "12AC.3 Decoded console command mismatch: $decodedCons"
-}
-$injRefused = $false
-try {
-    [void](& $psrpmMod12ac { New-PSRPMConsoleCommand -ComputerName "srv01; calc.exe" -IsLocal $false })
-} catch {
-    $injRefused = $true
-}
-if (-not $injRefused) {
-    throw "12AC.3 New-PSRPMConsoleCommand must refuse shell metacharacters in ComputerName."
-}
-
+# 12AC.3: WinRM Preflight Diagnostics
 $diagInv = & $psrpmMod12ac { Test-PSRPMWinRmPreflight -ComputerName "bad;host" }
 if ($diagInv.Category -ne "InvalidHost") {
     throw "12AC.3 Test-PSRPMWinRmPreflight expected InvalidHost, got '$($diagInv.Category)'."
@@ -4692,7 +4674,7 @@ if ($diagDns.DnsOk -or $diagDns.Category -ne "DnsFailed") {
     throw "12AC.3 Test-PSRPMWinRmPreflight expected DnsFailed, got '$($diagDns.Category)'."
 }
 
-Write-Host "  [PASS] 12AC: Verified Phase 3 Dump Streaming/SHA-256/Cleanup, Hosts Store, Stateless Fleet Check, Console & WinRM Preflight." -ForegroundColor Green
+Write-Host "  [PASS] 12AC: Verified Phase 3 Dump Streaming/SHA-256/Cleanup, Hosts Store, Stateless Fleet Check & WinRM Preflight." -ForegroundColor Green
 
 Write-Host "[TEST 12AD] Verifying Pre-2.0 Code Review Fixes (ServiceConfig Query Forwarding, Dump Name Sanitization, EtwNetConsumerV2, FocusMissing SameDay)..." -ForegroundColor Yellow
 # 12AD.1: RunspaceEngine InspectPid forwards Query parameter to DeepInspector (ServiceConfig Recovery tab)

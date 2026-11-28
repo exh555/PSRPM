@@ -329,7 +329,6 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
 
                                 <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+K" Style="{StaticResource KeyBadgeText}"/></Border>
@@ -341,17 +340,14 @@
                                 <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+F5" Style="{StaticResource KeyBadgeText}"/></Border>
                                 <TextBlock Grid.Row="2" Grid.Column="1" Text="One-shot Fleet Check across all warm host tabs (preserves 0 KB/s standby)" Style="{StaticResource ShortcutDescText}"/>
 
-                                <Border Grid.Row="3" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+Shift+P" Style="{StaticResource KeyBadgeText}"/></Border>
-                                <TextBlock Grid.Row="3" Grid.Column="1" Text="Open external interactive PowerShell console connected to the active host (Enter-PSSession)" Style="{StaticResource ShortcutDescText}"/>
+                                <Border Grid.Row="3" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+W" Style="{StaticResource KeyBadgeText}"/></Border>
+                                <TextBlock Grid.Row="3" Grid.Column="1" Text="Close the current host session tab and switch to the nearest tab" Style="{StaticResource ShortcutDescText}"/>
 
-                                <Border Grid.Row="4" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+W" Style="{StaticResource KeyBadgeText}"/></Border>
-                                <TextBlock Grid.Row="4" Grid.Column="1" Text="Close the current host session tab and switch to the nearest tab" Style="{StaticResource ShortcutDescText}"/>
+                                <Border Grid.Row="4" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+Tab" Style="{StaticResource KeyBadgeText}"/></Border>
+                                <TextBlock Grid.Row="4" Grid.Column="1" Text="Cycle forward to next open host session tab (&lt; 5ms in-place swap)" Style="{StaticResource ShortcutDescText}"/>
 
-                                <Border Grid.Row="5" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+Tab" Style="{StaticResource KeyBadgeText}"/></Border>
-                                <TextBlock Grid.Row="5" Grid.Column="1" Text="Cycle forward to next open host session tab (&lt; 5ms in-place swap)" Style="{StaticResource ShortcutDescText}"/>
-
-                                <Border Grid.Row="6" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+Shift+Tab" Style="{StaticResource KeyBadgeText}"/></Border>
-                                <TextBlock Grid.Row="6" Grid.Column="1" Text="Cycle backward to previous open host session tab" Style="{StaticResource ShortcutDescText}"/>
+                                <Border Grid.Row="5" Grid.Column="0" Style="{StaticResource KeyBadge}"><TextBlock Text="Ctrl+Shift+Tab" Style="{StaticResource KeyBadgeText}"/></Border>
+                                <TextBlock Grid.Row="5" Grid.Column="1" Text="Cycle backward to previous open host session tab" Style="{StaticResource ShortcutDescText}"/>
                             </Grid>
                         </Border>
 

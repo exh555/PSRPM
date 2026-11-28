@@ -27,10 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added `Process -> Resources & Affinity` with interactive **Set CPU Affinity...** (`AffinityDialog.xaml` with `All`/`First Half`/`Second Half`/`Even`/`Odd` presets and live hex mask), **Set I/O Priority** (`Normal`/`Low`/`Very Low`), and **Trim Working Set** (`SetProcessWorkingSetSizeEx`).
 - **Modeless Memory Dump Manager & SHA-256 WinRM Streaming (`PSRPM/UI/DumpManagerWindow.xaml`, `PSRPM/Private/ProcessActions.ps1`, `PSRPM/PSRPM.psm1`)**:
   - Added `Process -> Memory Dump -> Manage / Download Dumps...` to browse dumps on the active host, copy remote or Admin UNC paths (`\\Host\C$\...`), stream-download over an isolated background WinRM `PSSession` (`192 KB` GZIP chunks) with live progress/Cancel, end-to-end SHA-256 verification, optional delete-after-verify, and remote dump cleanup.
-- **Multi-Host Productivity: Host Groups, Fleet Check (`Ctrl+F5`), PowerShell Console (`Ctrl+Shift+P`) & WinRM Preflight Diagnostics (`PSRPM/UI/ConnectDialog.xaml`, `PSRPM/Private/RunspaceEngine.ps1`, `PSRPM/PSRPM.psm1`)**:
+- **Multi-Host Productivity: Host Groups, Fleet Check (`Ctrl+F5`) & WinRM Preflight Diagnostics (`PSRPM/UI/ConnectDialog.xaml`, `PSRPM/Private/RunspaceEngine.ps1`, `PSRPM/PSRPM.psm1`)**:
   - Added non-secret Recent Hosts (up to 20) and Saved Host Groups (up to 10 hosts/group) in `%LOCALAPPDATA%\PSRPM\hosts.json` (zero credentials stored).
   - Added async **WinRM Preflight Diagnostics** (DNS, TCP `5985`/`5986`, `TrustedHosts`) with one-click **Copy Fix Command** on connection failure.
-  - Added **`Ctrl+F5`** (**Fleet Check All Tabs**) for a one-shot lightweight CPU/RAM/Process snapshot across all warm tabs without breaking `0 KB/s` standby, and **`Ctrl+Shift+P`** (**Open PowerShell Console...**) launching a detached `Enter-PSSession` window.
+  - Added **`Ctrl+F5`** (**Fleet Check All Tabs**) for a one-shot lightweight CPU/RAM/Process snapshot across all warm tabs without breaking `0 KB/s` standby.
 - **First-Load Friendly Status Overlay, Off-Thread Icon Worker & Redesigned Brand Logo (`PSRPM/Assets/psrpm*`, `PSRPM/UI/MainWindow.xaml`, `PSRPM/Private/RunspaceEngine.ps1`)**:
   - Added `ProcLoadingOverlay` displaying connection/loading/paused status until the first process snapshot populates.
   - Moved `ExtractAssociatedIcon` + `CreateBitmapSourceFromHIcon` + `.Freeze()` onto a path-deduped background worker runspace (`0 ms` UI-thread disk/AV stalls) with PID + `CreateTime` reuse validation.

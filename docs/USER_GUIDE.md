@@ -19,7 +19,7 @@ This guide is the complete operator reference for **PSRPM (PowerShell Remote Pro
 11. [Windows Services Manager (`Services` Tab)](#11-windows-services-manager-services-tab)
 12. [Network Activity (TCPView) & Opt-In Kernel ETW (`Ctrl+Shift+N`)](#12-network-activity-tcpview--opt-in-kernel-etw-ctrlshiftn)
 13. [5-Tab System Information Dashboard (`Ctrl+I`)](#13-5-tab-system-information-dashboard-ctrli)
-14. [Multi-Host Tabs, Host Groups, Fleet Check (`Ctrl+F5`) & Console (`Ctrl+Shift+P`)](#14-multi-host-tabs-host-groups-fleet-check-ctrlf5--console-ctrlshiftp)
+14. [Multi-Host Tabs, Host Groups & Fleet Check (`Ctrl+F5`)](#14-multi-host-tabs-host-groups--fleet-check-ctrlf5)
 15. [Themes, Preferences & Custom Palettes](#15-themes-preferences--custom-palettes)
 16. [Live Audit Trail & Network Telemetry Console (`Ctrl+L`)](#16-live-audit-trail--network-telemetry-console-ctrll)
 17. [WinRM Setup, Workgroup `TrustedHosts` & Preflight Diagnostics](#17-winrm-setup-workgroup-trustedhosts--preflight-diagnostics)
@@ -273,7 +273,7 @@ Press **`Ctrl+I`**, choose **View -> System Information...**, or double-click an
 
 ---
 
-## 14. Multi-Host Tabs, Host Groups, Fleet Check (`Ctrl+F5`) & Console (`Ctrl+Shift+P`)
+## 14. Multi-Host Tabs, Host Groups & Fleet Check (`Ctrl+F5`)
 
 Manage up to 10 simultaneous local and remote endpoints inside a single PSRPM window:
 
@@ -284,7 +284,6 @@ Manage up to 10 simultaneous local and remote endpoints inside a single PSRPM wi
 - **Recent Hosts & Saved Host Groups (`%LOCALAPPDATA%\PSRPM\hosts.json`)**:
   - Connect dialog remembers up to 20 recent remote hosts and lets you save/load named **Host Groups** (up to 10 hosts per group). Only hostnames, ports, and SSL flags are stored — **zero credentials are ever written to disk**.
 - **One-Shot Fleet Check (`Ctrl+F5`)**: When 2 or more host tabs are open, press **`Ctrl+F5`** (or click **Fleet Check**) to run a single lightweight CPU%, RAM%, and process-count snapshot across all warm tabs while preserving `0 KB/s` standby polling afterward.
-- **Open PowerShell Console (`Ctrl+Shift+P`)**: Press **`Ctrl+Shift+P`** (or right-click a host tab -> **Open PowerShell Console...**) to launch a detached `powershell.exe` window pre-wired to `Enter-PSSession` for that host.
 - **Tab Navigation**: **`Ctrl+Tab`** / **`Ctrl+Shift+Tab`** to cycle tabs, **`Ctrl+W`** (or `x`) to close the active tab and cleanly dispose its `PSSession` and owner runspace.
 
 ---

@@ -774,40 +774,6 @@ function Add-PSRPMRecentHost {
     [void](Save-PSRPMHostsStore -Store $st -Path $Path)
 }
 
-function New-PSRPMConsoleCommand {
-    param(
-        [string]$ComputerName = "",
-        [bool]$IsLocal = $false,
-        [int]$Port = 0,
-        [bool]$UseSSL = $false,
-        [string]$UserName = ""
-    )
-    if ($IsLocal) {
-        $scriptTxt = "`$Host.UI.RawUI.WindowTitle = 'PSRPM PowerShell Console [LOCAL]'; Write-Host 'PSRPM Local PowerShell Console' -ForegroundColor Cyan"
-    } else {
-        $safeHost = ([string]$ComputerName).Trim()
-        if ([string]::IsNullOrWhiteSpace($safeHost) -or $safeHost -notmatch '^[A-Za-z0-9\.\-_]+$') {
-            throw "Refused launching interactive console: invalid computer name '$ComputerName'."
-        }
-        $cmdParts = [System.Collections.Generic.List[string]]::new()
-        $cmdParts.Add("Enter-PSSession -ComputerName '$safeHost'")
-        if ($Port -gt 0 -and $Port -le 65535) { $cmdParts.Add("-Port $Port") }
-        if ($UseSSL) { $cmdParts.Add("-UseSSL") }
-        if (-not [string]::IsNullOrWhiteSpace($UserName)) {
-            $safeUser = ($UserName.Trim() -replace "'", "''")
-            $cmdParts.Add("-Credential (Get-Credential -UserName '$safeUser' -Message 'Authenticate WinRM console session to $safeHost')")
-        }
-        $enterCmd = ($cmdParts -join ' ')
-        $scriptTxt = "`$Host.UI.RawUI.WindowTitle = 'PSRPM Remote Console [$safeHost]'; Write-Host 'Connecting to $safeHost via WinRM...' -ForegroundColor Cyan; $enterCmd"
-    }
-    $enc = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($scriptTxt))
-    return @{
-        Executable  = "powershell.exe"
-        Arguments   = "-NoExit -EncodedCommand $enc"
-        CommandText = $scriptTxt
-    }
-}
-
 function Test-PSRPMWinRmPreflight {
     param(
         [Parameter(Mandatory = $true)]
@@ -7839,16 +7805,6 @@ function Start-PSRPM {
             }.GetNewClosure())
             [void]$cm.Items.Add($miTriage)
 
-            $miConsole = [System.Windows.Controls.MenuItem]::new()
-            $miConsole.Header = "Open PowerShell _Console..."
-            $miConsole.InputGestureText = "Ctrl+Shift+P"
-            $localOpenCons = $actionOpenPsConsole
-            $localConsTabId = [string]$tabVm.TabId
-            $miConsole.add_Click({
-                if ($localOpenCons) { & $localOpenCons $localConsTabId }
-            }.GetNewClosure())
-            [void]$cm.Items.Add($miConsole)
-
             $miDumps = [System.Windows.Controls.MenuItem]::new()
             $miDumps.Header = "Manage _Memory Dumps..."
             $miDumps.IsEnabled = $isActTab
@@ -8597,7 +8553,6 @@ function Start-PSRPM {
     $menuReconnectHost  = $window.FindName("MenuReconnectHost")
     $menuSwitchLocal    = $window.FindName("MenuSwitchLocal")
     $menuFleetCheckTabs = $window.FindName("MenuFleetCheckTabs")
-    $menuOpenPsConsole  = $window.FindName("MenuOpenPsConsole")
 
     $actionFleetCheckTabs = {
         if (-not $hostTabsCollection -or $hostTabsCollection.Count -le 1) { return }
@@ -8636,35 +8591,8 @@ function Start-PSRPM {
         }.GetNewClosure())
     }
 
-    $actionOpenPsConsole = {
-        param([string]$tabIdOverride = "")
-        $useTabId = if (-not [string]::IsNullOrWhiteSpace($tabIdOverride)) { $tabIdOverride } elseif ($script:ActiveHostTab) { [string]$script:ActiveHostTab.TabId } else { [string]$stateContainer.ActiveTabId }
-        $localLog = $writeAuditLog
-        $localWin = $window
-        & $engineHandle.SendCommand @{ CommandType = "GetTabConnectionConfig"; TabId = $useTabId } ({
-            param($cfgRes)
-            try {
-                if (-not $cfgRes.Success -or -not $cfgRes.Config) {
-                    & $localLog "WARN" "Open PowerShell Console: could not resolve tab connection config."
-                    return
-                }
-                $c = $cfgRes.Config
-                $uName = if ($c.Credential -and $c.Credential.UserName) { [string]$c.Credential.UserName } else { "" }
-                $spec = New-PSRPMConsoleCommand -ComputerName ([string]$c.ComputerName) -IsLocal ([bool]$c.IsLocal) -Port ([int]$c.Port) -UseSSL ([bool]$c.UseSSL) -UserName $uName
-                $psi = [System.Diagnostics.ProcessStartInfo]::new($spec.Executable, $spec.Arguments)
-                $psi.UseShellExecute = $true
-                [void][System.Diagnostics.Process]::Start($psi)
-                & $localLog "SHELL" "Launched external PowerShell console for '$(if ($c.IsLocal) { 'LOCAL' } else { $c.ComputerName })'."
-            } catch {
-                & $localLog "ERROR" "Failed to launch PowerShell console: $($_.Exception.Message)"
-                [System.Windows.MessageBox]::Show($localWin, "Failed to launch PowerShell console:`n$($_.Exception.Message)", "PSRPM - Console Launch Error", [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning) | Out-Null
-            }
-        }.GetNewClosure())
-    }
-
     if ($btnFleetCheck)      { $btnFleetCheck.add_Click({ &$actionFleetCheckTabs }) }
     if ($menuFleetCheckTabs) { $menuFleetCheckTabs.add_Click({ &$actionFleetCheckTabs }) }
-    if ($menuOpenPsConsole)  { $menuOpenPsConsole.add_Click({ &$actionOpenPsConsole "" }) }
 
     $syncHostSessionMenuState = {
         $hasMultiTabs  = ($hostTabsCollection -and $hostTabsCollection.Count -gt 1)
@@ -12232,9 +12160,6 @@ function Start-PSRPM {
             $e.Handled = $true
         } elseif ($e.Key -eq [System.Windows.Input.Key]::F5) {
             &$triggerImmediateRefresh
-            $e.Handled = $true
-        } elseif ($isCtrl -and $isShift -and -not $isAlt -and $e.Key -eq [System.Windows.Input.Key]::P) {
-            &$actionOpenPsConsole ""
             $e.Handled = $true
         } elseif ($e.Key -eq [System.Windows.Input.Key]::Space -and -not $searchHasFocus -and -not (&$isInteractiveKeyTarget $e.OriginalSource)) {
             &$setPollingRate $stateContainer.IntervalMs (-not [bool]$stateContainer.IsPaused)

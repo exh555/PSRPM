@@ -687,7 +687,6 @@
                     <MenuItem x:Name="MenuSwitchLocal" Header="Switch to _Local Machine"/>
                     <Separator/>
                     <MenuItem x:Name="MenuFleetCheckTabs" Header="_Fleet Check All Tabs" InputGestureText="Ctrl+F5" IsEnabled="False" ToolTip="Run a one-shot lightweight CPU/RAM/Process snapshot across all warm host tabs (preserves 0 KB/s standby)"/>
-                    <MenuItem x:Name="MenuOpenPsConsole" Header="Open PowerShell _Console..." InputGestureText="Ctrl+Shift+P" ToolTip="Launch an external interactive PowerShell console connected to the active host (Enter-PSSession)"/>
                     <Separator/>
                     <MenuItem x:Name="MenuNextHostTab" Header="_Next Host Tab" InputGestureText="Ctrl+Tab"/>
                     <MenuItem x:Name="MenuPrevHostTab" Header="Pre_vious Host Tab" InputGestureText="Ctrl+Shift+Tab"/>
