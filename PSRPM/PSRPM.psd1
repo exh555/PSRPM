@@ -3,7 +3,7 @@
     RootModule        = 'PSRPM.psm1'
 
     # Version number of this module.
-    ModuleVersion     = '2.0.1'
+    ModuleVersion     = '2.0.2'
 
     # Supported PSEditions
     CompatiblePSEditions = @('Desktop')
@@ -82,11 +82,10 @@
             LicenseUri   = 'https://github.com/exh555/psrpm/blob/main/LICENSE'
             IconUri      = 'https://raw.githubusercontent.com/exh555/psrpm/main/PSRPM/Assets/psrpm_256.png'
             ReleaseNotes = @'
-v2.0.1 - Data-Integrity, Cancellation, Deep Tree & GZIP Hardening Patch:
-- Fixed Dump Manager download cleanup (B01) by staging into a unique same-directory .part file (CreateNew) and atomically replacing the final destination only after SHA-256 verification so pre-existing files are never deleted on failed/cancelled transfers.
-- Fixed Dump Manager cancellation race during remote SHA-256 verification (B02), isolated remote DeleteDump exceptions from verified local commit (B03), wrapped transfer runspace startup in try/catch to prevent stuck IsTransferring state (B15), and relabeled LastWriteUtc as Modified (UTC) (U02).
-- Removed the hard depth-20 DFS cutoff in Process Lifetime Tree (B06) with a cycle-safe visited set and bounded visual indent so arbitrarily deep trees preserve all descendants.
-- Bounded telemetry GZIP decompression in RunspaceEngine to 4 MB compressed / 10 MB expanded with deterministic try/finally stream disposal (B12), and added regression suite 12AE.
+v2.0.2 - WinRM icons, dump overwrite, and Process Lifetime fixes
+- Restored background icon lookup for WinRM processes with matching executables on the local Windows drive.
+- Fixed overwriting an existing destination after a dump download is verified.
+- Preserved deep ancestors and process identity when creation time is unknown, and recovered lifetime gap detection after a backward host clock jump.
 '@
         }
     }

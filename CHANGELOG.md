@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-11-28
+
+### Fixed
+- Restored WinRM process icons when the executable path matches a file on the local Windows drive. The background worker keeps lookups off the UI thread.
+- Fixed overwriting an existing dump destination after the download passes verification.
+- Fixed Process Lifetime ancestry for deep trees, PID reuse when creation time is unknown, and gap detection after the host clock moves backward.
+
 ## [2.0.1] - 2026-11-28
 
 ### Fixed

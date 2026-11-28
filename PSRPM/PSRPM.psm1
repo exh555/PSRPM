@@ -132,7 +132,7 @@ if (-not ([System.Management.Automation.PSTypeName]'PSRPM.Shell32Native').Type) 
 }
 
 # Resolve dynamic module version from single source of truth (PSRPM.psd1)
-$script:AppVersion = "2.0.1"
+$script:AppVersion = "2.0.2"
 try {
     $manifestPath = Join-Path $PSScriptRoot "PSRPM.psd1"
     if (Test-Path $manifestPath) {
@@ -5185,7 +5185,7 @@ function Start-PSRPM {
 
             # Atomically commit verified staging file to final destination (preserves pre-existing file on any prior failure)
             if ([System.IO.File]::Exists($outPath)) {
-                [System.IO.File]::Replace($stagePath, $outPath, $null, $true)
+                [System.IO.File]::Replace($stagePath, $outPath, [NullString]::Value, $true)
             } else {
                 [System.IO.File]::Move($stagePath, $outPath)
             }

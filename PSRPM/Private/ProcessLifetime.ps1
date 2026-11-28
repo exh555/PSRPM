@@ -87,6 +87,15 @@ class ProcessLifetimeStore {
         return "${pidVal}_${ct}"
     }
 
+    static [string] GetViewModelKey([object]$vm) {
+        if ($vm.ObservedLifetimeKey) { return $vm.ObservedLifetimeKey }
+        if ($vm.CreateTime -gt 0L) {
+            return [ProcessLifetimeStore]::MakeKey($vm.PID, $vm.CreateTime)
+        }
+        $vm.ObservedLifetimeKey = "$($vm.PID)_observed_$([guid]::NewGuid().ToString('N'))"
+        return $vm.ObservedLifetimeKey
+    }
+
     [void] TouchSeen([long]$hostNowFt) {
         $this.TouchSeen($hostNowFt, $this.IntervalMs)
     }
@@ -110,6 +119,15 @@ class ProcessLifetimeStore {
         }
 
         $deltaMs = ($hostNowFt - $this.LastSeenFt) / 10000.0
+        if ($deltaMs -lt 0.0) {
+            # A backwards clock jump invalidates the exit bounds for this tick.
+            # Resume gap detection from the new clock value on the next tick.
+            $this.PrevSeenFt = $hostNowFt
+            $this.LastSeenFt = $hostNowFt
+            $this.GapDetectedThisTick = $true
+            $this.Generation++
+            return
+        }
         $gapThreshMs = ([double]$effectiveInt * 3.0) + 1000.0
         if ($deltaMs -gt $gapThreshMs) {
             $this.GapDetectedThisTick = $true
@@ -127,9 +145,7 @@ class ProcessLifetimeStore {
         }
 
         $this.PrevSeenFt = $this.LastSeenFt
-        if ($hostNowFt -ge $this.LastSeenFt) {
-            $this.LastSeenFt = $hostNowFt
-        }
+        $this.LastSeenFt = $hostNowFt
     }
 
     [void] MarkSpawn() {
@@ -140,7 +156,7 @@ class ProcessLifetimeStore {
         if ($null -eq $vm) { return $null }
         $pidVal   = [int]$vm.PID
         $createFt = [long]$vm.CreateTime
-        $key      = [ProcessLifetimeStore]::MakeKey($pidVal, $createFt)
+        $key      = [ProcessLifetimeStore]::GetViewModelKey($vm)
 
         if ($this.Exited.ContainsKey($key)) {
             return $this.Exited[$key]
@@ -437,8 +453,7 @@ function Get-PSRPMLifetimeRows {
             if ($null -eq $vm) { continue }
             $nodePid = [int]$vm.PID
             $ctVal   = [long]$vm.CreateTime
-            $ctSafe  = if ($ctVal -gt 0L) { $ctVal } else { 0L }
-            $k = "${nodePid}_${ctSafe}"
+            $k = [ProcessLifetimeStore]::GetViewModelKey($vm)
             if ($allByKey.ContainsKey($k)) {
                 # Already recorded as exited (e.g. during 1-tick red flash)
                 continue
@@ -541,9 +556,8 @@ function Get-PSRPMLifetimeRows {
         $seenWalk.Clear()
         [void]$seenWalk.Add($node.Key)
         $curKey = $pk0
-        $guard  = 0
         $brokeCycle = $false
-        while (-not [string]::IsNullOrEmpty($curKey) -and $guard -lt 64) {
+        while (-not [string]::IsNullOrEmpty($curKey)) {
             if ($verifiedSafe.Contains($curKey)) { break }
             if (-not $seenWalk.Add($curKey)) {
                 $node._ResolvedParent = ""
@@ -553,7 +567,6 @@ function Get-PSRPMLifetimeRows {
             $nextNode = $null
             if (-not $allByKey.TryGetValue($curKey, [ref]$nextNode)) { break }
             $curKey = $nextNode._ResolvedParent
-            $guard++
         }
         if (-not $brokeCycle) {
             foreach ($sk in $seenWalk) { [void]$verifiedSafe.Add($sk) }
@@ -642,8 +655,7 @@ function Get-PSRPMLifetimeRows {
                 [void]$directMatches.Add($nKey)
                 [void]$keepSet.Add($nKey)
                 $walkKey = $nKey
-                $guard = 0
-                while ($guard -lt 64) {
+                while ($true) {
                     if ($hasFocus -and $walkKey -eq $FocusKey) { break }
                     $wNode = $allByKey[$walkKey]
                     $pKey = $wNode._ResolvedParent
@@ -657,7 +669,6 @@ function Get-PSRPMLifetimeRows {
                         break
                     }
                     $walkKey = $pKey
-                    $guard++
                 }
             }
         }

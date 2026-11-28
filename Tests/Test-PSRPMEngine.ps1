@@ -3808,9 +3808,12 @@ Write-Host "  [PASS] 12X: Verified v1.19.0 ProcessLifetimeStore, Focus Subtree, 
 # 12Y: Code Review Remediation Regression Suite (CR-01..CR-30)
 Write-Host "`n[TEST 12Y] Verifying Code Review Security, Interop, Concurrency & Performance Regressions..." -ForegroundColor Yellow
 
-# 12Y.1 (CR-01): SMB/NTLMv2 Icon Extraction LocalMode & DriveType Guard
-if ($reRaw12x -notmatch 'ConnectionState\s*-ne\s*"LocalMode"' -or $reRaw12x -notmatch 'DriveType') {
-    throw "12Y.1 RunspaceEngine.ps1 missing LocalMode / DriveType icon extraction security gate (CR-01)."
+# 12Y.1 (CR-01): WinRM icon lookup uses the guarded local background worker.
+$iconQueueSource = [regex]::Match($reRaw12x, '(?s)\$queueProcessIcon = \{.*?\$drainResolvedIcons = \{').Value
+if ($iconQueueSource -notmatch 'IsRemote = \$isRemote' -or $iconQueueSource -match 'ConnectionState' -or
+    $reRaw12x -notmatch 'DriveType\]::Network' -or $reRaw12x -notmatch 'StartsWith\(\$windowsRoot,' -or
+    $reRaw12x -notmatch 'FileAttributes\]::ReparsePoint') {
+    throw "12Y.1 RunspaceEngine.ps1 missing WinRM icon queueing or local path validation (CR-01)."
 }
 
 # 12Y.2 (CR-02, CR-18): 68KB CommandLine Buffer, Masked UNICODE_STRING & Direct Local Hashtable
@@ -4727,13 +4730,33 @@ if ($psmSrc12ad -notmatch 'Transfer failed to start:') {
     throw "12AE.1 (B15) Dump Manager transfer startup must catch Runspace Open/BeginInvoke errors and reset IsTransferring."
 }
 
-# 12AE.2 (B06): Deep 35-level Process Lifetime Tree preserves all 35 nodes with bounded visual indent
+# Exercise the actual overwrite call in Windows PowerShell without a WinRM session.
+$replaceCall = [regex]::Match($psmSrc12ad, '(?m)^\s*(\[System\.IO\.File\]::Replace\(\$stagePath, \$outPath, [^\r\n]+\))').Groups[1].Value
+if (-not $replaceCall) { throw "12AE.1 Dump Manager overwrite call was not found." }
+$overwriteDir = Join-Path ([System.IO.Path]::GetTempPath()) ("psrpm-overwrite-" + [guid]::NewGuid().ToString("N"))
+[void][System.IO.Directory]::CreateDirectory($overwriteDir)
+try {
+    $stagePath = Join-Path $overwriteDir "staged.part"
+    $outPath = Join-Path $overwriteDir "existing.dmp"
+    [System.IO.File]::WriteAllText($stagePath, "verified")
+    [System.IO.File]::WriteAllText($outPath, "original")
+    & ([scriptblock]::Create($replaceCall))
+    if ([System.IO.File]::ReadAllText($outPath) -ne "verified" -or [System.IO.File]::Exists($stagePath)) {
+        throw "12AE.1 Dump Manager did not commit the verified replacement."
+    }
+} finally {
+    [System.IO.File]::Delete($stagePath)
+    [System.IO.File]::Delete($outPath)
+    [System.IO.Directory]::Delete($overwriteDir)
+}
+
+# 12AE.2: Deep lifetime trees preserve logical depth and full filtered ancestry.
 $deepNowFt = [DateTime]::UtcNow.ToFileTimeUtc()
 $deepStore = [ProcessLifetimeStore]::new("tab_deep", 1000)
 $deepStore.TouchSeen($deepNowFt - 100000000L, 1000)
 $deepStore.TouchSeen($deepNowFt, 1000)
 $deepMap = [System.Collections.Generic.Dictionary[int, Object]]::new()
-for ($dLvl = 0; $dLvl -lt 35; $dLvl++) {
+for ($dLvl = 0; $dLvl -lt 80; $dLvl++) {
     $dVm = [ProcessItemViewModel]::new()
     $dPid = 1000 + $dLvl
     $dPpid = if ($dLvl -eq 0) { 0 } else { 1000 + $dLvl - 1 }
@@ -4741,11 +4764,46 @@ for ($dLvl = 0; $dLvl -lt 35; $dLvl++) {
     $deepMap[$dPid] = $dVm
 }
 $deepRes = Get-PSRPMLifetimeRows -ProcessMap $deepMap -Store $deepStore -HostNowFt $deepNowFt -IsCompactRows $false -PixelsPerDip 1.0
-if ($deepRes.Rows.Count -ne 35) {
-    throw "12AE.2 (B06) Deep 35-level lifetime tree expected 35 rows, got $($deepRes.Rows.Count)."
+if ($deepRes.Rows.Count -ne 80) {
+    throw "12AE.2 Deep lifetime tree expected 80 rows, got $($deepRes.Rows.Count)."
 }
-if ([int]$deepRes.Rows[34].Level -ne 34 -or [double]$deepRes.Rows[34].IndentWidth -gt 336.0) {
-    throw "12AE.2 (B06) Deep node 34 expected Level=34 and bounded IndentWidth<=336, got Level=$($deepRes.Rows[34].Level) Indent=$($deepRes.Rows[34].IndentWidth)."
+if ($deepRes.Rows[79].Level -ne 79 -or $deepRes.Rows[79].IndentWidth -gt 336.0) {
+    throw "12AE.2 Deep leaf must retain logical depth and bounded visual indentation."
+}
+$deepSearch = Get-PSRPMLifetimeRows -ProcessMap $deepMap -Store $deepStore -HostNowFt $deepNowFt -SearchText "lvl79.exe"
+if ($deepSearch.Rows.Count -ne 80 -or $deepSearch.Rows[0].Name -ne "lvl0.exe") {
+    throw "12AE.2 Searching for a deep leaf must retain its entire ancestor chain."
+}
+
+$unknownStore = [ProcessLifetimeStore]::new("tab_unknown", 1000)
+$unknownStore.TouchSeen($deepNowFt, 1000)
+$oldVm = [ProcessItemViewModel]::new()
+$oldVm.SetStaticMetadata(@{ id = 1234; ct = 0L; n = "old.exe" }, $false)
+$oldRecord = $unknownStore.AddExit($oldVm, ($deepNowFt + 10000000L), $deepNowFt, "Dead")
+$newVm = [ProcessItemViewModel]::new()
+$newVm.SetStaticMetadata(@{ id = 1234; ct = 0L; n = "new.exe" }, $false)
+$unknownMap = [System.Collections.Generic.Dictionary[int, Object]]::new()
+$unknownMap[1234] = $newVm
+$unknownRows = Get-PSRPMLifetimeRows -ProcessMap $unknownMap -Store $unknownStore -HostNowFt ($deepNowFt + 20000000L)
+$runningRows = Get-PSRPMLifetimeRows -ProcessMap $unknownMap -Store $unknownStore -OnlyRunning $true -HostNowFt ($deepNowFt + 20000000L)
+if ($unknownRows.Rows.Count -ne 2 -or $runningRows.Rows.Count -ne 1 -or $runningRows.Rows[0].Key -eq $oldRecord.Key) {
+    throw "12AE.2 A new observed lifetime must remain visible after an exit with the same PID and unknown creation time."
+}
+$newRecord = $unknownStore.AddExit($newVm, ($deepNowFt + 30000000L), ($deepNowFt + 20000000L), "Dead")
+if ($newRecord.Key -ne $runningRows.Rows[0].Key -or $unknownStore.Exited.Count -ne 2) {
+    throw "12AE.2 The observed key must remain stable when the new process exits."
+}
+
+$clockStore = [ProcessLifetimeStore]::new("tab_clock", 1000)
+$clockStore.TouchSeen($deepNowFt, 1000)
+$rollbackFt = $deepNowFt - 600000000L
+$clockStore.TouchSeen($rollbackFt, 1000)
+if ($clockStore.LastSeenFt -ne $rollbackFt -or -not $clockStore.GapDetectedThisTick -or $clockStore.GapCount -ne 0) {
+    throw "12AE.2 Clock rollback must rebase observations and mark exit bounds uncertain without recording a forward gap."
+}
+$clockStore.TouchSeen(($rollbackFt + 100000000L), 1000)
+if ($clockStore.GapCount -ne 1 -or $clockStore.Gaps[0].StartFt -ne $rollbackFt -or $clockStore.Gaps[0].DurationMs -ne 10000) {
+    throw "12AE.2 A 10-second collection gap must still be detected after a clock rollback."
 }
 
 # 12AE.3 (B12): RunspaceEngine GZIP decode enforces compressed & expanded byte caps with deterministic try/finally disposal

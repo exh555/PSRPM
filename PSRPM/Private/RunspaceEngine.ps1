@@ -2437,6 +2437,28 @@ function Start-PSRPMEngine {
                             } catch { $isLocalDrv = $false }
                             $drvLocalCache[$drvLetter] = $isLocalDrv
                         }
+                        if ($isLocalDrv -and $req.IsRemote) {
+                            # A remote path may only select a normal executable on the local Windows drive.
+                            # Check parents in order so junctions and symlinks cannot redirect the lookup.
+                            $windowsRoot = [System.IO.Path]::GetPathRoot([Environment]::SystemDirectory)
+                            $isLocalDrv = $p.StartsWith($windowsRoot, [StringComparison]::OrdinalIgnoreCase) -and
+                                $p.EndsWith('.exe', [StringComparison]::OrdinalIgnoreCase)
+                            if ($isLocalDrv) {
+                                $localPath = $windowsRoot
+                                foreach ($part in $p.Substring(3).Split('\')) {
+                                    if ($part -notmatch '^[^<>:"/\\|?*\x00-\x1F]+\z' -or $part -match '[. ]$' -or
+                                        $part -match '^(?:CON|PRN|AUX|NUL|COM[0-9\u00b9\u00b2\u00b3]|LPT[0-9\u00b9\u00b2\u00b3]) *(?:\.|$)') {
+                                        $isLocalDrv = $false
+                                        break
+                                    }
+                                    $localPath = [System.IO.Path]::Combine($localPath, $part)
+                                    if ([System.IO.File]::GetAttributes($localPath) -band [System.IO.FileAttributes]::ReparsePoint) {
+                                        $isLocalDrv = $false
+                                        break
+                                    }
+                                }
+                            }
+                        }
                         if ($isLocalDrv -and [System.IO.File]::Exists($p)) {
                             $ico = [System.Drawing.Icon]::ExtractAssociatedIcon($p)
                             if ($ico) {
@@ -2511,15 +2533,17 @@ function Start-PSRPMEngine {
         &$writeLogTextToConsole $text $minFlag
     }.GetNewClosure()
 
-    # Helper: Queue Off-Thread 16x16 Associated Process Icon (Local-Only, Non-UNC, Path-Deduped & PID-Reuse Safe)
+    # Helper: Queue off-thread icon lookup on the UI host, including for WinRM rows.
     $queueProcessIcon = {
         param([Object]$vm)
         if ($null -eq $vm) { return }
-        if (-not [bool]$stateContainer.IsActiveTabLocal -or $stateContainer.ConnectionState -ne "LocalMode") { return }
         $exePath = [string]$vm.Path
         if ([string]::IsNullOrWhiteSpace($exePath) -or $exePath -eq "N/A") { return }
         if ($exePath.Length -lt 3 -or $exePath.StartsWith("\\") -or $exePath.StartsWith("//") -or $exePath[1] -ne ':' -or ($exePath[2] -ne '\' -and $exePath[2] -ne '/')) { return }
         $key = $exePath.ToLowerInvariant()
+        $isRemote = -not [bool]$stateContainer.IsActiveTabLocal
+        # Keep remote path validation independent of any cached local-tab result.
+        if ($isRemote) { $key = 'remote:' + $key }
         if ($iconCache.ContainsKey($key)) {
             $cached = $iconCache[$key]
             if ($null -ne $cached -and ($cached -isnot [bool])) {
@@ -2535,7 +2559,7 @@ function Start-PSRPMEngine {
         $waitList = [System.Collections.Generic.List[hashtable]]::new()
         [void]$waitList.Add($targetRec)
         $iconPendingMap[$key] = $waitList
-        $iconReqQueue.Enqueue(@{ Key = $key; Path = $exePath })
+        $iconReqQueue.Enqueue(@{ Key = $key; Path = $exePath; IsRemote = $isRemote })
         try { [void]$iconWakeEv.Set() } catch {}
     }.GetNewClosure()
 
@@ -2550,7 +2574,7 @@ function Start-PSRPMEngine {
             if ($iconPendingMap.ContainsKey($k)) {
                 $waiters = $iconPendingMap[$k]
                 $iconPendingMap.Remove($k)
-                if ($null -ne $bmp -and [bool]$stateContainer.IsActiveTabLocal) {
+                if ($null -ne $bmp) {
                     foreach ($w in $waiters) {
                         $wpid = [int]$w.PID
                         if ($processMap.ContainsKey($wpid)) {
@@ -4074,12 +4098,13 @@ function Start-PSRPMEngine {
                         $isBrandNew = $false
                         if ($processMap.ContainsKey($pidVal)) {
                             $existingVm = $processMap[$pidVal]
-                            if ($existingVm.CreateTime -gt 0L -and $newCt -gt 0L -and [long]$existingVm.CreateTime -ne $newCt) {
+                            $wasExiting = ($existingVm.LifecycleState -eq 2)
+                            if ($wasExiting -or ($existingVm.CreateTime -gt 0L -and $newCt -gt 0L -and [long]$existingVm.CreateTime -ne $newCt)) {
                                 $reuseRec = $null
-                                if ($null -ne $curLifetimeStore) {
+                                if (-not $wasExiting -and $null -ne $curLifetimeStore) {
                                     $reuseRec = $curLifetimeStore.AddExit($existingVm, $hostNowFt, $curLifetimeStore.PrevSeenFt, "PidReuse")
                                 }
-                                if (-not ($deadArr -and ($deadArr -contains $pidVal))) {
+                                if (-not $wasExiting) {
                                     if ($null -ne $reuseRec -and $null -ne $fnFormatLifetimeExitLine) {
                                         $exitedLogNames.Add((& $fnFormatLifetimeExitLine $reuseRec $hostNowFt))
                                     } else {

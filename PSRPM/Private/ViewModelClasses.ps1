@@ -1553,6 +1553,7 @@ class ProcessItemViewModel : System.ComponentModel.INotifyPropertyChanged {
     [int]$PID
     [string]$PIDDisplay
     [long]$CreateTime
+    hidden [string]$ObservedLifetimeKey
     [string]$Name
     [int]$ParentPID
     [double]$CPU
