@@ -672,7 +672,7 @@ $txtSeq1 = $win1.FindName("TxtTelemDelta")
 if ($txtSeq1) { $txtSeq1.Text = "Seq #0042 | Dyn: 14 (+0/-0)" }
 
 $frame1 = New-ModernWindowFrame $win1.Content "PSRPM - PowerShell Remote Process Manager [SRV-PROD-01.contoso.corp (WINRM-SSL)]" 1520 840
-Export-ElementToPng $frame1 "01_process_tree_light.png" 1520 840 96.0
+Export-ElementToPng $frame1 "01_process_tree_icons_light.png" 1520 840 96.0
 
 # ------------------------------------------------------------------
 # SCREENSHOT 2: Ancestor-Preserving Search Filter (Wide 1520x840 @ 96 DPI)
@@ -1310,14 +1310,14 @@ This gallery contains native-resolution documentation screenshots for **PSRPM (P
 ## Screenshot Gallery
 
 ### 1. Main Window - Sysinternals Refined Light Mode (Hero Shot)
-**File**: [`01_process_tree_light.png`](01_process_tree_light.png) (1520 x 840 @ 96 DPI)
+**File**: [`01_process_tree_icons_light.png`](01_process_tree_icons_light.png) (1520 x 840 @ 96 DPI)
 - Full hierarchical Tree-Grid with pixel-snapped vector guide connectors
 - Multi-host tabs (`SRV-PROD-01 [WINRM-SSL]`, `SRV-DB-02 [WINRM-SSL]`, `SRV-APP-03 [WINRM]`)
 - Populated toolbar sparklines (CPU with kernel time line, Commit charge, I/O, Network)
 - Semantic pastel category colors (Services in light cyan, User apps in periwinkle, Packaged in lavender)
 - Process Explorer column metric tints (CPU green, Private Bytes yellow, Working Set orange)
 
-![PSRPM Light Mode Hero](01_process_tree_light.png)
+![PSRPM Light Mode Hero](01_process_tree_icons_light.png)
 
 ---
 

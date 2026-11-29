@@ -18,7 +18,7 @@
 
 Built natively for **Windows PowerShell 5.1 (`Desktop` edition)** with WPF and pure in-memory `.NET Reflection.Emit`, PSRPM gives Windows administrators, SREs, and incident responders a fast, high-density process and service diagnostics console—both **locally** (zero-argument default, no WinRM or admin required) and across **remote Windows servers** (`-ComputerName`, up to 10 hosts in one window).
 
-![PSRPM Main Window — Hierarchical Process Tree, Semantic Highlighting, and Live Telemetry Sparklines](docs/screenshots/01_process_tree_light.png)
+![PSRPM Main Window — Hierarchical Process Tree, Semantic Highlighting, and Live Telemetry Sparklines](docs/screenshots/01_process_tree_icons_light.png)
 *Clean Light theme showing the DPI-snapped Process Tree-Grid, Multi-Host Tabbed Session Bar, toolbar CPU/Commit/RAM/Disk/Net sparklines, and live semantic filters. Browse all 13 captures in the **[Screenshot Tour](docs/screenshots/README.md)**.*
 
 ---
