@@ -49,7 +49,6 @@
             <Setter Property="Margin" Value="2,0,2,0"/>
             <Setter Property="FontWeight" Value="Normal"/>
             <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
@@ -105,7 +104,6 @@
             <Setter Property="Padding" Value="10,4"/>
             <Setter Property="Margin" Value="0,0,6,0"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Background" Value="{DynamicResource BrushSurfaceBg}"/>
             <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderSubtle}"/>
@@ -279,7 +277,7 @@
                         </DataGrid>
                     </GroupBox>
 
-                    <GridSplitter Grid.Row="1" Height="3" HorizontalAlignment="Stretch" Background="{DynamicResource BrushBorderSubtle}" Margin="0,2"/>
+                    <GridSplitter Grid.Row="1" Height="3" HorizontalAlignment="Stretch" ResizeDirection="Rows" Cursor="SizeNS" Background="{DynamicResource BrushBorderSubtle}" Margin="0,2"/>
 
                     <!-- Dependents -->
                     <GroupBox Grid.Row="2" Header="The following components depend on this service (Dependents):" BorderBrush="{DynamicResource BrushBorderSubtle}" Padding="4" Margin="0,6,0,0">

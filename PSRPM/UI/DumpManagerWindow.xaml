@@ -37,7 +37,6 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderSubtle}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="10,4"/>
-            <Setter Property="Cursor" Value="Hand"/>
         </Style>
         <Style TargetType="DataGridColumnHeader">
             <Setter Property="Background" Value="{DynamicResource BrushHeaderBg}"/>

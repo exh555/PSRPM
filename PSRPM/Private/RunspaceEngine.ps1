@@ -1628,7 +1628,7 @@ function Start-PSRPMEngine {
                                             Port         = [int]$dt.Port
                                             UseSSL       = $dtSsl
                                         }
-                                        ConnState           = "NotConnected"
+                                        ConnState           = if ($dtLocal) { "LocalMode" } else { "NotConnected" }
                                         ConsecutiveFailures = 0
                                         ReconnectAttempts   = 0
                                         NextReconnectTicks  = 0L

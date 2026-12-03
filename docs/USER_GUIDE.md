@@ -64,7 +64,7 @@ psrpm -ComputerName "10.10.50.12" -Credential (Get-Credential) -Port 5986 -UseSS
 psrpm -ComputerName "SRV-WEB-01", "SRV-API-02", "SRV-DB-03" -UseSSL
 
 # 5. High-frequency local monitoring, pinned Always On Top, blocking the calling terminal
-Start-PSRPM -LocalOnly -RefreshIntervalMs 500 -AlwaysOnTop -Theme Dark -Wait
+Start-PSRPM -LocalOnly -RefreshIntervalMs 500 -AlwaysOnTop -Theme Dark -InProcess
 
 # 6. Ignore saved preferences.json for this session (factory defaults without overwriting disk config)
 Start-PSRPM -Defaults
@@ -78,8 +78,8 @@ Start-PSRPM -Defaults
 | `-Port` | `Int32` | `5985` / `5986` | Custom WinRM port (`0` selects default HTTP/HTTPS port). |
 | `-UseSSL` | `Switch` | `$false` | Connect over HTTPS WinRM (`5986`). |
 | `-RefreshIntervalMs` | `Int32` | `1000` | Telemetry polling interval (`250` to `60000` ms). |
-| `-LocalOnly` (`-Local`) | `Switch` | Auto when zero-arg | Run in-process locally without WinRM or elevation. |
-| `-Wait` | `Switch` | `$false` | Block the calling terminal until the window closes (default launches asynchronously in a background STA runspace). |
+| `-LocalOnly` (`-Local`) | `Switch` | Auto when zero-arg | Monitor this computer without WinRM or elevation. |
+| `-InProcess` (`-Wait`) | `Switch` | `$false` | Run in the calling PowerShell session until the window closes. By default, PSRPM opens in a separate STA PowerShell process. |
 | `-NoWait` (`-Background`) | `Switch` | Legacy alias | Retained for backwards compatibility (non-blocking is default). |
 | `-Theme` | `String` | `"Light"` | Initial theme: `Light`, `Dark`, `TokyoNight`, `TokyoNightLight`, `Classic`, `HighContrast`. |
 | `-Dark` | `Switch` | `$false` | Shortcut switch for `-Theme Dark`. |
@@ -223,7 +223,7 @@ Generate and retrieve crash/hang memory dumps without dropping third-party tools
 - **Create Dump (`Process -> Memory Dump -> Create Minidump` / `Create Full Dump`)**: Uses `dbghelp!MiniDumpWriteDump` in-memory to write a timestamped `.dmp` file into `%SystemRoot%\Temp\PSRPM_Dumps` (or `%LOCALAPPDATA%\PSRPM\Dumps` for non-admin sessions) with restricted non-inherited DACLs (`SYSTEM`, `Administrators`, and invoking operator only).
 - **Modeless Dump Manager (`Process -> Memory Dump -> Manage / Download Dumps...`)**:
   - Lists all PSRPM dumps on the active host with file size and UTC timestamp (warning when a dump exceeds `100 MB`).
-  - **Download to Local...**: Streams the dump over an isolated background WinRM `PSSession` in `192 KB` in-memory GZIP slices with a live progress bar, **Cancel** button, and end-to-end **SHA-256 hash verification** — without interrupting live process telemetry.
+  - **Download to Local...**: Streams the dump over an isolated background WinRM `PSSession` in `1 MiB` in-memory GZIP slices with a live progress bar, **Cancel** button, and end-to-end **SHA-256 hash verification** — without interrupting live process telemetry.
   - **Delete remote dump after verified local SHA-256 download**: Automatically cleans up the remote staging file once local integrity is verified.
   - **Copy Path / Copy Admin UNC**: Copies the remote local path or `\\Host\C$\...` UNC path for high-speed LAN copies on very large full dumps.
   - **Delete Dump**: Removes selected remote dumps cleanly.
@@ -282,7 +282,9 @@ Manage up to 10 simultaneous local and remote endpoints inside a single PSRPM wi
   - `Ctrl+Shift+K`, clicking **`+ Add Host`**, or double-clicking empty space on the Host Tab Bar opens a new tab while keeping the previous host warm in standby.
 - **Zero-Bandwidth Standby (`0 KB/s` & `0%` Remote CPU)**: Inactive tabs keep their authenticated `PSSession` open without executing collector ticks. Switching tabs swaps isolated in-memory state (`ProcessMap`, `ServicesMap`, `SummaryVm`, `ProcessLifetimeStore`) in `< 5 ms`.
 - **Recent Hosts & Saved Host Groups (`%LOCALAPPDATA%\PSRPM\hosts.json`)**:
-  - Connect dialog remembers up to 20 recent remote hosts and lets you save/load named **Host Groups** (up to 10 hosts per group). Only hostnames, ports, and SSL flags are stored — **zero credentials are ever written to disk**.
+  - Select **Remember successful connections** before connecting to save the first successfully connected remote host. PSRPM saves the checkbox choice as soon as you change it, including when you turn it off. With `-Defaults`, the choice applies only to the current session.
+  - Pick a host from **Recent hosts** to restore its computer name, port, and HTTPS setting. The list holds up to 20 hosts and shows each saved connection time in local time. The picker tooltip shows the full path to `hosts.json`.
+  - **Save group...** saves either **Open tabs** or **Computer names from the dialog**, with up to 10 entries per group. An open-tab group preserves duplicate tabs, local mode, and each tab's port and HTTPS setting. **Open tabs** adds missing tabs up to the window's 10-tab limit. Remote tabs connect when selected. **Use names** fills in the connection form for a group saved from computer names. Credentials are never recorded in the file.
 - **One-Shot Fleet Check (`Ctrl+F5`)**: When 2 or more host tabs are open, press **`Ctrl+F5`** (or click **Fleet Check**) to run a single lightweight CPU%, RAM%, and process-count snapshot across all warm tabs while preserving `0 KB/s` standby polling afterward.
 - **Tab Navigation**: **`Ctrl+Tab`** / **`Ctrl+Shift+Tab`** to cycle tabs, **`Ctrl+W`** (or `x`) to close the active tab and cleanly dispose its `PSSession` and owner runspace.
 
@@ -345,4 +347,4 @@ Press **`F1`**, select **Help -> Keyboard Shortcuts & Reference...**, or click t
 - **Shortcuts Tab**: Complete categorized matrix of keyboard accelerators (`Navigation & View Controls`, `Process Operations & Inspection`, `Multi-Host Session Management`, and `File, Triage & Search Syntax`).
 - **Architecture & Safety Tab**: Reference summary of 100% fileless `Reflection.Emit` execution, `< 0.25%` remote CPU budget, differential GZIP wire streaming, zero-leak bounded ring buffers (`360`-sample System Info, `10,000`-record Lifetime FIFO, `2,000`-event ETW queue), and `GetFileType` + `50 ms` watchdog named-pipe deadlock prevention.
 - **Connectivity Tab**: In-app WinRM setup guide, multi-host launch examples, workgroup `TrustedHosts` syntax, zero-privilege Local Mode instructions, and the semantic process row color legend.
-- **About Tab**: Version details (v2.0.2), licensing, and live runtime environment diagnostics (local workstation, operator identity, current target endpoint, transport protocol, PowerShell version, CLR/.NET runtime, and process architecture).
+- **About Tab**: Version details (v2.1.0), licensing, and live runtime environment diagnostics (local workstation, operator identity, current target endpoint, transport protocol, PowerShell version, CLR/.NET runtime, and process architecture).

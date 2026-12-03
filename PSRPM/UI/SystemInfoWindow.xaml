@@ -90,7 +90,6 @@
             <Setter Property="Margin" Value="2,0,2,0"/>
             <Setter Property="FontWeight" Value="Normal"/>
             <Setter Property="FontSize" Value="11.5"/>
-            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
@@ -251,7 +250,7 @@
                         </Grid.ColumnDefinitions>
 
                         <!-- CPU Usage Quadrant -->
-                        <Grid x:Name="QuadCpu" Grid.Column="0" Background="Transparent" Cursor="Hand" ToolTip="Double-click to open CPU tab" AutomationProperties.Name="CPU Usage Summary Card">
+                        <Grid x:Name="QuadCpu" Grid.Column="0" Background="Transparent" ToolTip="Double-click to open CPU tab" AutomationProperties.Name="CPU Usage Summary Card">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
@@ -299,7 +298,7 @@
                         </Grid>
 
                         <!-- System Commit Quadrant -->
-                        <Grid x:Name="QuadCommit" Grid.Column="2" Background="Transparent" Cursor="Hand" ToolTip="Double-click to open Memory tab" AutomationProperties.Name="System Commit Summary Card">
+                        <Grid x:Name="QuadCommit" Grid.Column="2" Background="Transparent" ToolTip="Double-click to open Memory tab" AutomationProperties.Name="System Commit Summary Card">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
@@ -350,7 +349,7 @@
                         </Grid.ColumnDefinitions>
 
                         <!-- Physical Memory Quadrant -->
-                        <Grid x:Name="QuadRam" Grid.Column="0" Background="Transparent" Cursor="Hand" ToolTip="Double-click to open Memory tab" AutomationProperties.Name="Physical Memory Summary Card">
+                        <Grid x:Name="QuadRam" Grid.Column="0" Background="Transparent" ToolTip="Double-click to open Memory tab" AutomationProperties.Name="Physical Memory Summary Card">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
@@ -392,7 +391,7 @@
                         </Grid>
 
                         <!-- I/O Quadrant -->
-                        <Grid x:Name="QuadIo" Grid.Column="2" Background="Transparent" Cursor="Hand" ToolTip="Double-click to open I/O tab" AutomationProperties.Name="Disk and Device I/O Summary Card">
+                        <Grid x:Name="QuadIo" Grid.Column="2" Background="Transparent" ToolTip="Double-click to open I/O tab" AutomationProperties.Name="Disk and Device I/O Summary Card">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
@@ -437,7 +436,7 @@
                     </Grid>
 
                     <!-- Row 3: Live Network Throughput Summary Strip (Double-Click for Network Tab) -->
-                    <Border x:Name="QuadNet" Grid.Row="3" Margin="0,8,0,0" Padding="8,5" Background="{DynamicResource BrushToolbarBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" CornerRadius="3" Cursor="Hand" ToolTipService.IsEnabled="False" AutomationProperties.Name="Live Network Throughput Summary">
+                    <Border x:Name="QuadNet" Grid.Row="3" Margin="0,8,0,0" Padding="8,5" Background="{DynamicResource BrushToolbarBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" CornerRadius="3" ToolTipService.IsEnabled="False" AutomationProperties.Name="Live Network Throughput Summary">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -642,7 +641,7 @@
                         </GroupBox>
                     </Grid>
 
-                    <CheckBox x:Name="ChkPerCpuGraph" Grid.Row="3" Content="Show one graph per CPU" AutomationProperties.Name="Show One Graph Per Logical CPU" IsChecked="{Binding ShowOneGraphPerCpu}" Margin="2,2,0,0" Cursor="Hand"/>
+                    <CheckBox x:Name="ChkPerCpuGraph" Grid.Row="3" Content="Show one graph per CPU" AutomationProperties.Name="Show One Graph Per Logical CPU" IsChecked="{Binding ShowOneGraphPerCpu}" Margin="2,2,0,0"/>
                 </Grid>
             </TabItem>
 
@@ -1123,7 +1122,7 @@
 
         <!-- Bottom Action Bar -->
         <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
-            <Button x:Name="BtnSysInfoOk" Content="OK" Width="88" Height="26" IsDefault="True" Background="{DynamicResource BrushSurfaceBg}" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1.5" Cursor="Hand" AutomationProperties.Name="Close System Information Window"/>
+            <Button x:Name="BtnSysInfoOk" Content="OK" Width="88" Height="26" IsDefault="True" Background="{DynamicResource BrushSurfaceBg}" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1.5" AutomationProperties.Name="Close System Information Window"/>
         </StackPanel>
     </Grid>
 </Window>

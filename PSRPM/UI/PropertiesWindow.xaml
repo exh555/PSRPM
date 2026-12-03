@@ -133,7 +133,6 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderSubtle}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="6,2"/>
-            <Setter Property="Cursor" Value="Hand"/>
         </Style>
 
         <!-- Theme-Aware ContextMenu &amp; MenuItem Styles -->
@@ -214,7 +213,6 @@
             <Setter Property="Margin" Value="2,0,2,0"/>
             <Setter Property="FontWeight" Value="Normal"/>
             <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">

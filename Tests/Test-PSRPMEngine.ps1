@@ -306,7 +306,7 @@ $uiDir = Join-Path $repoRoot "PSRPM\UI"
 $xamlFiles = @(
     @{ File = "MainWindow.xaml";       RequiredControls = @("RootLayoutPanel", "RootScaleTransform", "MainMenuBar", "MainStatusBar", "MiniMonitorBar", "MiniStatusDot", "TxtMiniHostName", "TxtMiniSearch", "BtnClearMiniSearch", "BtnMiniPause", "BtnExitMiniMonitor", "MenuDisplayDensity", "MenuLayoutStandard", "MenuLayoutCompact", "MenuLayoutMini", "MenuUiScale", "MenuScaleZoomIn", "MenuScaleZoomOut", "MenuScaleReset", "MenuScale75", "MenuScale100", "MenuScale125", "MenuScale150", "MenuScale175", "MenuScale200", "GridProcesses", "GridServices", "SummaryBar", "TxtSearch", "BtnClearSearch", "ConnStatusDot", "TxtTargetBadge", "BtnToolbarTree", "BtnToolbarTheme", "BtnToolbarHelp", "BtnToolbarPause", "IconToolbarPause", "TxtToolbarPause", "BadgePaused", "LogPane", "LogPaneResizer", "TxtLogConsole", "TxtTelemTransport", "TxtTelemPayload", "TxtTelemNetwork", "TxtTelemDelta", "ChkStreamTicks", "ChkLogAutoScroll", "BtnCopyLog", "MenuFile", "MenuReconnectHost", "MenuOptions", "MenuView", "MenuFind", "MenuHelp", "MenuGoToParent", "CtxGoToParent", "CtxExpandSubtree", "CtxCollapseSubtree", "MenuAlwaysOnTop", "MenuViewTreeLines", "MenuTreeOptions", "MenuTreeOrderNewest", "MenuTreeOrderClassic", "MenuNetEtwGroup", "MenuCopySubmenu", "MenuCopyName", "MenuCopyPid", "CtxCopySubmenu", "CtxCopyName", "CtxCopyPid", "MenuFindFilter", "MenuFindClearFilter", "MenuSavePreferences", "MenuResetPreferences", "MenuSystemInfo", "MenuHelpTopics", "MenuHelpAbout", "MenuThemeCycle", "MenuCopyCmdLine", "MenuCopyPath", "CtxPrioIdle", "CtxPrioHigh", "CardMiniCpu", "CardMiniCommit", "CardMiniRam", "HostTabsList", "BtnAddHostTab", "BtnSvcStart", "BtnSvcStop", "BtnSvcRestart", "BtnSvcProperties", "BtnSvcGoToProcess", "TxtSvcSummary", "TxtSearchServices", "BtnClearSearchServices", "MenuHighlightCategories", "BtnToggleHighlights", "MenuFindHandle", "BtnFindHandleOrDll", "MenuCreateMiniDump", "MenuCreateFullDump", "MenuThemeLight", "MenuThemeDark", "MenuThemeTokyoNight", "MenuThemeTokyoNightLight", "MenuThemeClassic", "MenuThemeHighContrast", "TxtTelemNetRate", "TxtTelemDiskRate", "BorderTelemNetRate", "MenuViewSelectColumns", "MenuViewBaseline", "MenuViewClearBaseline", "BadgeBaselineActive", "TxtBaselineLabel", "BtnClearBaseline", "MenuViewNetEtw", "MenuColTreeNet", "MenuColNetRxTx", "BtnToolbarNetEtw", "EllNetEtwDot", "TxtNetEtwBtn", "BtnToolbarNetRxTx", "NetEtwAlertBanner", "BtnNetEtwResume", "BtnNetEtwTurnOff", "BtnNetEtwDismiss", "ColProcess", "ColCpu", "ColTreeCpu", "ColNetTotal", "ColTreeNet", "ColNetRx", "ColNetTx", "ColPrivateBytes", "ColWorkingSet", "ColPeakCpu", "ColPeakPrivate", "ColCpuDelta", "ColPrivateDelta", "ColWorkingSetDelta", "ColPid", "ColParentPid", "ColDescription", "ColCompanyName", "ColVersion", "ColCommandLine", "ColPath", "ColUser", "ColHandles", "ColThreads", "ColSessionId", "ColBasePriority", "ColArchitecture", "ColStartTime", "ColStatus", "ColServices", "ColCategory", "TabNetworkActivity", "BtnNetModeSockets", "BtnNetModeTimeline", "BtnNetRefreshSockets", "ChkNetAutoRefresh", "BtnNetCloseConn", "ChipNetTcp4", "ChipNetTcp6", "ChipNetUdp4", "ChipNetUdp6", "ChipNetEstablished", "ChipNetListening", "ChipNetSynSent", "ChipNetTimeWait", "ChipNetRecv", "ChipNetSend", "BtnNetClear", "BtnNetExportCsv", "TxtNetActivitySummary", "TxtNetStatusCounts", "TxtSearchNetwork", "BtnClearSearchNetwork", "NetTabNoticeBanner", "BtnNetBannerEnableEtw", "BtnNetBannerSwitchSockets", "GridNetworkSockets", "GridNetworkTimeline", "CtxNetSockCloseConn", "CtxNetSockCopyDetails", "CtxNetTimeCopyDetails", "ProcEmptyStateOverlay", "BtnProcEmptyClear", "SvcEmptyStateOverlay", "BtnSvcEmptyClear", "NetEmptyStateOverlay") }
     @{ File = "PropertiesWindow.xaml"; RequiredControls = @("PropTabControl", "PropDescription", "PropVersion", "PropBuildTime", "PropWorkDir", "BtnVerifySig", "BtnSuspendResume", "BtnPropCreateDump", "GridPropDlls", "GridPropHandles", "GridNetConnections", "GridPropServices", "GridPropEnv") }
-    @{ File = "ConnectDialog.xaml";    RequiredControls = @("RbRemoteHost", "RbLocalOnly", "TxtConnectComputer", "CmbRecentHosts", "CmbHostGroups", "BtnLoadHostGroup", "BtnSaveHostGroup", "BtnDelHostGroup", "ChkUseSSL", "TxtConnectPort", "BtnPickCredential", "BtnConnectSubmit", "BtnConnectCancel", "TxtConnectProgress", "BdConnectError", "TxtConnectError", "BtnRunConnectDiag", "BtnCopyDiagFix", "TxtConnectDiagResult", "ChkOpenInNewTab") }
+    @{ File = "ConnectDialog.xaml";    RequiredControls = @("RbRemoteHost", "RbLocalOnly", "TxtConnectComputer", "CmbRecentHosts", "ChkSaveRecentHost", "CmbHostGroups", "BtnLoadHostGroup", "BtnSaveHostGroup", "BtnDelHostGroup", "ChkUseSSL", "TxtConnectPort", "BtnPickCredential", "BtnConnectSubmit", "BtnConnectCancel", "TxtConnectProgress", "BdConnectError", "TxtConnectError", "BtnRunConnectDiag", "BtnCopyDiagFix", "TxtConnectDiagResult", "ChkOpenInNewTab") }
     @{ File = "SystemInfoWindow.xaml"; RequiredControls = @("SysInfoTabControl", "ChkPerCpuGraph", "BtnSysInfoOk", "QuadCpu", "QuadCommit", "QuadRam", "QuadIo", "QuadNet") }
     @{ File = "HelpWindow.xaml";       RequiredControls = @("HelpTabControl", "TxtHeaderBadge", "TxtAboutVersion", "TxtAboutHost", "TxtAboutUser", "TxtAboutTarget", "TxtAboutTransport", "TxtAboutPsVersion", "TxtAboutClrVersion", "TxtAboutArch", "BtnHelpClose") }
     @{ File = "ServiceDetailWindow.xaml"; RequiredControls = @("TxtDlgDisplayName", "TxtDlgServiceName", "TxtDlgPid", "BadgeDlgStatus", "TxtDlgStatus", "SvcTabControl", "TxtDlgDescription", "TxtDlgPath", "TxtDlgStartup", "CmbDlgStartup", "BtnDlgApplyStartup", "TxtDlgAccount", "TxtDlgDepSummary", "GridDlgPrereqs", "GridDlgDependents", "TabSvcRecovery", "CmbRecFirst", "CmbRecSecond", "CmbRecSubseq", "TxtRecResetDays", "TxtRecDelayMin", "BtnDlgApplyRecovery", "BtnDlgStart", "BtnDlgStop", "BtnDlgRestart", "BtnDlgClose") }
@@ -1804,7 +1804,7 @@ try {
     & $psrpmModPrefs { param($p) $script:PSRPMPreferencesPathOverride = $p } $tempPrefFile
 
     $missingRes = & $psrpmModPrefs { Read-PSRPMPreferences }
-    if ($missingRes.LoadedFromDisk -or $missingRes.HadParseError -or $missingRes.Preferences.Theme -ne "Light") {
+    if ($missingRes.LoadedFromDisk -or $missingRes.HadParseError -or $missingRes.Preferences.Theme -ne "Light" -or $missingRes.Preferences.RememberRecentHosts) {
         throw "Missing preferences file should return factory defaults without error."
     }
 
@@ -1823,6 +1823,7 @@ try {
         SortDescending           = $true
         RefreshIntervalMs        = 500
         LogPaneVisible           = $true
+        RememberRecentHosts      = $true
         LogPaneHeight            = 240.0
         LogAutoScroll            = $false
         VisibleColumns           = @("Process", "CPU", "PID", "Version", "CommandLine")
@@ -1837,7 +1838,7 @@ try {
     if (-not $loadedRes.LoadedFromDisk -or $loadedRes.HadParseError) {
         throw "Failed to load saved preferences from '$tempPrefFile'."
     }
-    if ($loadedRes.Preferences.Theme -ne "Dark" -or -not $loadedRes.Preferences.AlwaysOnTop -or $loadedRes.Preferences.EnableCategoryHighlights -or $loadedRes.Preferences.IsTreeMode -or $loadedRes.Preferences.ShowTreeLines -or -not $loadedRes.Preferences.CompactMode -or $loadedRes.Preferences.UiScalePct -ne 175 -or $loadedRes.Preferences.SortProperty -ne "CPU" -or -not $loadedRes.Preferences.SortDescending -or $loadedRes.Preferences.RefreshIntervalMs -ne 500 -or -not $loadedRes.Preferences.LogPaneVisible -or $loadedRes.Preferences.LogPaneHeight -ne 240.0 -or $loadedRes.Preferences.LogAutoScroll) {
+    if ($loadedRes.Preferences.Theme -ne "Dark" -or -not $loadedRes.Preferences.AlwaysOnTop -or $loadedRes.Preferences.EnableCategoryHighlights -or $loadedRes.Preferences.IsTreeMode -or $loadedRes.Preferences.ShowTreeLines -or -not $loadedRes.Preferences.CompactMode -or $loadedRes.Preferences.UiScalePct -ne 175 -or $loadedRes.Preferences.SortProperty -ne "CPU" -or -not $loadedRes.Preferences.SortDescending -or $loadedRes.Preferences.RefreshIntervalMs -ne 500 -or -not $loadedRes.Preferences.LogPaneVisible -or $loadedRes.Preferences.LogPaneHeight -ne 240.0 -or $loadedRes.Preferences.LogAutoScroll -or -not $loadedRes.Preferences.RememberRecentHosts) {
         throw "Loaded preferences did not round-trip accurately."
     }
     if (($loadedRes.Preferences.VisibleColumns -join ',') -ne "Process,CPU,PID,Version,CommandLine") {
@@ -2686,11 +2687,14 @@ if ($psm1Src12 -notmatch '\$hasExplicitWinRmTarget\s*=' -or $psm1Src12 -notmatch
 $waitAst12p = [System.Management.Automation.Language.Parser]::ParseInput($psm1Src12, [ref]$null, [ref]$null)
 foreach ($cmdFn in @("Start-PSRPM", "Start-RemoteProcessManager")) {
     $cmdAst = $waitAst12p.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $cmdFn }, $true) | Select-Object -First 1
-    $waitParam = $cmdAst.Body.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq "Wait" } | Select-Object -First 1
+    $inProcessParam = $cmdAst.Body.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq "InProcess" } | Select-Object -First 1
     $noWaitParam = $cmdAst.Body.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq "NoWait" } | Select-Object -First 1
     $defParam = $cmdAst.Body.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq "Defaults" } | Select-Object -First 1
-    if (-not $waitParam -or $waitParam.StaticType.FullName -ne "System.Management.Automation.SwitchParameter") {
-        throw "$cmdFn missing [switch]`$Wait parameter."
+    if (-not $inProcessParam -or $inProcessParam.StaticType.FullName -ne "System.Management.Automation.SwitchParameter") {
+        throw "$cmdFn missing [switch]`$InProcess parameter."
+    }
+    if ((Get-Command $cmdFn).Parameters["InProcess"].Aliases -notcontains "Wait") {
+        throw "$cmdFn missing the -Wait alias for -InProcess."
     }
     if (-not $noWaitParam -or $noWaitParam.StaticType.FullName -ne "System.Management.Automation.SwitchParameter") {
         throw "$cmdFn missing backwards-compatible [switch]`$NoWait parameter."
@@ -2699,8 +2703,8 @@ foreach ($cmdFn in @("Start-PSRPM", "Start-RemoteProcessManager")) {
         throw "$cmdFn missing [switch]`$Defaults parameter."
     }
 }
-if ($psm1Src12 -notmatch 'if\s*\(-not\s*\[bool\]\$Wait\)' -or $psm1Src12 -notmatch '\$bound\["Wait"\]\s*=\s*\$true') {
-    throw "PSRPM.psm1 Start-PSRPM default background STA launcher or recursion guard (`$bound['Wait'] = `$true`) regression detected."
+if ($psm1Src12 -notmatch 'if\s*\(-not\s*\[bool\]\$InProcess\)' -or $psm1Src12 -notmatch '\$bound\["InProcess"\]\s*=\s*\$true') {
+    throw "PSRPM.psm1 Start-PSRPM default background STA launcher or recursion guard (`$bound['InProcess'] = `$true`) regression detected."
 }
 if ($psm1Src12 -notmatch 'Read-PSRPMPreferences\s+-UseDefaults:\$Defaults') {
     throw "PSRPM.psm1 Start-PSRPM missing -Defaults bypass wiring to Read-PSRPMPreferences."
@@ -3280,7 +3284,7 @@ foreach ($cmdFn12t in @("Start-PSRPM", "Start-RemoteProcessManager")) {
 }
 $localConflictThrew = $false
 try {
-    Start-PSRPM -LocalOnly -ComputerName "srv-01", "srv-02" -Wait
+    Start-PSRPM -LocalOnly -ComputerName "srv-01", "srv-02" -InProcess
 } catch {
     if ($_.Exception.Message -match '-LocalOnly cannot be combined with multiple -ComputerName') {
         $localConflictThrew = $true
@@ -4553,8 +4557,8 @@ if (-not [System.IO.Directory]::Exists($stgDir12ac)) {
 }
 $testDumpName = "PSRPM_Dump_Test12AC_$([guid]::NewGuid().ToString('N').Substring(0,8)).dmp"
 $testDumpPath = [System.IO.Path]::Combine($stgDir12ac, $testDumpName)
-$origBytes = [byte[]]::new(262144) # 256 KB (> 192 KB chunk size to exercise multi-chunk streaming)
-for ($bi = 0; $bi -lt $origBytes.Length; $bi++) { $origBytes[$bi] = [byte](($bi * 31 + 7) -band 0xFF) }
+$origBytes = [byte[]]::new(1MB + 64KB) # One full chunk and a short final chunk
+[Random]::new(31).NextBytes($origBytes)
 $shaExp = [System.Security.Cryptography.SHA256]::Create()
 $expectedSha = ([BitConverter]::ToString($shaExp.ComputeHash($origBytes)) -replace '-', '').ToUpperInvariant()
 $shaExp.Dispose()
@@ -4564,8 +4568,8 @@ try {
 
     $listAfter = $jss.DeserializeObject((& $actSb12ab "ListDumps" 0 "" "" "" "" "Mini" 0L "" ""))
     $foundDump = @($listAfter['Dumps'] | Where-Object { [string]$_['FileName'] -eq $testDumpName })
-    if ($foundDump.Count -ne 1 -or [long]$foundDump[0]['SizeBytes'] -ne 262144L) {
-        throw "12AC.1 ListDumps did not find newly created 256 KB test dump '$testDumpName'."
+    if ($foundDump.Count -ne 1 -or [long]$foundDump[0]['SizeBytes'] -ne $origBytes.Length) {
+        throw "12AC.1 ListDumps did not find newly created test dump '$testDumpName'."
     }
 
     # Multi-chunk GZIP stream reassembly
@@ -4573,7 +4577,7 @@ try {
     $off12ac = 0L
     $chunksRead = 0
     while ($true) {
-        $ckObj = $jss.DeserializeObject((& $actSb12ab "ReadDumpChunk" 196608 "" "" "" $testDumpName "Mini" $off12ac "" ""))
+        $ckObj = $jss.DeserializeObject((& $actSb12ab "ReadDumpChunk" 1MB "" "" "" $testDumpName "Mini" $off12ac "" ""))
         if (-not $ckObj -or -not [bool]$ckObj['Success']) {
             throw "12AC.1 ReadDumpChunk failed at offset ${off12ac}: $($ckObj['Message'])"
         }
@@ -4588,7 +4592,7 @@ try {
     }
     $reasmBytes = $reasmMs.ToArray()
     $reasmMs.Dispose()
-    if ($chunksRead -lt 2 -or $reasmBytes.Length -ne $origBytes.Length) {
+    if ($chunksRead -ne 2 -or $reasmBytes.Length -ne $origBytes.Length) {
         throw "12AC.1 Dump stream mismatch: chunks=$chunksRead, len=$($reasmBytes.Length) vs $($origBytes.Length)."
     }
     $shaGot = [System.Security.Cryptography.SHA256]::Create()
@@ -4636,6 +4640,10 @@ try {
     $reloaded = & $psrpmMod12ac { param($p) Read-PSRPMHostsStore -Path $p } $tmpHostsFile
     if ($reloaded.Recent.Count -ne 2 -or $reloaded.Recent[0]['Host'] -ne "SRV-B" -or $reloaded.Recent[1]['Host'] -ne "SRV-A") {
         throw "12AC.2 Add-PSRPMRecentHost MRU ordering failed."
+    }
+    $lastUsed = [DateTimeOffset]::Parse($reloaded.Recent[0]['LastUsedUtc'], [Globalization.CultureInfo]::InvariantCulture)
+    if ($lastUsed.Offset -ne [TimeSpan]::Zero -or $reloaded.Recent[1]['LastUsedUtc'] -ne "") {
+        throw "12AC.2 Recent hosts must retain UTC connection times and leave unknown times empty."
     }
 } finally {
     if ([System.IO.File]::Exists($tmpHostsFile)) { try { [System.IO.File]::Delete($tmpHostsFile) } catch {} }

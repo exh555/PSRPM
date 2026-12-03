@@ -41,7 +41,6 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderSubtle}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="10,4"/>
-            <Setter Property="Cursor" Value="Hand"/>
         </Style>
         <Style x:Key="PresetButtonStyle" TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource BrushSurfaceBg}"/>
@@ -52,7 +51,6 @@
             <Setter Property="Margin" Value="0,1,6,1"/>
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Cursor" Value="Hand"/>
         </Style>
     </Window.Resources>
 
@@ -149,7 +147,7 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <CheckBox Grid.Column="0" IsChecked="{Binding IsChecked, Mode=TwoWay}" IsEnabled="{Binding IsCheckEnabled}" AutomationProperties.Name="{Binding Header}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center" Cursor="Hand" Focusable="False">
+                                    <CheckBox Grid.Column="0" IsChecked="{Binding IsChecked, Mode=TwoWay}" IsEnabled="{Binding IsCheckEnabled}" AutomationProperties.Name="{Binding Header}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center" Focusable="False">
                                         <StackPanel Orientation="Vertical" VerticalAlignment="Center" Margin="4,0,0,0">
                                             <TextBlock Text="{Binding Header}" FontWeight="SemiBold" FontSize="11.5" Foreground="{DynamicResource BrushTextPrimary}"/>
                                             <TextBlock Text="{Binding Hint}" FontSize="10" Foreground="{DynamicResource BrushTextMuted}" TextTrimming="CharacterEllipsis"/>

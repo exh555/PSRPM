@@ -3,7 +3,7 @@
     RootModule        = 'PSRPM.psm1'
 
     # Version number of this module.
-    ModuleVersion     = '2.0.2'
+    ModuleVersion     = '2.1.0'
 
     # Supported PSEditions
     CompatiblePSEditions = @('Desktop')
@@ -82,10 +82,11 @@
             LicenseUri   = 'https://github.com/exh555/psrpm/blob/main/LICENSE'
             IconUri      = 'https://raw.githubusercontent.com/exh555/psrpm/main/PSRPM/Assets/psrpm_256.png'
             ReleaseNotes = @'
-v2.0.2 - WinRM icons, dump overwrite, and Process Lifetime fixes
-- Restored background icon lookup for WinRM processes with matching executables on the local Windows drive.
-- Fixed overwriting an existing destination after a dump download is verified.
-- Preserved deep ancestors and process identity when creation time is unknown, and recovered lifetime gap detection after a backward host clock jump.
+v2.1.0 - Connection workflow and faster dump downloads
+- Redesigned connection dialog, recent host history, and reusable host-tab groups.
+- Added -InProcess and retained -Wait as an alias. Default launches use a separate STA process.
+- Increased verified dump download chunks to 1 MiB.
+- Improved clipboard reliability and process hover tooltips.
 '@
         }
     }

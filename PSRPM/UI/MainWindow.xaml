@@ -173,7 +173,6 @@
             <Setter Property="Margin" Value="0,1,4,1"/>
             <Setter Property="FontSize" Value="{DynamicResource GridFontSize}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
@@ -281,7 +280,6 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="{DynamicResource ToolbarBtnPadding}"/>
             <Setter Property="Margin" Value="1,0"/>
-            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -374,7 +372,6 @@
             <Setter Property="Margin" Value="2,0,2,0"/>
             <Setter Property="FontWeight" Value="Normal"/>
             <Setter Property="FontSize" Value="{DynamicResource MainTabFontSize}"/>
-            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
@@ -680,8 +677,8 @@
         <!-- 1. Classic Sysinternals Menu Bar -->
         <Menu x:Name="MainMenuBar" DockPanel.Dock="Top" Background="{DynamicResource BrushHeaderBg}" Foreground="{DynamicResource BrushTextPrimary}" Padding="2,1" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="0,0,0,1">
             <MenuItem x:Name="MenuFile" Header="_File">
-                <MenuItem x:Name="MenuConnectHost" Header="_Connect / Switch Host..." InputGestureText="Ctrl+K" FontWeight="SemiBold"/>
-                <MenuItem x:Name="MenuNewHostTab" Header="New _Host Session Tab..." InputGestureText="Ctrl+Shift+K"/>
+                <MenuItem x:Name="MenuConnectHost" Header="_Connect in Current Tab..." InputGestureText="Ctrl+K" FontWeight="SemiBold"/>
+                <MenuItem x:Name="MenuNewHostTab" Header="Open New _Host Tab..." InputGestureText="Ctrl+Shift+K"/>
                 <MenuItem x:Name="MenuHostSessions" Header="Host _Sessions">
                     <MenuItem x:Name="MenuReconnectHost" Header="_Reconnect Active Host" IsEnabled="False" ToolTip="Retry the WinRM connection for the active remote host tab"/>
                     <MenuItem x:Name="MenuSwitchLocal" Header="Switch to _Local Machine"/>
@@ -834,10 +831,10 @@
         <Border x:Name="HostTabBar" DockPanel.Dock="Top" Background="{DynamicResource BrushHeaderBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="0,0,0,1" Padding="6,4,6,0">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="BtnFleetCheck" Visibility="Collapsed" Style="{StaticResource ToolbarButtonStyle}" Padding="6,2" Margin="4,0,2,2" ToolTip="One-Shot Fleet Check across all warm host tabs (Ctrl+F5) - preserves 0 KB/s standby" Cursor="Hand" AutomationProperties.Name="Fleet Check All Open Host Tabs">
+                    <Button x:Name="BtnFleetCheck" Visibility="Collapsed" Style="{StaticResource ToolbarButtonStyle}" Padding="6,2" Margin="4,0,2,2" ToolTip="One-Shot Fleet Check across all warm host tabs (Ctrl+F5) - preserves 0 KB/s standby" AutomationProperties.Name="Fleet Check All Open Host Tabs">
                         <TextBlock Text="Fleet Check" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushAccent}" VerticalAlignment="Center"/>
                     </Button>
-                    <Button x:Name="BtnAddHostTab" Style="{StaticResource ToolbarButtonStyle}" Padding="6,2" Margin="2,0,2,2" ToolTip="Connect to Another Remote Host or Local (Ctrl+Shift+K)" Cursor="Hand" AutomationProperties.Name="Connect Another Host Session">
+                    <Button x:Name="BtnAddHostTab" Style="{StaticResource ToolbarButtonStyle}" Padding="6,2" Margin="2,0,2,2" ToolTip="Open a connection in a new tab (Ctrl+Shift+K)" AutomationProperties.Name="Connect Another Host Session">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="+" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,-2,3,0"/>
                             <TextBlock Text="Add Host" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -853,7 +850,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border x:Name="TabItemBorder" Focusable="True" Background="{Binding TabBackgroundBrush}" BorderThickness="1,1,1,0" CornerRadius="4,4,0,0" Padding="8,3,6,3" Margin="0,0,4,0" Cursor="Hand" ToolTip="{Binding TabToolTip}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding ComputerName}">
+                                <Border x:Name="TabItemBorder" Focusable="True" Background="{Binding TabBackgroundBrush}" BorderThickness="1,1,1,0" CornerRadius="4,4,0,0" Padding="8,3,6,3" Margin="0,0,4,0" ToolTip="{Binding TabToolTip}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding ComputerName}">
                                     <Border.Style>
                                         <Style TargetType="Border">
                                             <Setter Property="BorderBrush" Value="{Binding TabBorderSolidBrush}"/>
@@ -880,7 +877,7 @@
                                         </Border>
                                         <TextBlock Grid.Column="3" Text="{Binding LatencyText}" Foreground="{DynamicResource BrushTextMuted}" FontSize="9.5" Margin="0,0,5,0" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
                                         <TextBlock Grid.Column="4" Text="{Binding FleetSummaryText}" Visibility="{Binding FleetSummaryVis}" Foreground="{Binding FleetSummaryBrush}" FontSize="9.5" FontWeight="SemiBold" Margin="0,0,5,0" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
-                                        <Button Grid.Column="5" x:Name="BtnCloseHostTab" Content="X" Width="14" Height="14" FontSize="9.5" FontWeight="Bold" Padding="0,-2,0,0" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource BrushTextMuted}" Visibility="{Binding CloseVis}" ToolTip="Close Session Tab (Ctrl+W)" Cursor="Hand" AutomationProperties.Name="Close Host Session Tab"/>
+                                        <Button Grid.Column="5" x:Name="BtnCloseHostTab" Content="X" Width="14" Height="14" FontSize="9.5" FontWeight="Bold" Padding="0,-2,0,0" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource BrushTextMuted}" Visibility="{Binding CloseVis}" ToolTip="Close Session Tab (Ctrl+W)" AutomationProperties.Name="Close Host Session Tab"/>
                                     </Grid>
                                 </Border>
                             </DataTemplate>
@@ -896,7 +893,7 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
                     <Border Background="{DynamicResource BrushSurfaceBg}" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" CornerRadius="2" Height="20" Width="84" Margin="0,0,4,0">
                         <DockPanel>
-                            <Button x:Name="BtnClearMiniSearch" DockPanel.Dock="Right" Content="X" AutomationProperties.Name="Clear Mini Monitor Filter" Width="15" Background="Transparent" BorderThickness="0" FontWeight="Bold" FontSize="9" Foreground="{DynamicResource BrushTextMuted}" Cursor="Hand" Visibility="Collapsed" ToolTip="Clear Filter (Esc)"/>
+                            <Button x:Name="BtnClearMiniSearch" DockPanel.Dock="Right" Content="X" AutomationProperties.Name="Clear Mini Monitor Filter" Width="15" Background="Transparent" BorderThickness="0" FontWeight="Bold" FontSize="9" Foreground="{DynamicResource BrushTextMuted}" Visibility="Collapsed" ToolTip="Clear Filter (Esc)"/>
                             <TextBox x:Name="TxtMiniSearch" AutomationProperties.Name="Mini Monitor Filter Processes" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource BrushTextPrimary}" FontSize="10.5" VerticalContentAlignment="Center" Padding="4,0" ToolTip="Filter processes (Ctrl+F / Esc)"/>
                         </DockPanel>
                     </Border>
@@ -938,7 +935,7 @@
                                 <TextBlock x:Name="TxtLatencyBadge" Text="0 ms" Foreground="{DynamicResource BrushTextMuted}" FontSize="10" Margin="6,0,0,0" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
                             </StackPanel>
                         </Border>
-                        <Button x:Name="BtnConnectHost" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Connect / Switch Remote Target (Ctrl+K)" AutomationProperties.Name="Connect or Switch Target Host" Margin="4,0,0,0">
+                        <Button x:Name="BtnConnectHost" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Connect in the current tab (Ctrl+K)" AutomationProperties.Name="Connect or Switch Target Host" Margin="4,0,0,0">
                             <StackPanel Orientation="Horizontal">
                                 <Path Data="M4,6H20V16H4M20,18A2,2 0 0,0 22,16V6C22,4.89 21.1,4 20,4H4C2.89,4 2,4.89 2,6V16A2,2 0 0,0 4,18H0V20H24V18H20Z" Fill="{DynamicResource BrushAccent}" Width="14" Height="14" Stretch="Uniform"/>
                                 <TextBlock Text="Connect" FontSize="11" FontWeight="SemiBold" Margin="4,0,0,0" VerticalAlignment="Center"/>
@@ -1015,7 +1012,7 @@
                         <Border x:Name="BadgeBaselineActive" Visibility="Collapsed" Background="{DynamicResource BrushTargetNodeBg}" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1" CornerRadius="3" Padding="5,1" Margin="4,0,0,0" VerticalAlignment="Center" ToolTip="Process baseline snapshot active for current host tab (Ctrl+B to update)">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock x:Name="TxtBaselineLabel" Text="Baseline 00:00" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
-                                <Button x:Name="BtnClearBaseline" Content="X" FontSize="9" FontWeight="Bold" Background="Transparent" Foreground="{DynamicResource BrushAccent}" BorderThickness="0" Padding="4,0,1,0" Margin="2,0,0,0" Cursor="Hand" ToolTip="Clear active baseline" AutomationProperties.Name="Clear Process Baseline"/>
+                                <Button x:Name="BtnClearBaseline" Content="X" FontSize="9" FontWeight="Bold" Background="Transparent" Foreground="{DynamicResource BrushAccent}" BorderThickness="0" Padding="4,0,1,0" Margin="2,0,0,0" ToolTip="Clear active baseline" AutomationProperties.Name="Clear Process Baseline"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -1023,7 +1020,7 @@
                     <!-- Sysinternals Mini Telemetry Strip (Unified 28px Diagnostic Tiles; Double-Click for System Information) -->
                     <StackPanel x:Name="FullToolbarSparklines" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,1,2,1" Visibility="{DynamicResource FullToolbarSparklinesVisibility}">
                         <!-- CPU Sparkline Tile -->
-                        <Border x:Name="CardMiniCpu" CornerRadius="4" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" Background="{DynamicResource BrushSparkBg}" Margin="0,0,4,0" Cursor="Hand" ToolTipService.IsEnabled="False" AutomationProperties.Name="CPU Utilization Mini Sparkline">
+                        <Border x:Name="CardMiniCpu" CornerRadius="4" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" Background="{DynamicResource BrushSparkBg}" Margin="0,0,4,0" ToolTipService.IsEnabled="False" AutomationProperties.Name="CPU Utilization Mini Sparkline">
                             <Grid x:Name="GridMiniCpu" Width="76" Height="26" ClipToBounds="True" Background="Transparent">
                                 <Polygon Points="{Binding CpuFillPointCollection}" Fill="{DynamicResource BrushMiniCpuFill}" IsHitTestVisible="False"/>
                                 <Polyline Points="{Binding CpuPointCollection}" Stroke="{DynamicResource BrushGaugeCpuStroke}" StrokeThickness="1.3" IsHitTestVisible="False"/>
@@ -1034,7 +1031,7 @@
                         </Border>
 
                         <!-- Commit Charge Sparkline Tile -->
-                        <Border x:Name="CardMiniCommit" CornerRadius="4" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" Background="{DynamicResource BrushSparkBg}" Margin="0,0,4,0" Cursor="Hand" ToolTipService.IsEnabled="False" AutomationProperties.Name="Commit Charge Mini Sparkline">
+                        <Border x:Name="CardMiniCommit" CornerRadius="4" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" Background="{DynamicResource BrushSparkBg}" Margin="0,0,4,0" ToolTipService.IsEnabled="False" AutomationProperties.Name="Commit Charge Mini Sparkline">
                             <Grid x:Name="GridMiniCommit" Width="82" Height="26" ClipToBounds="True" Background="Transparent">
                                 <Polygon Points="{Binding CommitFillPointCollection}" Fill="{DynamicResource BrushMiniCommitFill}" IsHitTestVisible="False"/>
                                 <Polyline Points="{Binding CommitPointCollection}" Stroke="{DynamicResource BrushGaugeCommitStroke}" StrokeThickness="1.3" IsHitTestVisible="False"/>
@@ -1045,7 +1042,7 @@
                         </Border>
 
                         <!-- Physical RAM Sparkline Tile -->
-                        <Border x:Name="CardMiniRam" CornerRadius="4" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" Background="{DynamicResource BrushSparkBg}" Margin="0,0,4,0" Cursor="Hand" ToolTipService.IsEnabled="False" AutomationProperties.Name="Physical RAM Mini Sparkline">
+                        <Border x:Name="CardMiniRam" CornerRadius="4" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" Background="{DynamicResource BrushSparkBg}" Margin="0,0,4,0" ToolTipService.IsEnabled="False" AutomationProperties.Name="Physical RAM Mini Sparkline">
                             <Grid x:Name="GridMiniRam" Width="76" Height="26" ClipToBounds="True" Background="Transparent">
                                 <Polygon Points="{Binding RamFillPointCollection}" Fill="{DynamicResource BrushMiniRamFill}" IsHitTestVisible="False"/>
                                 <Polyline Points="{Binding RamPointCollection}" Stroke="{DynamicResource BrushGaugeRamStroke}" StrokeThickness="1.3" IsHitTestVisible="False"/>
@@ -1056,7 +1053,7 @@
                         </Border>
 
                         <!-- Disk I/O Diagnostic Tile (Double-Click for System Information - I/O) -->
-                        <Border x:Name="BorderTelemDisk" CornerRadius="4" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" Background="{DynamicResource BrushSparkBg}" Height="28" Padding="5,1" Margin="0,0,4,0" VerticalAlignment="Center" Cursor="Hand" ToolTip="Disk I/O Throughput &amp; IOPS (Double-click to open System Information - I/O)" AutomationProperties.Name="Disk I/O Throughput and IOPS">
+                        <Border x:Name="BorderTelemDisk" CornerRadius="4" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" Background="{DynamicResource BrushSparkBg}" Height="28" Padding="5,1" Margin="0,0,4,0" VerticalAlignment="Center" ToolTip="Disk I/O Throughput &amp; IOPS (Double-click to open System Information - I/O)" AutomationProperties.Name="Disk I/O Throughput and IOPS">
                             <Grid VerticalAlignment="Center" MinWidth="82">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
@@ -1073,7 +1070,7 @@
                         </Border>
 
                         <!-- Network Throughput Diagnostic Tile (Vector Down/Up Arrows; Double-Click for System Information - Network) -->
-                        <Border x:Name="BorderTelemNetRate" CornerRadius="4" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" Background="{DynamicResource BrushSparkBg}" Height="28" Padding="5,1" Margin="0,0,0,0" VerticalAlignment="Center" Cursor="Hand" ToolTip="Network Throughput: Download (Down Arrow) and Upload (Up Arrow). Double-click to open System Information - Network" AutomationProperties.Name="Network Download and Upload Throughput">
+                        <Border x:Name="BorderTelemNetRate" CornerRadius="4" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" Background="{DynamicResource BrushSparkBg}" Height="28" Padding="5,1" Margin="0,0,0,0" VerticalAlignment="Center" ToolTip="Network Throughput: Download (Down Arrow) and Upload (Up Arrow). Double-click to open System Information - Network" AutomationProperties.Name="Network Download and Upload Throughput">
                             <Grid VerticalAlignment="Center" MinWidth="86">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
@@ -1098,19 +1095,19 @@
 
                     <!-- Slim Single-Line Telemetry Pills (Compact Mode; Double-Click for System Information) -->
                     <StackPanel x:Name="CompactToolbarStats" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="{DynamicResource CompactToolbarStatsVisibility}">
-                        <Border x:Name="CompactStatCpu" Background="{DynamicResource BrushSurfaceBg}" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" CornerRadius="2" Padding="5,1" Margin="0,0,3,0" Cursor="Hand" ToolTip="CPU Utilization (Double-click for System Information - CPU)">
+                        <Border x:Name="CompactStatCpu" Background="{DynamicResource BrushSurfaceBg}" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" CornerRadius="2" Padding="5,1" Margin="0,0,3,0" ToolTip="CPU Utilization (Double-click for System Information - CPU)">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="CPU " FontSize="10" Foreground="{DynamicResource BrushTextMuted}"/>
                                 <TextBlock Text="{Binding CpuSummaryFormatted}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" Typography.NumeralAlignment="Tabular"/>
                             </StackPanel>
                         </Border>
-                        <Border x:Name="CompactStatCommit" Background="{DynamicResource BrushSurfaceBg}" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" CornerRadius="2" Padding="5,1" Margin="0,0,3,0" Cursor="Hand" ToolTip="Commit Charge (Double-click for System Information - Memory)">
+                        <Border x:Name="CompactStatCommit" Background="{DynamicResource BrushSurfaceBg}" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" CornerRadius="2" Padding="5,1" Margin="0,0,3,0" ToolTip="Commit Charge (Double-click for System Information - Memory)">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Commit " FontSize="10" Foreground="{DynamicResource BrushTextMuted}"/>
                                 <TextBlock Text="{Binding CommitSummaryFormatted}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" Typography.NumeralAlignment="Tabular"/>
                             </StackPanel>
                         </Border>
-                        <Border x:Name="CompactStatRam" Background="{DynamicResource BrushSurfaceBg}" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" CornerRadius="2" Padding="5,1" Margin="0,0,3,0" Cursor="Hand" ToolTip="Physical RAM (Double-click for System Information - Memory)">
+                        <Border x:Name="CompactStatRam" Background="{DynamicResource BrushSurfaceBg}" BorderBrush="{DynamicResource BrushSparkBorder}" BorderThickness="1" CornerRadius="2" Padding="5,1" Margin="0,0,3,0" ToolTip="Physical RAM (Double-click for System Information - Memory)">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="RAM " FontSize="10" Foreground="{DynamicResource BrushTextMuted}"/>
                                 <TextBlock Text="{Binding RamPctFormatted}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" Typography.NumeralAlignment="Tabular"/>
@@ -1130,7 +1127,7 @@
                     <DockPanel>
                         <Path DockPanel.Dock="Left" Data="M15.5,14h-0.79l-0.28-0.27C15.41,12.59,16,11.11,16,9.5C16,5.91,13.09,3,9.5,3S3,5.91,3,9.5S5.91,16,9.5,16c1.61,0,3.09-0.59,4.23-1.57l0.27,0.28v0.79l5,4.99L20.49,19L15.5,14z M9.5,14C7.01,14,5,11.99,5,9.5S7.01,5,9.5,5S14,7.01,14,9.5S11.99,14,9.5,14z"
                               Fill="{DynamicResource BrushTextMuted}" Width="12" Height="12" Stretch="Uniform" Margin="6,0,2,0" VerticalAlignment="Center"/>
-                        <Button x:Name="BtnClearSearch" DockPanel.Dock="Right" Content="X" Width="20" Background="Transparent" BorderThickness="0" FontWeight="Bold" FontSize="11" Foreground="{DynamicResource BrushTextMuted}" Cursor="Hand" ToolTip="Clear Filter (Esc)" AutomationProperties.Name="Clear Process Filter"/>
+                        <Button x:Name="BtnClearSearch" DockPanel.Dock="Right" Content="X" Width="20" Background="Transparent" BorderThickness="0" FontWeight="Bold" FontSize="11" Foreground="{DynamicResource BrushTextMuted}" ToolTip="Clear Filter (Esc)" AutomationProperties.Name="Clear Process Filter"/>
                         <TextBlock x:Name="TxtMatchCount" DockPanel.Dock="Right" Text="" FontSize="10" Foreground="{DynamicResource BrushTextMuted}" VerticalAlignment="Center" Margin="2,0,4,0" Typography.NumeralAlignment="Tabular"/>
                         <TextBox x:Name="TxtSearch" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource BrushTextPrimary}" VerticalContentAlignment="Center" Padding="4,0" ToolTip="Filter processes (Ctrl+F). Syntax: space=AND, a|b=OR, !term=Exclude, user: pid: session: svc: cat: (supports * ? wildcards)" AutomationProperties.Name="Filter Processes"/>
                     </DockPanel>
@@ -1168,11 +1165,11 @@
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="3,2"/>
                         <TextBlock x:Name="TxtFilterLegendLabel" Text="Filter:" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                        <Button x:Name="BtnLegendAll" Content="All" AutomationProperties.Name="Filter All Process Categories" FontSize="10" FontWeight="SemiBold" Padding="5,1" Margin="0,0,3,0" Background="{DynamicResource BrushHeaderBg}" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="2" Cursor="Hand" ToolTip="Show All Process Categories"/>
-                        <Button x:Name="BtnLegendService" Content="Services" AutomationProperties.Name="Filter Service Processes" FontSize="10" Padding="5,1" Margin="0,0,3,0" Background="{DynamicResource BrushSwatchSvcBg}" Foreground="{DynamicResource BrushSwatchSvcFg}" BorderBrush="{DynamicResource BrushSwatchSvcBorder}" BorderThickness="1" Cursor="Hand" ToolTip="Filter Service Processes (Click to toggle)"/>
-                        <Button x:Name="BtnLegendOwn" Content="Own / User" AutomationProperties.Name="Filter Own User Processes" FontSize="10" Padding="5,1" Margin="0,0,3,0" Background="{DynamicResource BrushSwatchOwnBg}" Foreground="{DynamicResource BrushSwatchOwnFg}" BorderBrush="{DynamicResource BrushSwatchOwnBorder}" BorderThickness="1" Cursor="Hand" ToolTip="Filter User Session Processes (Click to toggle)"/>
-                        <Button x:Name="BtnLegendPackaged" Content="Packaged" AutomationProperties.Name="Filter Packaged Processes" FontSize="10" Padding="5,1" Margin="0,0,3,0" Background="{DynamicResource BrushSwatchPkgBg}" Foreground="{DynamicResource BrushSwatchPkgFg}" BorderBrush="{DynamicResource BrushSwatchPkgBorder}" BorderThickness="1" Cursor="Hand" ToolTip="Filter Packaged / WebView2 Processes (Click to toggle)"/>
-                        <Button x:Name="BtnLegendClear" Content="Clear Filter" AutomationProperties.Name="Clear Process Category Filter" FontSize="9" FontWeight="Bold" Padding="4,1" Margin="1,0,4,0" Background="{DynamicResource BrushKillBg}" Foreground="{DynamicResource BrushKillFg}" BorderBrush="{DynamicResource BrushKillBorder}" BorderThickness="1" Cursor="Hand" Visibility="Collapsed" ToolTip="Clear active category filter and show all processes"/>
+                        <Button x:Name="BtnLegendAll" Content="All" AutomationProperties.Name="Filter All Process Categories" FontSize="10" FontWeight="SemiBold" Padding="5,1" Margin="0,0,3,0" Background="{DynamicResource BrushHeaderBg}" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="2" ToolTip="Show All Process Categories"/>
+                        <Button x:Name="BtnLegendService" Content="Services" AutomationProperties.Name="Filter Service Processes" FontSize="10" Padding="5,1" Margin="0,0,3,0" Background="{DynamicResource BrushSwatchSvcBg}" Foreground="{DynamicResource BrushSwatchSvcFg}" BorderBrush="{DynamicResource BrushSwatchSvcBorder}" BorderThickness="1" ToolTip="Filter Service Processes (Click to toggle)"/>
+                        <Button x:Name="BtnLegendOwn" Content="Own / User" AutomationProperties.Name="Filter Own User Processes" FontSize="10" Padding="5,1" Margin="0,0,3,0" Background="{DynamicResource BrushSwatchOwnBg}" Foreground="{DynamicResource BrushSwatchOwnFg}" BorderBrush="{DynamicResource BrushSwatchOwnBorder}" BorderThickness="1" ToolTip="Filter User Session Processes (Click to toggle)"/>
+                        <Button x:Name="BtnLegendPackaged" Content="Packaged" AutomationProperties.Name="Filter Packaged Processes" FontSize="10" Padding="5,1" Margin="0,0,3,0" Background="{DynamicResource BrushSwatchPkgBg}" Foreground="{DynamicResource BrushSwatchPkgFg}" BorderBrush="{DynamicResource BrushSwatchPkgBorder}" BorderThickness="1" ToolTip="Filter Packaged / WebView2 Processes (Click to toggle)"/>
+                        <Button x:Name="BtnLegendClear" Content="Clear Filter" AutomationProperties.Name="Clear Process Category Filter" FontSize="9" FontWeight="Bold" Padding="4,1" Margin="1,0,4,0" Background="{DynamicResource BrushKillBg}" Foreground="{DynamicResource BrushKillFg}" BorderBrush="{DynamicResource BrushKillBorder}" BorderThickness="1" Visibility="Collapsed" ToolTip="Clear active category filter and show all processes"/>
                         <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="4,2"/>
                         <TextBlock Text="Lifecycle:" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,4,0" VerticalAlignment="Center"/>
                         <Border Background="{DynamicResource BrushSwatchSuspBg}" BorderBrush="{DynamicResource BrushSwatchSuspBorder}" BorderThickness="1" CornerRadius="2" Padding="4,1" Margin="0,0,3,0">
@@ -1184,7 +1181,7 @@
                         <Border Background="{DynamicResource BrushSwatchExitBg}" BorderBrush="{DynamicResource BrushSwatchExitBorder}" BorderThickness="1" CornerRadius="2" Padding="4,1">
                             <TextBlock Text="Exiting" Foreground="{DynamicResource BrushSwatchExitFg}" FontSize="10"/>
                         </Border>
-                        <Button x:Name="BtnToggleHighlights" Content="Colors: Standard" AutomationProperties.Name="Toggle Process Category Highlight Colors" FontSize="9.5" FontWeight="SemiBold" Padding="5,1" Margin="5,0,0,0" Background="{DynamicResource BrushToolbarBg}" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" Cursor="Hand" ToolTip="Toggle static category coloring on/off (New &amp; Exiting flashes remain active)"/>
+                        <Button x:Name="BtnToggleHighlights" Content="Colors: Standard" AutomationProperties.Name="Toggle Process Category Highlight Colors" FontSize="9.5" FontWeight="SemiBold" Padding="5,1" Margin="5,0,0,0" Background="{DynamicResource BrushToolbarBg}" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" ToolTip="Toggle static category coloring on/off (New &amp; Exiting flashes remain active)"/>
                     </StackPanel>
                 </ScrollViewer>
             </StatusBarItem>
@@ -1192,7 +1189,7 @@
             <!-- Col 2: Right Pinned Actions & Overflow Indicator (Always Visible) -->
             <StatusBarItem Grid.Column="2">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="BtnStatusOverflow" Content="&gt;&gt; More" Style="{StaticResource ToolbarButtonStyle}" FontSize="10" FontWeight="SemiBold" Padding="5,1" Margin="2,0,4,0" Visibility="Collapsed" Cursor="Hand" ToolTip="Additional status and legend items are hidden due to narrow window. Click to scroll right." AutomationProperties.Name="Scroll Status Legend Items"/>
+                    <Button x:Name="BtnStatusOverflow" Content="&gt;&gt; More" Style="{StaticResource ToolbarButtonStyle}" FontSize="10" FontWeight="SemiBold" Padding="5,1" Margin="2,0,4,0" Visibility="Collapsed" ToolTip="Additional status and legend items are hidden due to narrow window. Click to scroll right." AutomationProperties.Name="Scroll Status Legend Items"/>
                     <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="2,2"/>
                     <Button x:Name="BtnShowLog" Content="Audit Console (Ctrl+L)" Style="{StaticResource ToolbarButtonStyle}" FontSize="11" Padding="6,1" AutomationProperties.Name="Toggle Audit Console"/>
                 </StackPanel>
@@ -1262,11 +1259,11 @@
 
                         <!-- Right: Action Controls -->
                         <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <CheckBox x:Name="ChkStreamTicks" Content="Stream Ticks" AutomationProperties.Name="Stream Ticks" IsChecked="True" Foreground="{DynamicResource BrushLogTitleFg}" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,10,0" Cursor="Hand" ToolTip="Stream per-tick differential payload and network metrics"/>
-                            <CheckBox x:Name="ChkLogAutoScroll" Content="Auto-Scroll" AutomationProperties.Name="Auto-Scroll Telemetry Console" IsChecked="True" Foreground="{DynamicResource BrushLogTitleFg}" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,10,0" Cursor="Hand" ToolTip="Automatically scroll to newest log entries (unchecks when scrolled up; re-checks when scrolled to bottom)"/>
-                            <Button x:Name="BtnCopyLog" Content="Copy" AutomationProperties.Name="Copy Console Log" Padding="7,1" FontSize="10" Margin="0,0,5,0" Background="{DynamicResource BrushLogBtnBg}" Foreground="{DynamicResource BrushLogBtnFg}" BorderThickness="0" Cursor="Hand" ToolTip="Copy Console Log to Clipboard"/>
-                            <Button x:Name="BtnClearLog" Content="Clear" AutomationProperties.Name="Clear Console Log" Padding="7,1" FontSize="10" Margin="0,0,5,0" Background="{DynamicResource BrushLogBtnBg}" Foreground="{DynamicResource BrushLogBtnFg}" BorderThickness="0" Cursor="Hand"/>
-                            <Button x:Name="BtnToggleLogPane" Content="Close [X]" AutomationProperties.Name="Close Audit Console" Padding="6,1" FontSize="10" Background="{DynamicResource BrushLogBtnBg}" Foreground="{DynamicResource BrushLogBtnFg}" BorderThickness="0" Cursor="Hand"/>
+                            <CheckBox x:Name="ChkStreamTicks" Content="Stream Ticks" AutomationProperties.Name="Stream Ticks" IsChecked="True" Foreground="{DynamicResource BrushLogTitleFg}" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip="Stream per-tick differential payload and network metrics"/>
+                            <CheckBox x:Name="ChkLogAutoScroll" Content="Auto-Scroll" AutomationProperties.Name="Auto-Scroll Telemetry Console" IsChecked="True" Foreground="{DynamicResource BrushLogTitleFg}" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip="Automatically scroll to newest log entries (unchecks when scrolled up; re-checks when scrolled to bottom)"/>
+                            <Button x:Name="BtnCopyLog" Content="Copy" AutomationProperties.Name="Copy Console Log" Padding="7,1" FontSize="10" Margin="0,0,5,0" Background="{DynamicResource BrushLogBtnBg}" Foreground="{DynamicResource BrushLogBtnFg}" BorderThickness="0" ToolTip="Copy Console Log to Clipboard"/>
+                            <Button x:Name="BtnClearLog" Content="Clear" AutomationProperties.Name="Clear Console Log" Padding="7,1" FontSize="10" Margin="0,0,5,0" Background="{DynamicResource BrushLogBtnBg}" Foreground="{DynamicResource BrushLogBtnFg}" BorderThickness="0"/>
+                            <Button x:Name="BtnToggleLogPane" Content="Close [X]" AutomationProperties.Name="Close Audit Console" Padding="6,1" FontSize="10" Background="{DynamicResource BrushLogBtnBg}" Foreground="{DynamicResource BrushLogBtnFg}" BorderThickness="0"/>
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -1278,9 +1275,9 @@
         <Border x:Name="NetEtwAlertBanner" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource BrushToolbarBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="0,0,0,1" Padding="10,5">
             <DockPanel LastChildFill="True">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="BtnNetEtwResume" Content="Resume Monitoring" AutomationProperties.Name="Resume Network ETW Monitoring" Padding="8,2" FontSize="11" FontWeight="SemiBold" Margin="0,0,6,0" Background="{DynamicResource BrushSurfaceBg}" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" Cursor="Hand" ToolTip="Resume kernel network ETW tracing (most CPU cost is on the monitored host)"/>
-                    <Button x:Name="BtnNetEtwTurnOff" Content="Turn Off" AutomationProperties.Name="Turn Off Network ETW Monitoring" Padding="8,2" FontSize="11" Margin="0,0,6,0" Background="Transparent" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" Cursor="Hand"/>
-                    <Button x:Name="BtnNetEtwDismiss" Content="X" AutomationProperties.Name="Dismiss Network ETW Notice" Padding="5,2" FontSize="11" FontWeight="Bold" Background="Transparent" Foreground="{DynamicResource BrushTextMuted}" BorderThickness="0" Cursor="Hand" ToolTip="Dismiss Notice"/>
+                    <Button x:Name="BtnNetEtwResume" Content="Resume Monitoring" AutomationProperties.Name="Resume Network ETW Monitoring" Padding="8,2" FontSize="11" FontWeight="SemiBold" Margin="0,0,6,0" Background="{DynamicResource BrushSurfaceBg}" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" ToolTip="Resume kernel network ETW tracing (most CPU cost is on the monitored host)"/>
+                    <Button x:Name="BtnNetEtwTurnOff" Content="Turn Off" AutomationProperties.Name="Turn Off Network ETW Monitoring" Padding="8,2" FontSize="11" Margin="0,0,6,0" Background="Transparent" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1"/>
+                    <Button x:Name="BtnNetEtwDismiss" Content="X" AutomationProperties.Name="Dismiss Network ETW Notice" Padding="5,2" FontSize="11" FontWeight="Bold" Background="Transparent" Foreground="{DynamicResource BrushTextMuted}" BorderThickness="0" ToolTip="Dismiss Notice"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Border x:Name="BdNetEtwBannerBadge" Background="{DynamicResource BrushBadgeBg}" CornerRadius="3" Padding="6,1" Margin="0,0,8,0" VerticalAlignment="Center">
@@ -1371,7 +1368,7 @@
 
                                             <!-- Interactive [+] / [-] Vector Box Expander (SlotWidth x RowHeight Hit Target, centered cleanly across all DPI scales) -->
                                             <Border x:Name="BtnToggleExpander" Width="{DynamicResource ExpanderSlotWidth}" Height="{DynamicResource GridRowHeight}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                                    Visibility="{Binding ToggleVis}" Background="Transparent" Cursor="Hand"
+                                                    Visibility="{Binding ToggleVis}" Background="Transparent"
                                                     ToolTipService.IsEnabled="False">
                                                 <Grid Width="{DynamicResource ExpanderBoxSize}" Height="{DynamicResource ExpanderBoxSize}"
                                                       HorizontalAlignment="Center" VerticalAlignment="Center" RenderOptions.EdgeMode="Aliased">
@@ -1727,7 +1724,7 @@
                         <StackPanel HorizontalAlignment="Center" MaxWidth="420">
                             <TextBlock x:Name="TxtProcEmptyTitle" Text="No processes match the active filter" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" HorizontalAlignment="Center"/>
                             <TextBlock x:Name="TxtProcEmptyHint" Text="Clear your search text or category filter to view all running processes." FontSize="11" Foreground="{DynamicResource BrushTextMuted}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,10"/>
-                            <Button x:Name="BtnProcEmptyClear" Content="Clear Filters (Esc)" AutomationProperties.Name="Clear Process Filters" HorizontalAlignment="Center" Padding="12,4" FontSize="11" FontWeight="SemiBold" Background="{DynamicResource BrushSurfaceBg}" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1" Cursor="Hand"/>
+                            <Button x:Name="BtnProcEmptyClear" Content="Clear Filters (Esc)" AutomationProperties.Name="Clear Process Filters" HorizontalAlignment="Center" Padding="12,4" FontSize="11" FontWeight="SemiBold" Background="{DynamicResource BrushSurfaceBg}" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1"/>
                         </StackPanel>
                     </Border>
                 </Grid>
@@ -1761,7 +1758,7 @@
                                 <DockPanel>
                                     <Path DockPanel.Dock="Left" Data="M15.5,14h-0.79l-0.28-0.27C15.41,12.59,16,11.11,16,9.5C16,5.91,13.09,3,9.5,3S3,5.91,3,9.5S5.91,16,9.5,16c1.61,0,3.09-0.59,4.23-1.57l0.27,0.28v0.79l5,4.99L20.49,19L15.5,14z M9.5,14C7.01,14,5,11.99,5,9.5S7.01,5,9.5,5S14,7.01,14,9.5S11.99,14,9.5,14z"
                                           Fill="{DynamicResource BrushTextMuted}" Width="11" Height="11" Stretch="Uniform" Margin="6,0,2,0" VerticalAlignment="Center"/>
-                                    <Button x:Name="BtnClearSearchServices" DockPanel.Dock="Right" Content="X" AutomationProperties.Name="Clear Services Filter" Width="18" Background="Transparent" BorderThickness="0" FontWeight="Bold" FontSize="10" Foreground="{DynamicResource BrushTextMuted}" Cursor="Hand" ToolTip="Clear Filter (Esc)"/>
+                                    <Button x:Name="BtnClearSearchServices" DockPanel.Dock="Right" Content="X" AutomationProperties.Name="Clear Services Filter" Width="18" Background="Transparent" BorderThickness="0" FontWeight="Bold" FontSize="10" Foreground="{DynamicResource BrushTextMuted}" ToolTip="Clear Filter (Esc)"/>
                                     <TextBox x:Name="TxtSearchServices" AutomationProperties.Name="Filter Services" Width="180" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource BrushTextPrimary}" VerticalContentAlignment="Center" Padding="4,0" ToolTip="Filter services (Ctrl+F). Syntax: space=AND, a|b=OR, !term=Exclude, status: start: user: pid:"/>
                                 </DockPanel>
                             </Border>
@@ -1947,7 +1944,7 @@
                             <StackPanel HorizontalAlignment="Center" MaxWidth="420">
                                 <TextBlock x:Name="TxtSvcEmptyTitle" Text="No services match the active filter" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" HorizontalAlignment="Center"/>
                                 <TextBlock x:Name="TxtSvcEmptyHint" Text="Clear the Services filter to view all Windows services." FontSize="11" Foreground="{DynamicResource BrushTextMuted}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,10"/>
-                                <Button x:Name="BtnSvcEmptyClear" Content="Clear Filter (Esc)" AutomationProperties.Name="Clear Services Filter" HorizontalAlignment="Center" Padding="12,4" FontSize="11" FontWeight="SemiBold" Background="{DynamicResource BrushSurfaceBg}" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1" Cursor="Hand"/>
+                                <Button x:Name="BtnSvcEmptyClear" Content="Clear Filter (Esc)" AutomationProperties.Name="Clear Services Filter" HorizontalAlignment="Center" Padding="12,4" FontSize="11" FontWeight="SemiBold" Background="{DynamicResource BrushSurfaceBg}" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1"/>
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -1991,7 +1988,7 @@
                                 <DockPanel>
                                     <Path DockPanel.Dock="Left" Data="M15.5,14h-0.79l-0.28-0.27C15.41,12.59,16,11.11,16,9.5C16,5.91,13.09,3,9.5,3S3,5.91,3,9.5S5.91,16,9.5,16c1.61,0,3.09-0.59,4.23-1.57l0.27,0.28v0.79l5,4.99L20.49,19L15.5,14z M9.5,14C7.01,14,5,11.99,5,9.5S7.01,5,9.5,5S14,7.01,14,9.5S11.99,14,9.5,14z"
                                           Fill="{DynamicResource BrushTextMuted}" Width="11" Height="11" Stretch="Uniform" Margin="6,0,2,0" VerticalAlignment="Center"/>
-                                    <Button x:Name="BtnClearSearchNetwork" DockPanel.Dock="Right" Content="X" AutomationProperties.Name="Clear Network Filter" Width="18" Background="Transparent" BorderThickness="0" FontWeight="Bold" FontSize="10" Foreground="{DynamicResource BrushTextMuted}" Cursor="Hand" ToolTip="Clear Network Filter (Esc)"/>
+                                    <Button x:Name="BtnClearSearchNetwork" DockPanel.Dock="Right" Content="X" AutomationProperties.Name="Clear Network Filter" Width="18" Background="Transparent" BorderThickness="0" FontWeight="Bold" FontSize="10" Foreground="{DynamicResource BrushTextMuted}" ToolTip="Clear Network Filter (Esc)"/>
                                     <TextBox x:Name="TxtSearchNetwork" AutomationProperties.Name="Filter Network Connections and Activity" Width="155" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource BrushTextPrimary}" VerticalContentAlignment="Center" Padding="4,0" ToolTip="Filter by Process, PID, Protocol, Address, Port, State, or Module Name (Ctrl+F)"/>
                                 </DockPanel>
                             </Border>
@@ -2019,8 +2016,8 @@
                     <Border x:Name="NetTabNoticeBanner" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource BrushToolbarBg}" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="0,0,0,1" Padding="10,6">
                         <DockPanel LastChildFill="True">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button x:Name="BtnNetBannerEnableEtw" Content="Enable Net ETW" AutomationProperties.Name="Enable Kernel Network ETW Monitoring" Padding="8,2" FontSize="11" FontWeight="SemiBold" Margin="0,0,6,0" Background="{DynamicResource BrushSurfaceBg}" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1" Cursor="Hand" ToolTip="Enable kernel network ETW monitoring (most CPU cost is on the monitored host)"/>
-                                <Button x:Name="BtnNetBannerSwitchSockets" Content="View Active Sockets" AutomationProperties.Name="Switch to Active Sockets View" Padding="8,2" FontSize="11" Background="Transparent" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" Cursor="Hand"/>
+                                <Button x:Name="BtnNetBannerEnableEtw" Content="Enable Net ETW" AutomationProperties.Name="Enable Kernel Network ETW Monitoring" Padding="8,2" FontSize="11" FontWeight="SemiBold" Margin="0,0,6,0" Background="{DynamicResource BrushSurfaceBg}" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1" ToolTip="Enable kernel network ETW monitoring (most CPU cost is on the monitored host)"/>
+                                <Button x:Name="BtnNetBannerSwitchSockets" Content="View Active Sockets" AutomationProperties.Name="Switch to Active Sockets View" Padding="8,2" FontSize="11" Background="Transparent" Foreground="{DynamicResource BrushTextPrimary}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Border Background="{DynamicResource BrushTargetNodeBg}" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1" CornerRadius="2" Padding="5,1" Margin="0,0,8,0">

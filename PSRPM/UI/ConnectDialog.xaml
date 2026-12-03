@@ -1,7 +1,7 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Connect to Target System"
-        Width="520" MinHeight="380" MaxHeight="660" SizeToContent="Height"
+        Title="Connect to a Computer"
+        Width="520" MinHeight="260" MaxHeight="660" SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
         Background="{DynamicResource BrushWindowBg}"
@@ -67,68 +67,63 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="0,0,0,12">
-            <TextBlock Text="Connect to Remote Computer or Local Host" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource BrushTextPrimary}"/>
-            <TextBlock Text="Establish a persistent WinRM session (or comma-separated list, max 10 tabs total) or run locally." Foreground="{DynamicResource BrushTextSecondary}" FontSize="11" Margin="0,2,0,0"/>
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,2,0,14">
+            <RadioButton x:Name="RbRemoteHost" Content="Remote computer" GroupName="Destination" IsChecked="True" VerticalAlignment="Center" FontWeight="SemiBold" AutomationProperties.Name="Remote computer via WinRM" ToolTip="Connect over WinRM"/>
+            <RadioButton x:Name="RbLocalOnly" Content="This computer" GroupName="Destination" Margin="24,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" AutomationProperties.Name="This computer in local mode" ToolTip="Monitor this computer directly without WinRM"/>
         </StackPanel>
 
-        <StackPanel Grid.Row="1">
-            <RadioButton x:Name="RbRemoteHost" Content="Remote Computer via WinRM" AutomationProperties.Name="Remote Computer via WinRM" ToolTip="Connect to one or more remote computers over WinRM (CLI: -ComputerName)" IsChecked="True" FontWeight="SemiBold" Margin="0,0,0,8"/>
-
-            <Grid Margin="20,0,0,10" x:Name="GridRemoteInputs">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+          <StackPanel>
+            <Grid Margin="0,0,0,10">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="110"/>
+                    <ColumnDefinition Width="108"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-
-                <TextBlock Grid.Row="0" Grid.Column="0" Text="Computer Name(s):" VerticalAlignment="Center" Margin="0,0,0,6"/>
-                <Grid Grid.Row="0" Grid.Column="1" Margin="0,0,0,6">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBox x:Name="TxtConnectComputer" Grid.Column="0" Text="localhost" Padding="5,3" AutomationProperties.Name="Target Computer Name" ToolTip="Enter a host name or comma-separated list (max 10 total tabs). Only the first host connects immediately; additional hosts stay Not Connected until selected."/>
-                    <ComboBox x:Name="CmbRecentHosts" Grid.Column="1" Width="88" Margin="6,0,0,0" VerticalContentAlignment="Center" ToolTip="Pick a recently connected host (saved locally in %LOCALAPPDATA%\PSRPM\hosts.json; zero credentials saved)" AutomationProperties.Name="Recent Hosts Selector"/>
-                </Grid>
-
-                <TextBlock Grid.Row="1" Grid.Column="0" Text="Saved Group:" VerticalAlignment="Center" Margin="0,0,0,6"/>
-                <Grid Grid.Row="1" Grid.Column="1" Margin="0,0,0,6">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <ComboBox x:Name="CmbHostGroups" Grid.Column="0" VerticalContentAlignment="Center" ToolTip="Saved host groups (non-secret host lists stored in %LOCALAPPDATA%\PSRPM\hosts.json)" AutomationProperties.Name="Saved Host Groups"/>
-                    <Button x:Name="BtnLoadHostGroup" Grid.Column="1" Content="Load" Padding="7,2" Margin="4,0,0,0" FontSize="11" ToolTip="Populate Computer Name(s) from the selected saved group" AutomationProperties.Name="Load Selected Host Group"/>
-                    <Button x:Name="BtnSaveHostGroup" Grid.Column="2" Content="Save..." Padding="7,2" Margin="4,0,0,0" FontSize="11" ToolTip="Save the current Computer Name(s) as a named host group (no passwords saved)" AutomationProperties.Name="Save Current Hosts as Group"/>
-                    <Button x:Name="BtnDelHostGroup" Grid.Column="3" Content="Del" Padding="6,2" Margin="4,0,0,0" FontSize="11" ToolTip="Delete the selected saved host group" AutomationProperties.Name="Delete Selected Host Group"/>
-                </Grid>
-
-                <TextBlock Grid.Row="2" Grid.Column="0" Text="Transport Options:" VerticalAlignment="Center" Margin="0,0,0,6"/>
-                <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,6" VerticalAlignment="Center">
-                    <CheckBox x:Name="ChkUseSSL" Content="Use SSL (HTTPS)" VerticalAlignment="Center" Margin="0,0,12,0" AutomationProperties.Name="Use HTTPS WinRM Transport"/>
-                    <TextBlock Text="Port:" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                    <TextBox x:Name="TxtConnectPort" Width="58" Text="" Padding="4,2" ToolTip="Leave blank for default WinRM port (5985 / 5986)" AutomationProperties.Name="Custom WinRM Port"/>
-                </StackPanel>
-
-                <TextBlock Grid.Row="3" Grid.Column="0" Text="Authentication:" VerticalAlignment="Center"/>
-                <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal">
-                    <Button x:Name="BtnPickCredential" Content="Specify Credential..." Padding="8,2" AutomationProperties.Name="Specify Remote Authentication Credential"/>
-                    <TextBlock x:Name="TxtCredStatus" Text="Current User" Foreground="{DynamicResource BrushTextMuted}" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                </StackPanel>
+                <TextBlock Text="Recent hosts" VerticalAlignment="Center"/>
+                <ComboBox x:Name="CmbRecentHosts" Grid.Column="1" MinHeight="26" MaxDropDownHeight="240" VerticalContentAlignment="Center" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Recent hosts"/>
             </Grid>
 
-            <RadioButton x:Name="RbLocalOnly" Content="Local Host Only (No WinRM or Admin required)" AutomationProperties.Name="Local Host Only Mode" ToolTip="Run directly on this computer without WinRM or Administrator privileges (CLI: -LocalOnly)" FontWeight="SemiBold" Margin="0,6,0,10"/>
+            <StackPanel x:Name="GridRemoteInputs" Margin="0,0,0,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="108"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Computer names" VerticalAlignment="Center"/>
+                    <TextBox x:Name="TxtConnectComputer" Grid.Column="1" Text="localhost" Padding="5,4" AutomationProperties.Name="Target Computer Name" ToolTip="Enter up to 10 names, separated by commas. Additional hosts connect when selected."/>
+                </Grid>
+                <CheckBox x:Name="ChkSaveRecentHost" Margin="108,7,0,10" Content="Remember successful connections" AutomationProperties.Name="Remember successful connections"/>
+                <Expander x:Name="ExpConnectionOptions" Header="WinRM connection settings" Foreground="{DynamicResource BrushTextPrimary}" AutomationProperties.Name="WinRM connection settings">
+                    <Grid Margin="8,8,0,0">
+                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="100"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="Transport" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <CheckBox x:Name="ChkUseSSL" Content="Use HTTPS" VerticalAlignment="Center" AutomationProperties.Name="Use HTTPS WinRM Transport"/>
+                            <TextBlock Text="Port" VerticalAlignment="Center" Margin="16,0,6,0"/>
+                            <TextBox x:Name="TxtConnectPort" Width="64" Padding="4,2" ToolTip="Leave blank for the default WinRM port (5985 or 5986)" AutomationProperties.Name="Custom WinRM Port"/>
+                        </StackPanel>
+                        <TextBlock Grid.Row="1" Text="Account" VerticalAlignment="Center" Margin="0,8,0,0"/>
+                        <DockPanel Grid.Row="1" Grid.Column="1" Margin="0,8,0,0">
+                            <Button x:Name="BtnPickCredential" DockPanel.Dock="Right" Content="Change..." Padding="8,2" AutomationProperties.Name="Specify Remote Authentication Credential"/>
+                            <TextBlock x:Name="TxtCredStatus" Text="Current user" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                    </Grid>
+                </Expander>
+            </StackPanel>
 
-            <Border Background="{DynamicResource BrushToolbarBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" CornerRadius="3" Padding="8,6">
-                <CheckBox x:Name="ChkOpenInNewTab" Content="Open in a new Host Tab (keep current session warm in standby)" AutomationProperties.Name="Open Session in New Host Tab" IsChecked="False" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}"/>
+            <Border x:Name="BdHostGroups" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="108"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <TextBlock Text="Saved groups" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                    <ComboBox x:Name="CmbHostGroups" Grid.Column="1" MinHeight="26" VerticalContentAlignment="Center" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Saved Host Groups"/>
+                    <Button x:Name="BtnLoadHostGroup" Grid.Column="2" Content="Load" MinWidth="68" Margin="6,0,0,0" Padding="8,3" AutomationProperties.Name="Load Selected Host Group"/>
+                    <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,6,0,0">
+                        <Button x:Name="BtnSaveHostGroup" Content="Save group..." Padding="8,3" ToolTip="Save open tabs or the computer names in this dialog" AutomationProperties.Name="Save Host Group"/>
+                        <Button x:Name="BtnDelHostGroup" Content="Delete group" Padding="8,3" Margin="6,0,0,0" AutomationProperties.Name="Delete Selected Host Group"/>
+                    </StackPanel>
+                </Grid>
             </Border>
 
             <!-- Inline Validation / Connection Error, Progress & On-Demand WinRM Preflight Diagnostics -->
@@ -144,10 +139,12 @@
                 </StackPanel>
             </Border>
         </StackPanel>
+        </ScrollViewer>
 
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-            <Button x:Name="BtnConnectSubmit" Content="Connect" AutomationProperties.Name="Connect to Selected Host" Width="92" Height="28" Margin="0,0,8,0" IsDefault="True" FontWeight="SemiBold"/>
-            <Button x:Name="BtnConnectCancel" Content="Cancel" AutomationProperties.Name="Cancel Connection" Width="82" Height="28" IsCancel="True"/>
-        </StackPanel>
+        <DockPanel Grid.Row="2" Margin="0,16,0,0" LastChildFill="False">
+            <CheckBox x:Name="ChkOpenInNewTab" Content="Open in a new tab" VerticalAlignment="Center" ToolTip="Clear to use the current tab" AutomationProperties.Name="Open Session in New Host Tab"/>
+            <Button x:Name="BtnConnectCancel" DockPanel.Dock="Right" Content="Cancel" Width="76" Height="28" IsCancel="True" AutomationProperties.Name="Cancel Connection"/>
+            <Button x:Name="BtnConnectSubmit" DockPanel.Dock="Right" Content="Connect" Padding="12,0" MinWidth="92" Height="28" Margin="0,0,8,0" IsDefault="True" FontWeight="SemiBold" AutomationProperties.Name="Connect to Selected Host"/>
+        </DockPanel>
     </Grid>
 </Window>

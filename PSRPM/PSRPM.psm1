@@ -25,85 +25,69 @@ $privateDir = Join-Path $PSScriptRoot "Private"
 . (Join-Path $privateDir "ProcessActions.ps1")
 . (Join-Path $privateDir "RunspaceEngine.ps1")
 
-# Define Shell32 & Win32 Clipboard P/Invoke via Reflection.Emit (100% Fileless & EDR-Safe)
-if (-not ([System.Management.Automation.PSTypeName]'PSRPM.ClipboardNativeV1').Type) {
-    try {
-        $domCb = [AppDomain]::CurrentDomain
-        $anCb  = [System.Reflection.AssemblyName]::new("PSRPM_ClipboardAssemblyV1")
-        $abCb  = $domCb.DefineDynamicAssembly($anCb, [System.Reflection.Emit.AssemblyBuilderAccess]::Run)
-        $mbCb  = $abCb.DefineDynamicModule("PSRPM_ClipboardModuleV1")
-        $tbCb  = $mbCb.DefineType("PSRPM.ClipboardNativeV1", [System.Reflection.TypeAttributes]::Public)
-        $mAttr = [System.Reflection.MethodAttributes]"Public,Static,PinvokeImpl"
-        $cConv = [System.Reflection.CallingConventions]::Standard
-        $wApi  = [System.Runtime.InteropServices.CallingConvention]::Winapi
-        $cSet  = [System.Runtime.InteropServices.CharSet]::Unicode
-
-        [void]$tbCb.DefinePInvokeMethod("OpenClipboard", "user32.dll", "OpenClipboard", $mAttr, $cConv, [bool], @([IntPtr]), $wApi, $cSet)
-        [void]$tbCb.DefinePInvokeMethod("EmptyClipboard", "user32.dll", "EmptyClipboard", $mAttr, $cConv, [bool], [Type]::EmptyTypes, $wApi, $cSet)
-        [void]$tbCb.DefinePInvokeMethod("SetClipboardData", "user32.dll", "SetClipboardData", $mAttr, $cConv, [IntPtr], @([uint32], [IntPtr]), $wApi, $cSet)
-        [void]$tbCb.DefinePInvokeMethod("CloseClipboard", "user32.dll", "CloseClipboard", $mAttr, $cConv, [bool], [Type]::EmptyTypes, $wApi, $cSet)
-        [void]$tbCb.DefinePInvokeMethod("GlobalAlloc", "kernel32.dll", "GlobalAlloc", $mAttr, $cConv, [IntPtr], @([uint32], [UIntPtr]), $wApi, $cSet)
-        [void]$tbCb.DefinePInvokeMethod("GlobalLock", "kernel32.dll", "GlobalLock", $mAttr, $cConv, [IntPtr], @([IntPtr]), $wApi, $cSet)
-        [void]$tbCb.DefinePInvokeMethod("GlobalUnlock", "kernel32.dll", "GlobalUnlock", $mAttr, $cConv, [bool], @([IntPtr]), $wApi, $cSet)
-        [void]$tbCb.DefinePInvokeMethod("GlobalFree", "kernel32.dll", "GlobalFree", $mAttr, $cConv, [IntPtr], @([IntPtr]), $wApi, $cSet)
-        [void]$tbCb.CreateType()
-    } catch {}
+if (-not ([System.Management.Automation.PSTypeName]'PSRPM.ClipboardNativeV2').Type) {
+    $clipboardAssembly = [AppDomain]::CurrentDomain.DefineDynamicAssembly(
+        [System.Reflection.AssemblyName]::new("PSRPM_ClipboardAssemblyV2"),
+        [System.Reflection.Emit.AssemblyBuilderAccess]::Run)
+    $clipboardType = $clipboardAssembly.DefineDynamicModule("PSRPM_ClipboardModuleV2").DefineType(
+        "PSRPM.ClipboardNativeV2", [System.Reflection.TypeAttributes]::Public)
+    $methodAttributes = [System.Reflection.MethodAttributes]"Public,Static,PinvokeImpl"
+    $callingConvention = [System.Reflection.CallingConventions]::Standard
+    $nativeConvention = [System.Runtime.InteropServices.CallingConvention]::Winapi
+    $charSet = [System.Runtime.InteropServices.CharSet]::Unicode
+    $addClipboardPInvoke = {
+        param([string]$Name, [string]$Library, [type]$ReturnType, [type[]]$ParameterTypes)
+        $method = $clipboardType.DefinePInvokeMethod(
+            $Name, $Library, $methodAttributes, $callingConvention,
+            $ReturnType, $ParameterTypes, $nativeConvention, $charSet)
+        $method.SetImplementationFlags([System.Reflection.MethodImplAttributes]::PreserveSig)
+    }
+    & $addClipboardPInvoke "OpenClipboard"    "user32.dll"   ([bool])   @([IntPtr])
+    & $addClipboardPInvoke "EmptyClipboard"   "user32.dll"   ([bool])   ([Type]::EmptyTypes)
+    & $addClipboardPInvoke "SetClipboardData" "user32.dll"   ([IntPtr]) @([uint32], [IntPtr])
+    & $addClipboardPInvoke "CloseClipboard"   "user32.dll"   ([bool])   ([Type]::EmptyTypes)
+    & $addClipboardPInvoke "GlobalAlloc"      "kernel32.dll" ([IntPtr]) @([uint32], [UIntPtr])
+    & $addClipboardPInvoke "GlobalLock"       "kernel32.dll" ([IntPtr]) @([IntPtr])
+    & $addClipboardPInvoke "GlobalUnlock"     "kernel32.dll" ([bool])   @([IntPtr])
+    & $addClipboardPInvoke "GlobalFree"       "kernel32.dll" ([IntPtr]) @([IntPtr])
+    [void]$clipboardType.CreateType()
 }
 
 function Set-PSRPMClipboardText {
-    param([string]$Text)
+    param([string]$Text, [IntPtr]$OwnerHandle)
     if ([string]::IsNullOrEmpty($Text)) { return $false }
+    if ($OwnerHandle -eq [IntPtr]::Zero) { throw "Clipboard owner window is unavailable." }
 
-    if (([System.Management.Automation.PSTypeName]'PSRPM.ClipboardNativeV1').Type) {
-        $opened = $false
-        for ($i = 0; $i -lt 5; $i++) {
-            if ([PSRPM.ClipboardNativeV1]::OpenClipboard([IntPtr]::Zero)) {
-                $opened = $true
-                break
-            }
+    $chars = $Text.ToCharArray()
+    # Allocate movable, zero-initialized memory for CF_UNICODETEXT and its terminator.
+    $buffer = [PSRPM.ClipboardNativeV2]::GlobalAlloc(0x0042, [UIntPtr]::new(([uint64]$chars.Length + 1) * 2))
+    if ($buffer -eq [IntPtr]::Zero) { throw "Could not allocate clipboard memory." }
+    try {
+        $address = [PSRPM.ClipboardNativeV2]::GlobalLock($buffer)
+        if ($address -eq [IntPtr]::Zero) { throw "Could not lock clipboard memory." }
+        try {
+            [System.Runtime.InteropServices.Marshal]::Copy($chars, 0, $address, $chars.Length)
+        } finally {
+            [void][PSRPM.ClipboardNativeV2]::GlobalUnlock($buffer)
+        }
+
+        for ($attempt = 1; -not [PSRPM.ClipboardNativeV2]::OpenClipboard($OwnerHandle); $attempt++) {
+            if ($attempt -eq 5) { throw "Could not open the Windows clipboard after five attempts." }
             [System.Threading.Thread]::Sleep(10)
         }
-        if ($opened) {
-            $hGlobal = [IntPtr]::Zero
-            $ownedBySystem = $false
-            try {
-                [void][PSRPM.ClipboardNativeV1]::EmptyClipboard()
-                $chars  = $Text.ToCharArray()
-                $byteSz = [UIntPtr]::new([uint64](($chars.Length + 1) * 2))
-                $hGlobal = [PSRPM.ClipboardNativeV1]::GlobalAlloc([uint32]0x0042, $byteSz)
-                if ($hGlobal -ne [IntPtr]::Zero) {
-                    $ptr = [PSRPM.ClipboardNativeV1]::GlobalLock($hGlobal)
-                    if ($ptr -ne [IntPtr]::Zero) {
-                        try {
-                            if ($chars.Length -gt 0) {
-                                [System.Runtime.InteropServices.Marshal]::Copy($chars, 0, $ptr, $chars.Length)
-                            }
-                            [System.Runtime.InteropServices.Marshal]::WriteInt16($ptr, ($chars.Length * 2), [int16]0)
-                        } finally {
-                            [void][PSRPM.ClipboardNativeV1]::GlobalUnlock($hGlobal)
-                        }
-                        $res = [PSRPM.ClipboardNativeV1]::SetClipboardData([uint32]13, $hGlobal)
-                        if ($res -ne [IntPtr]::Zero) {
-                            $ownedBySystem = $true
-                            return $true
-                        }
-                    }
-                }
-            } finally {
-                [void][PSRPM.ClipboardNativeV1]::CloseClipboard()
-                if (-not $ownedBySystem -and $hGlobal -ne [IntPtr]::Zero) {
-                    [void][PSRPM.ClipboardNativeV1]::GlobalFree($hGlobal)
-                }
+        try {
+            if (-not [PSRPM.ClipboardNativeV2]::EmptyClipboard()) { throw "Could not empty the Windows clipboard." }
+            if ([PSRPM.ClipboardNativeV2]::SetClipboardData(13, $buffer) -eq [IntPtr]::Zero) {
+                throw "Could not write Unicode text to the Windows clipboard."
             }
+            # Windows owns the memory after SetClipboardData succeeds.
+            $buffer = [IntPtr]::Zero
+            return $true
+        } finally {
+            [void][PSRPM.ClipboardNativeV2]::CloseClipboard()
         }
-        return $false
-    }
-
-    try {
-        [System.Windows.Clipboard]::SetDataObject($Text, $false)
-        return $true
-    } catch {
-        return $false
+    } finally {
+        if ($buffer -ne [IntPtr]::Zero) { [void][PSRPM.ClipboardNativeV2]::GlobalFree($buffer) }
     }
 }
 
@@ -132,7 +116,7 @@ if (-not ([System.Management.Automation.PSTypeName]'PSRPM.Shell32Native').Type) 
 }
 
 # Resolve dynamic module version from single source of truth (PSRPM.psd1)
-$script:AppVersion = "2.0.2"
+$script:AppVersion = "2.1.0"
 try {
     $manifestPath = Join-Path $PSScriptRoot "PSRPM.psd1"
     if (Test-Path $manifestPath) {
@@ -309,6 +293,7 @@ function Get-PSRPMDefaultPreferences {
         LogPaneVisible           = $false
         LogPaneHeight            = 175.0
         LogAutoScroll            = $true
+        RememberRecentHosts      = $false
         VisibleColumns               = $defVis
         ColumnOrder                  = $defOrd
         ColumnWidths                 = @{}
@@ -501,7 +486,7 @@ function Read-PSRPMPreferences {
             }
         }
 
-        foreach ($boolKey in @("AlwaysOnTop", "EnableCategoryHighlights", "ConfirmKill", "VerboseTelemetryLog", "IsTreeMode", "ShowTreeLines", "CompactMode", "TreeSortNewestFirst", "SortDescending", "LogPaneVisible", "LogAutoScroll")) {
+        foreach ($boolKey in @("AlwaysOnTop", "EnableCategoryHighlights", "ConfirmKill", "VerboseTelemetryLog", "IsTreeMode", "ShowTreeLines", "CompactMode", "TreeSortNewestFirst", "SortDescending", "LogPaneVisible", "LogAutoScroll", "RememberRecentHosts")) {
             if ($null -ne $parsed.PSObject.Properties[$boolKey] -and $null -ne $parsed.$boolKey) {
                 if ($parsed.$boolKey -is [bool]) {
                     $defaults[$boolKey] = [bool]$parsed.$boolKey
@@ -672,6 +657,7 @@ function Save-PSRPMPreferences {
         LogPaneVisible           = [bool]$Preferences.LogPaneVisible
         LogPaneHeight            = [Math]::Round([double]$Preferences.LogPaneHeight, 1)
         LogAutoScroll            = [bool]$Preferences.LogAutoScroll
+        RememberRecentHosts      = [bool]$Preferences.RememberRecentHosts
         VisibleColumns               = $visColsSave
         ColumnOrder                  = $colOrdSave
         ColumnWidths                 = $colWidSave
@@ -714,6 +700,28 @@ function Get-PSRPMHostsPath {
     }
     if ([string]::IsNullOrWhiteSpace($baseDir)) { return "" }
     return (Join-Path (Join-Path $baseDir "PSRPM") "hosts.json")
+}
+
+function Get-PSRPMStoredGroupTabs {
+    param([object[]]$Tabs)
+
+    $count = 0
+    foreach ($tab in $Tabs) {
+        if ($count -ge 10) { break }
+        if ($null -eq $tab) { continue }
+        $computer = ([string]$tab.ComputerName).Trim()
+        $local = $tab.IsLocal -is [bool] -and $tab.IsLocal
+        if (-not $local -and $computer -notmatch '^[A-Za-z0-9.\-_]+$') { continue }
+        $port = 0
+        if (-not $local -and [int]::TryParse([string]$tab.Port, [ref]$port) -and ($port -lt 0 -or $port -gt 65535)) { $port = 0 }
+        [ordered]@{
+            ComputerName = if ($local) { "" } else { $computer }
+            IsLocal      = $local
+            Port         = $port
+            UseSSL       = (-not $local -and $tab.UseSSL -is [bool] -and $tab.UseSSL)
+        }
+        $count++
+    }
 }
 
 function Read-PSRPMHostsStore {
@@ -769,6 +777,11 @@ function Read-PSRPMHostsStore {
                 $gName = ([string]$gp.Name).Trim()
                 if ([string]::IsNullOrWhiteSpace($gName) -or $gName.Length -gt 64) { continue }
                 $gVal = $gp.Value
+                $groupTabs = @(Get-PSRPMStoredGroupTabs -Tabs $gVal.Tabs)
+                if ($groupTabs.Count -gt 0) {
+                    $store.Groups[$gName] = [ordered]@{ Tabs = $groupTabs }
+                    continue
+                }
                 $rawHosts = if ($gVal -is [System.Collections.IEnumerable] -and -not ($gVal -is [string]) -and -not ($gVal -is [System.Collections.IDictionary]) -and -not $gVal.PSObject.Properties['Hosts']) {
                     @($gVal)
                 } elseif ($gVal -and $gVal.PSObject.Properties['Hosts']) {
@@ -829,7 +842,7 @@ function Save-PSRPMHostsStore {
             $p = if ($r -is [System.Collections.IDictionary] -and $null -ne $r['Port']) { [int]$r['Port'] } elseif ($r -and $r.PSObject.Properties['Port']) { [int]$r.Port } else { 0 }
             if ($p -lt 0 -or $p -gt 65535) { $p = 0 }
             $s = if ($r -is [System.Collections.IDictionary] -and $null -ne $r['UseSSL']) { [bool]$r['UseSSL'] } elseif ($r -and $r.PSObject.Properties['UseSSL']) { [bool]$r.UseSSL } else { $false }
-            $u = if ($r -is [System.Collections.IDictionary] -and $r['LastUsedUtc']) { [string]$r['LastUsedUtc'] } elseif ($r -and $r.PSObject.Properties['LastUsedUtc']) { [string]$r.LastUsedUtc } else { [DateTime]::UtcNow.ToString("o") }
+            $u = if ($r -is [System.Collections.IDictionary]) { [string]$r['LastUsedUtc'] } elseif ($r -and $r.PSObject.Properties['LastUsedUtc']) { [string]$r.LastUsedUtc } else { "" }
             $cleanRecent.Add([ordered]@{
                 Host        = $h
                 Port        = $p
@@ -845,6 +858,11 @@ function Save-PSRPMHostsStore {
             $gName = ([string]$gk).Trim()
             if ([string]::IsNullOrWhiteSpace($gName) -or $gName.Length -gt 64) { continue }
             $gv = $Store.Groups[$gk]
+            $groupTabs = @(Get-PSRPMStoredGroupTabs -Tabs $gv.Tabs)
+            if ($groupTabs.Count -gt 0) {
+                $cleanGroups[$gName] = [ordered]@{ Tabs = $groupTabs }
+                continue
+            }
             $hArr = [System.Collections.Generic.List[string]]::new()
             $seenG = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
             $srcH = if ($gv -is [System.Collections.IDictionary] -and $gv.Contains('Hosts')) { @($gv['Hosts']) } elseif ($gv -and $gv.PSObject.Properties['Hosts']) { @($gv.Hosts) } else { @() }
@@ -896,7 +914,7 @@ function Add-PSRPMRecentHost {
         Host        = $hClean
         Port        = $Port
         UseSSL      = $UseSSL
-        LastUsedUtc = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+        LastUsedUtc = [DateTime]::UtcNow.ToString("o", [Globalization.CultureInfo]::InvariantCulture)
     })
     foreach ($ex in $st.Recent) {
         if ($newList.Count -ge 20) { break }
@@ -1072,6 +1090,78 @@ function Resolve-PSRPMComputerTargets {
     }
 }
 
+function Set-PSRPMProcessHoverStyle {
+    param(
+        [System.Windows.Window]$Window,
+        [System.Windows.Controls.DataGrid]$Grid,
+        [System.Windows.Controls.DataGridColumn]$Column
+    )
+
+    $tip = [PSRPMProcessHoverToolTip]::new()
+    $timer = [System.Windows.Threading.DispatcherTimer]::new(
+        [System.Windows.Threading.DispatcherPriority]::Normal, $Grid.Dispatcher)
+    $hover = @{ Cell = $null }
+    $showDelay = [TimeSpan]::FromMilliseconds(150)
+    $showDuration = [TimeSpan]::FromSeconds(60)
+
+    $restartHover = {
+        # A recycled cell may stay under the pointer while its process changes.
+        $tip.IsOpen = $false
+        $timer.Stop()
+        $timer.Interval = $showDelay
+        $timer.Start()
+    }.GetNewClosure()
+    $onContextChanged = [System.Windows.DependencyPropertyChangedEventHandler]({
+        & $restartHover
+    }.GetNewClosure())
+
+    $clearHover = {
+        $timer.Stop()
+        $tip.IsOpen = $false
+        $tip.PlacementTarget = $null
+        if ($null -ne $hover.Cell) {
+            $hover.Cell.remove_DataContextChanged($onContextChanged)
+            $hover.Cell = $null
+        }
+    }.GetNewClosure()
+
+    $timer.add_Tick({
+        $timer.Stop()
+        $cell = $hover.Cell
+        if ($tip.IsOpen -or $null -eq $cell -or -not $cell.IsMouseOver -or
+            -not $Window.IsActive -or $null -eq $cell.DataContext) {
+            & $clearHover
+            return
+        }
+        $tip.PlacementTarget = $cell
+        $tip.IsOpen = $true
+        $timer.Interval = $showDuration
+        $timer.Start()
+    }.GetNewClosure())
+
+    # Track actual cell boundaries instead of the tooltip service's popup safe area.
+    $onEnter = [System.Windows.Input.MouseEventHandler]({
+        param($sender, $eventArgs)
+        & $clearHover
+        $hover.Cell = $sender
+        $sender.add_DataContextChanged($onContextChanged)
+        & $restartHover
+    }.GetNewClosure())
+    $onLeave = [System.Windows.Input.MouseEventHandler]({
+        param($sender, $eventArgs)
+        if ([Object]::ReferenceEquals($sender, $hover.Cell)) { & $clearHover }
+    }.GetNewClosure())
+
+    $style = [System.Windows.Style]::new([System.Windows.Controls.DataGridCell], $Grid.CellStyle)
+    $style.Setters.Add([System.Windows.EventSetter]::new([System.Windows.UIElement]::MouseEnterEvent, $onEnter))
+    $style.Setters.Add([System.Windows.EventSetter]::new([System.Windows.UIElement]::MouseLeaveEvent, $onLeave))
+    $Column.CellStyle = $style
+    $Grid.add_PreviewMouseDown({ & $clearHover }.GetNewClosure())
+    $Grid.add_PreviewMouseWheel({ & $clearHover }.GetNewClosure())
+    $Window.add_Deactivated({ & $clearHover }.GetNewClosure())
+    $Window.add_Closed({ & $clearHover }.GetNewClosure())
+}
+
 function Start-PSRPM {
     <#
     .SYNOPSIS
@@ -1083,8 +1173,8 @@ function Start-PSRPM {
         NtQuerySystemInformation and differential GZIP JSON telemetry). When multiple targets are passed,
         only the first host connects on launch while additional hosts open as Not Connected dormant tabs
         that connect lazily when selected.
-        By default, PSRPM launches in an isolated background STA runspace so your terminal prompt
-        remains unlocked; pass -Wait to run synchronously until the window closes.
+        By default, PSRPM launches in a separate STA PowerShell process so your terminal prompt
+        remains unlocked; pass -InProcess to host the window in the calling PowerShell process.
     .PARAMETER ComputerName
         One or more target remote hostnames or IP addresses for WinRM mode (up to 10; comma-separated
         strings or string arrays are supported). When omitted (along with -Credential, -Port, and -UseSSL),
@@ -1099,14 +1189,14 @@ function Start-PSRPM {
     .PARAMETER RefreshIntervalMs
         Telemetry polling interval in milliseconds (250 to 60000). Defaults to 1000ms.
     .PARAMETER LocalOnly
-        Force execution directly in the local PowerShell process without creating a WinRM PSSession.
+        Monitor this computer without creating a WinRM PSSession.
         Also active automatically when Start-PSRPM is called with no remote connection parameters.
-    .PARAMETER Wait
-        Block the calling PowerShell terminal synchronously until the PSRPM window closes.
-        By default, PSRPM launches in a background STA runspace and returns the prompt immediately.
+    .PARAMETER InProcess
+        Host PSRPM in the calling PowerShell process until the window closes. Alias: -Wait.
+        By default, PSRPM launches in a separate STA PowerShell process and returns the prompt immediately.
     .PARAMETER NoWait
         Legacy switch retained for backwards compatibility (non-blocking background launch is now
-        the default whenever -Wait is omitted). Alias: -Background.
+        the default whenever -InProcess is omitted). Alias: -Background.
     .PARAMETER Defaults
         Skip loading saved preferences from %LOCALAPPDATA%\PSRPM\preferences.json for this session
         and start with built-in factory defaults (saved config on disk is left untouched).
@@ -1120,7 +1210,7 @@ function Start-PSRPM {
     .EXAMPLE
         Start-PSRPM -LocalOnly
     .EXAMPLE
-        Start-PSRPM -LocalOnly -Wait
+        Start-PSRPM -LocalOnly -InProcess
     .EXAMPLE
         Start-PSRPM -Defaults
     #>
@@ -1148,7 +1238,8 @@ function Start-PSRPM {
         [switch]$LocalOnly,
 
         [Parameter(Mandatory = $false)]
-        [switch]$Wait,
+        [Alias("Wait")]
+        [switch]$InProcess,
 
         [Parameter(Mandatory = $false)]
         [Alias("Background")]
@@ -1208,47 +1299,56 @@ function Start-PSRPM {
         }
     } catch {}
 
-    # Launch in an isolated STA background runspace by default so the terminal stays unlocked; pass -Wait to block until closed
-    if (-not [bool]$Wait) {
+    # Use the child process's main STA runspace for WPF and its PowerShell view models.
+    if (-not [bool]$InProcess) {
         $bound = @{}
         foreach ($k in $PSBoundParameters.Keys) {
-            if ($k -notin @("Wait", "NoWait", "Background")) {
-                $bound[$k] = $PSBoundParameters[$k]
-            }
-        }
-        $bound["Wait"] = $true
-
-        $rs = [runspacefactory]::CreateRunspace()
-        $rs.ApartmentState = [System.Threading.ApartmentState]::STA
-        $rs.Open()
-
-        $ps = [powershell]::Create()
-        $ps.Runspace = $rs
-        [void]$ps.AddScript({
-            param($modPath, $params)
-            Import-Module $modPath -Force
-            Start-PSRPM @params
-        })
-        [void]$ps.AddArgument((Join-Path $PSScriptRoot "PSRPM.psd1"))
-        [void]$ps.AddArgument($bound)
-
-        if (-not $script:BackgroundRunspaces) {
-            $script:BackgroundRunspaces = [System.Collections.Generic.List[Object]]::new()
-        } else {
-            for ($bi = $script:BackgroundRunspaces.Count - 1; $bi -ge 0; $bi--) {
-                $bgItem = $script:BackgroundRunspaces[$bi]
-                if ($bgItem.Handle -and $bgItem.Handle.IsCompleted) {
-                    try { $bgItem.PowerShell.EndInvoke($bgItem.Handle) } catch {}
-                    try { $bgItem.PowerShell.Dispose() } catch {}
-                    try { $bgItem.Runspace.Close(); $bgItem.Runspace.Dispose() } catch {}
-                    $script:BackgroundRunspaces.RemoveAt($bi)
+            if ($k -notin @("InProcess", "NoWait", "Background")) {
+                $value = $PSBoundParameters[$k]
+                if ($value -is [System.Management.Automation.SwitchParameter]) {
+                    $value = [bool]$value
                 }
+                $bound[$k] = $value
             }
         }
-        $handle = $ps.BeginInvoke()
-        $script:BackgroundRunspaces.Add(@{ Runspace = $rs; PowerShell = $ps; Handle = $handle })
+        $bound["InProcess"] = $true
 
-        Write-Host "[PSRPM] Launched in background (Target: $launchSummary). Terminal remains unlocked (use -Wait to block)." -ForegroundColor Green
+        $bootstrap = {
+            try {
+                $reader = [IO.StreamReader]::new([Console]::OpenStandardInput(), [Text.Encoding]::UTF8)
+                try { $launchXml = $reader.ReadToEnd() } finally { $reader.Dispose() }
+                $launch = [System.Management.Automation.PSSerializer]::Deserialize($launchXml)
+                Import-Module -Name $launch.ModulePath -ErrorAction Stop
+                $launchParams = $launch.Parameters
+                Start-PSRPM @launchParams
+            } catch {
+                Add-Type -AssemblyName PresentationFramework -ErrorAction Stop
+                [void][System.Windows.MessageBox]::Show(
+                    $_.Exception.Message, 'PSRPM - Startup Error',
+                    [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Error)
+                exit 1
+            }
+        }
+        # Standard input keeps arguments off the command line. CLIXML protects credentials with DPAPI.
+        $launchXml = [System.Management.Automation.PSSerializer]::Serialize(@{
+            ModulePath = Join-Path $PSScriptRoot "PSRPM.psd1"
+            Parameters = $bound
+        })
+        $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
+        $startInfo.FileName = Join-Path $PSHOME "powershell.exe"
+        $startInfo.Arguments = '-NoProfile -STA -Command "' + $bootstrap.ToString().Trim() + '"'
+        $startInfo.UseShellExecute = $false
+        $startInfo.CreateNoWindow = $true
+        $startInfo.RedirectStandardInput = $true
+        $child = [System.Diagnostics.Process]::Start($startInfo)
+        try {
+            $launchBytes = [Text.Encoding]::UTF8.GetBytes($launchXml)
+            $child.StandardInput.BaseStream.Write($launchBytes, 0, $launchBytes.Length)
+        } finally {
+            try { $child.StandardInput.Close() } finally { $child.Dispose() }
+        }
+
+        Write-Host "[PSRPM] Starting in background (Target: $launchSummary). Terminal remains unlocked (use -InProcess to run in this PowerShell process)." -ForegroundColor Green
         return
     }
 
@@ -3108,7 +3208,8 @@ function Start-PSRPM {
         $copied = $false
         $lastErr = $null
         try {
-            $copied = Set-PSRPMClipboardText -Text $text
+            $ownerHandle = [System.Windows.Interop.WindowInteropHelper]::new($window).Handle
+            $copied = Set-PSRPMClipboardText -Text $text -OwnerHandle $ownerHandle
         } catch {
             $lastErr = $_
         }
@@ -3119,7 +3220,7 @@ function Start-PSRPM {
             return $true
         }
         $errDetail = if ($lastErr -and $lastErr.Exception) { $lastErr.Exception.Message } else { "Clipboard busy" }
-        &$writeAuditLog "WARN" "Clipboard copy failed after retries: $errDetail"
+        &$writeAuditLog "WARN" "Clipboard copy failed: $errDetail"
         return $false
     }
     if ($btnCopyLog)       { $btnCopyLog.add_Click({ if ($txtLogConsole -and $txtLogConsole.Text) { [void](&$copyToClipboardSafe $txtLogConsole.Text "" "") } }) }
@@ -3189,15 +3290,7 @@ function Start-PSRPM {
 
     # Lazy OnOpened ToolTips for Process & Metric Cells (0 StringBuilder / PropertyChanged overhead on unhovered rows)
     if ($colObjByKey.Contains("Process")) {
-        try {
-            $procTip = [PSRPMProcessHoverToolTip]::new()
-            $procCellStyle = [System.Windows.Style]::new([System.Windows.Controls.DataGridCell], $gridProcesses.CellStyle)
-            $procCellStyle.Setters.Add([System.Windows.Setter]::new([System.Windows.FrameworkElement]::ToolTipProperty, $procTip))
-            $procCellStyle.Setters.Add([System.Windows.Setter]::new([System.Windows.Controls.ToolTipService]::InitialShowDelayProperty, 150))
-            $procCellStyle.Setters.Add([System.Windows.Setter]::new([System.Windows.Controls.ToolTipService]::BetweenShowDelayProperty, 2000))
-            $procCellStyle.Setters.Add([System.Windows.Setter]::new([System.Windows.Controls.ToolTipService]::ShowDurationProperty, 60000))
-            $colObjByKey["Process"].CellStyle = $procCellStyle
-        } catch {}
+        Set-PSRPMProcessHoverStyle -Window $window -Grid $gridProcesses -Column $colObjByKey["Process"]
     }
     foreach ($metricTipSpec in @(
         @{ Key = "CPU";             Kind = "Cpu" }
@@ -4307,6 +4400,7 @@ function Start-PSRPM {
             $autoScrollVal = [bool]$prefs.LogAutoScroll
             $stateContainer.LogAutoScroll = $autoScrollVal
             if ($chkLogAutoScroll) { $chkLogAutoScroll.IsChecked = $autoScrollVal }
+            $stateContainer.RememberRecentHosts = [bool]$prefs.RememberRecentHosts
 
             $targetRate = if (-not $overrideCli -and $PSBoundParameters.ContainsKey('RefreshIntervalMs')) {
                 [int]$RefreshIntervalMs
@@ -4438,6 +4532,7 @@ function Start-PSRPM {
                     LogPaneVisible           = ($logPane -and $logPane.Visibility -eq "Visible")
                     LogPaneHeight            = $curLogH
                     LogAutoScroll            = [bool]$stateContainer.LogAutoScroll
+                    RememberRecentHosts      = [bool]$stateContainer.RememberRecentHosts
                     VisibleColumns               = @($visColsSnap)
                     ColumnOrder                  = @($script:ColumnOrderList)
                     ColumnWidths                 = $script:ColumnWidthsMap
@@ -5111,7 +5206,7 @@ function Start-PSRPM {
 
             $offset = 0L
             $fileTot = 0L
-            $chunkSz = 196608
+            $chunkSz = 1MB
             $lastUiTicks = 0L
 
             while ($true) {
@@ -8097,6 +8192,7 @@ function Start-PSRPM {
         $gridInputs    = $connWin.FindName("GridRemoteInputs")
         $txtComp       = $connWin.FindName("TxtConnectComputer")
         $cmbRecent     = $connWin.FindName("CmbRecentHosts")
+        $chkSaveRecent = $connWin.FindName("ChkSaveRecentHost")
         $cmbGroups     = $connWin.FindName("CmbHostGroups")
         $btnLoadGrp    = $connWin.FindName("BtnLoadHostGroup")
         $btnSaveGrp    = $connWin.FindName("BtnSaveHostGroup")
@@ -8113,8 +8209,17 @@ function Start-PSRPM {
         $txtDiagRes    = $connWin.FindName("TxtConnectDiagResult")
         $txtConnProg   = $connWin.FindName("TxtConnectProgress")
         $btnSubmit     = $connWin.FindName("BtnConnectSubmit")
+        $groupPanel    = $connWin.FindName("BdHostGroups")
+        $winrmOptions  = $connWin.FindName("ExpConnectionOptions")
 
-        $hostsStoreState = @{ Store = (Read-PSRPMHostsStore); SuppressSelect = $false }
+        $hostsPath = Get-PSRPMHostsPath
+        $hostsStoreState = @{ Store = (Read-PSRPMHostsStore -Path $hostsPath); SuppressSelect = $false }
+        $hostsLocation = if ($hostsPath) { "Stored on this computer:`n$hostsPath" } else { "Host storage is unavailable." }
+        $cmbRecent.ToolTip = "Restore settings for one of the last 20 hosts you chose to remember. Connection times are shown in local time.`n`n$hostsLocation"
+        $cmbGroups.ToolTip = "Choose a saved group of computers.`n`n$hostsLocation"
+        $chkSaveRecent.ToolTip = "Save this host and its transport settings after connecting successfully. Credentials are never saved.`n`n$hostsLocation"
+        $chkSaveRecent.IsChecked = [bool]$stateContainer.RememberRecentHosts
+        $saveRecentHost = ${function:Add-PSRPMRecentHost}
         $diagRunState    = @{ Gen = 0; FixCmd = ""; ActivePs = $null; ActiveRs = $null }
 
         $refreshHostCombos = {
@@ -8122,9 +8227,15 @@ function Start-PSRPM {
             try {
                 if ($cmbRecent) {
                     $cmbRecent.Items.Clear()
-                    [void]$cmbRecent.Items.Add("Recent...")
+                    $recentPrompt = if ($hostsStoreState.Store.Recent.Count -gt 0) { "Choose a recent host..." } else { "No recent hosts" }
+                    [void]$cmbRecent.Items.Add($recentPrompt)
                     foreach ($r in $hostsStoreState.Store.Recent) {
-                        [void]$cmbRecent.Items.Add([string]$r['Host'])
+                        $recentLabel = [string]$r['Host']
+                        $lastConnected = [DateTimeOffset]::MinValue
+                        if ([DateTimeOffset]::TryParse([string]$r['LastUsedUtc'], [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AssumeUniversal, [ref]$lastConnected)) {
+                            $recentLabel += "  |  " + $lastConnected.ToLocalTime().ToString("g")
+                        }
+                        [void]$cmbRecent.Items.Add($recentLabel)
                     }
                     $cmbRecent.SelectedIndex = 0
                     $cmbRecent.IsEnabled = ($hostsStoreState.Store.Recent.Count -gt 0)
@@ -8138,7 +8249,8 @@ function Start-PSRPM {
                         if ($btnDelGrp)  { $btnDelGrp.IsEnabled  = $false }
                     } else {
                         foreach ($gk in $hostsStoreState.Store.Groups.Keys) {
-                            $cnt = @($hostsStoreState.Store.Groups[$gk]['Hosts']).Count
+                            $savedGroup = $hostsStoreState.Store.Groups[$gk]
+                            $cnt = if ($savedGroup['Tabs']) { $savedGroup['Tabs'].Count } else { @($savedGroup['Hosts']).Count }
                             [void]$cmbGroups.Items.Add("$gk ($cnt)")
                         }
                         $cmbGroups.SelectedIndex = 0
@@ -8150,6 +8262,13 @@ function Start-PSRPM {
                 $hostsStoreState.SuppressSelect = $false
             }
         }
+        $cmbGroups.add_SelectionChanged({
+            $keys = @($hostsStoreState.Store.Groups.Keys)
+            $index = $cmbGroups.SelectedIndex
+            $btnLoadGrp.Content = if ($index -lt 0 -or $index -ge $keys.Count) { "Load" }
+                elseif ($hostsStoreState.Store.Groups[$keys[$index]]['Tabs']) { "Open tabs" }
+                else { "Use names" }
+        })
         &$refreshHostCombos
 
         if ($cmbRecent) {
@@ -8158,9 +8277,11 @@ function Start-PSRPM {
                 $idx = $cmbRecent.SelectedIndex
                 if ($idx -le 0 -or ($idx - 1) -ge $hostsStoreState.Store.Recent.Count) { return }
                 $rec = $hostsStoreState.Store.Recent[$idx - 1]
+                $rbRemote.IsChecked = $true
                 if ($txtComp) { $txtComp.Text = [string]$rec['Host'] }
                 if ($chkSsl)  { $chkSsl.IsChecked = [bool]$rec['UseSSL'] }
                 if ($txtPort) { $txtPort.Text = if ([int]$rec['Port'] -gt 0) { [string]$rec['Port'] } else { "" } }
+                if ($rec.UseSSL -or $rec.Port) { $winrmOptions.IsExpanded = $true }
                 $hostsStoreState.SuppressSelect = $true
                 $cmbRecent.SelectedIndex = 0
                 $hostsStoreState.SuppressSelect = $false
@@ -8173,29 +8294,49 @@ function Start-PSRPM {
                 $gi = $cmbGroups.SelectedIndex
                 if ($gi -lt 0 -or $gi -ge $gKeys.Count) { return }
                 $gObj = $hostsStoreState.Store.Groups[$gKeys[$gi]]
+                if ($gObj['Tabs']) {
+                    $availableTabs = [System.Collections.Generic.List[Object]]::new()
+                    foreach ($openTab in $hostTabsCollection) { $availableTabs.Add($openTab) }
+                    $missingTabs = [System.Collections.Generic.List[Object]]::new()
+                    foreach ($savedTab in $gObj['Tabs']) {
+                        $matchIndex = -1
+                        for ($i = 0; $i -lt $availableTabs.Count; $i++) {
+                            $openTab = $availableTabs[$i]
+                            if (($savedTab.IsLocal -and $openTab.IsLocal) -or
+                                (-not $savedTab.IsLocal -and -not $openTab.IsLocal -and
+                                 $savedTab.ComputerName -eq $openTab.ComputerName -and
+                                 $savedTab.Port -eq $openTab.Port -and $savedTab.UseSSL -eq $openTab.UseSSL)) {
+                                $matchIndex = $i
+                                break
+                            }
+                        }
+                        if ($matchIndex -ge 0) { $availableTabs.RemoveAt($matchIndex) } else { $missingTabs.Add($savedTab) }
+                    }
+                    if ($missingTabs.Count -eq 0) {
+                        &$setConnectBanner $false "All tabs in '$($gKeys[$gi])' are already open."
+                    } elseif (($hostTabsCollection.Count + $missingTabs.Count) -gt 10) {
+                        &$setConnectBanner $true "This group needs $($missingTabs.Count) additional tabs. Close enough tabs to stay within the 10-tab limit."
+                    } else {
+                        & $addDormantHostTabs $missingTabs.ToArray() $credHolder.Value $hostTabsCollection $engineHandle $fnCreateHostTabVm $refreshAllHostTabVisuals $writeAuditLog
+                        $connWin.Close()
+                    }
+                    return
+                }
                 if ($txtComp) { $txtComp.Text = (@($gObj['Hosts']) -join ", ") }
                 if ($chkSsl)  { $chkSsl.IsChecked = [bool]$gObj['UseSSL'] }
                 if ($txtPort) { $txtPort.Text = if ([int]$gObj['Port'] -gt 0) { [string]$gObj['Port'] } else { "" } }
                 if ($rbRemote) { $rbRemote.IsChecked = $true }
+                if ($gObj.UseSSL -or $gObj.Port) { $winrmOptions.IsExpanded = $true }
             })
         }
         if ($btnSaveGrp) {
             $btnSaveGrp.add_Click({
                 $rawList = if ($txtComp) { $txtComp.Text.Trim() } else { "" }
-                if ([string]::IsNullOrWhiteSpace($rawList)) {
-                    &$setConnectBanner $true "Enter one or more Computer Name(s) before saving a host group." $false
-                    return
-                }
-                try {
-                    $parsedG = (Resolve-PSRPMComputerTargets -ComputerName @($rawList) -MaxCount 10).Targets
-                } catch {
-                    &$setConnectBanner $true $_.Exception.Message $false
-                    return
-                }
+                $openTabCount = $hostTabsCollection.Count
                 $promptWin = [System.Windows.Window]::new()
                 $promptWin.Title = "Save Host Group"
                 $promptWin.Width = 340
-                $promptWin.Height = 145
+                $promptWin.SizeToContent = "Height"
                 $promptWin.ResizeMode = [System.Windows.ResizeMode]::NoResize
                 $promptWin.WindowStartupLocation = [System.Windows.WindowStartupLocation]::CenterOwner
                 $promptWin.Owner = $connWin
@@ -8204,41 +8345,94 @@ function Start-PSRPM {
                 $spP = [System.Windows.Controls.StackPanel]::new()
                 $spP.Margin = [System.Windows.Thickness]::new(14)
                 $lblP = [System.Windows.Controls.TextBlock]::new()
-                $lblP.Text = "Group name for $($parsedG.Count) host(s) (no credentials saved):"
+                $lblP.Text = "Choose a group or enter a new name"
+                $lblP.Foreground = $connWin.Foreground
                 $lblP.Margin = [System.Windows.Thickness]::new(0,0,0,6)
-                $tbP = [System.Windows.Controls.TextBox]::new()
-                $tbP.Padding = [System.Windows.Thickness]::new(5,3,5,3)
-                $tbP.Background = $connWin.TryFindResource("BrushSurfaceBg")
-                $tbP.Foreground = $connWin.TryFindResource("BrushTextPrimary")
-                $tbP.CaretBrush = $connWin.TryFindResource("BrushTextPrimary")
+                $namePicker = [System.Windows.Controls.ComboBox]::new()
+                $namePicker.IsEditable = $true
+                $namePicker.IsTextSearchEnabled = $false
+                $namePicker.MaxDropDownHeight = 220
+                $namePicker.ToolTip = "Choose an existing group to replace its members, or enter a new name (up to 64 characters)."
+                [System.Windows.Automation.AutomationProperties]::SetName($namePicker, "Group name")
+                foreach ($groupName in $hostsStoreState.Store.Groups.Keys) { [void]$namePicker.Items.Add($groupName) }
+                if ($namePicker.Items.Count -gt 0) { $namePicker.SelectedIndex = $cmbGroups.SelectedIndex }
+                $sourcePicker = [System.Windows.Controls.ComboBox]::new()
+                $sourcePicker.Margin = [System.Windows.Thickness]::new(0,8,0,0)
+                [System.Windows.Automation.AutomationProperties]::SetName($sourcePicker, "Group source")
+                [void]$sourcePicker.Items.Add("Open tabs ($openTabCount)")
+                [void]$sourcePicker.Items.Add("Computer names from the dialog")
+                $sourcePicker.SelectedIndex = if ($openTabCount -gt 1 -or $rbLocal.IsChecked -or -not $rawList) { 0 } else { 1 }
+                $memberPreview = [System.Windows.Controls.TextBlock]::new()
+                $memberPreview.TextWrapping = "Wrap"
+                $memberPreview.Foreground = $connWin.TryFindResource("BrushTextSecondary")
+                $memberPreview.Margin = [System.Windows.Thickness]::new(0,6,0,4)
+                $updateMemberPreview = {
+                    $memberPreview.Text = if ($sourcePicker.SelectedIndex -eq 0) {
+                        ($hostTabsCollection | ForEach-Object { "$($_.ComputerName) ($($_.Transport))" }) -join [Environment]::NewLine
+                    } else { $rawList }
+                }
+                $sourcePicker.add_SelectionChanged($updateMemberPreview)
+                &$updateMemberPreview
                 $btnRowP = [System.Windows.Controls.StackPanel]::new()
                 $btnRowP.Orientation = [System.Windows.Controls.Orientation]::Horizontal
                 $btnRowP.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Right
                 $btnRowP.Margin = [System.Windows.Thickness]::new(0,12,0,0)
                 $bOkP = [System.Windows.Controls.Button]::new()
-                $bOkP.Content = "Save"; $bOkP.Width = 72; $bOkP.Height = 26; $bOkP.IsDefault = $true; $bOkP.Margin = [System.Windows.Thickness]::new(0,0,6,0)
+                $bOkP.Width = 104; $bOkP.Height = 26; $bOkP.IsDefault = $true; $bOkP.Margin = [System.Windows.Thickness]::new(0,0,6,0)
                 $bCanP = [System.Windows.Controls.Button]::new()
                 $bCanP.Content = "Cancel"; $bCanP.Width = 72; $bCanP.Height = 26; $bCanP.IsCancel = $true
-                $bOkP.add_Click({ $promptWin.DialogResult = $true; $promptWin.Close() })
+                $updateSaveAction = [EventHandler]{
+                    $enteredName = $namePicker.Text.Trim()
+                    $bOkP.IsEnabled = $enteredName.Length -gt 0 -and $enteredName.Length -le 64
+                    $bOkP.Content = if ($hostsStoreState.Store.Groups.Contains($enteredName)) { "Replace group" } else { "Create group" }
+                }
+                $nameTextProperty = [ComponentModel.DependencyPropertyDescriptor]::FromProperty(
+                    [Windows.Controls.ComboBox]::TextProperty, [Windows.Controls.ComboBox])
+                $nameTextProperty.AddValueChanged($namePicker, $updateSaveAction)
+                $updateSaveAction.Invoke($namePicker, [EventArgs]::Empty)
+                $bOkP.add_Click({ $promptWin.DialogResult = $true })
                 [void]$btnRowP.Children.Add($bOkP)
                 [void]$btnRowP.Children.Add($bCanP)
                 [void]$spP.Children.Add($lblP)
-                [void]$spP.Children.Add($tbP)
+                [void]$spP.Children.Add($namePicker)
+                [void]$spP.Children.Add($sourcePicker)
+                [void]$spP.Children.Add($memberPreview)
                 [void]$spP.Children.Add($btnRowP)
                 $promptWin.Content = $spP
-                [void]$tbP.Focus()
-                if ($promptWin.ShowDialog() -eq $true) {
-                    $gName = $tbP.Text.Trim()
+                [void]$namePicker.Focus()
+                try { $confirmed = $promptWin.ShowDialog() } finally { $nameTextProperty.RemoveValueChanged($namePicker, $updateSaveAction) }
+                if ($confirmed -eq $true) {
+                    $gName = $namePicker.Text.Trim()
                     if (-not [string]::IsNullOrWhiteSpace($gName)) {
-                        $pN = 0
-                        if ($txtPort -and -not [string]::IsNullOrWhiteSpace($txtPort.Text)) { [void][int]::TryParse($txtPort.Text.Trim(), [ref]$pN) }
-                        $hostsStoreState.Store.Groups[$gName] = [ordered]@{
-                            Hosts  = @($parsedG)
-                            Port   = $pN
-                            UseSSL = [bool]($chkSsl -and $chkSsl.IsChecked)
+                        try {
+                            $storeToSave = Read-PSRPMHostsStore -Path $hostsPath
+                            if ($sourcePicker.SelectedIndex -eq 0) {
+                                $storeToSave.Groups[$gName] = [ordered]@{ Tabs = @(Get-PSRPMStoredGroupTabs -Tabs @($hostTabsCollection)) }
+                            } else {
+                                $parsedG = (Resolve-PSRPMComputerTargets -ComputerName @($rawList) -MaxCount 10).Targets
+                                $pN = 0
+                                [void][int]::TryParse($txtPort.Text.Trim(), [ref]$pN)
+                                $storeToSave.Groups[$gName] = [ordered]@{
+                                    Hosts  = @($parsedG)
+                                    Port   = $pN
+                                    UseSSL = [bool]$chkSsl.IsChecked
+                                }
+                            }
+                            if (-not (Save-PSRPMHostsStore -Store $storeToSave -Path $hostsPath)) {
+                                throw "The host storage path is unavailable."
+                            }
+                            $hostsStoreState.Store = Read-PSRPMHostsStore -Path $hostsPath
+                            &$refreshHostCombos
+                            $savedGroupIndex = [Array]::FindIndex([string[]]@($hostsStoreState.Store.Groups.Keys), [Predicate[string]]{ param($key) $key -eq $gName })
+                            if ($savedGroupIndex -ge 0) {
+                                $cmbGroups.SelectedIndex = $savedGroupIndex
+                                &$setConnectBanner $false "Saved group $($cmbGroups.SelectedItem)."
+                            } else {
+                                &$setConnectBanner $true "The group could not be saved. Check the computer names and try again."
+                            }
+                        } catch {
+                            &$setConnectBanner $true "Could not save host group '$gName': $($_.Exception.Message)"
                         }
-                        [void](Save-PSRPMHostsStore -Store $hostsStoreState.Store)
-                        &$refreshHostCombos
                     }
                 }
             })
@@ -8261,20 +8455,21 @@ function Start-PSRPM {
 
         # Context-aware defaults: Check active tab rather than launch-time mode
         $activeIsLocal = if ($script:ActiveHostTab) { [bool]$script:ActiveHostTab.IsLocal } else { ($stateContainer.ConnectionState -eq "LocalMode") }
-        if ($activeIsLocal) {
+        if ($activeIsLocal -and -not $forceNewTab) {
             if ($rbLocal)    { $rbLocal.IsChecked = $true }
-            if ($gridInputs) { $gridInputs.IsEnabled = $false }
         } else {
             if ($rbRemote)   { $rbRemote.IsChecked = $true }
-            if ($gridInputs) { $gridInputs.IsEnabled = $true }
         }
 
-        $txtComp.Text = if ($forceNewTab) { "localhost" } else { $stateContainer.TargetDisplayName }
+        $txtComp.Text = if ($forceNewTab) { "" } else { $stateContainer.TargetDisplayName }
+        if ($forceNewTab) { $connWin.add_ContentRendered({ [void]$txtComp.Focus() }) }
         if (-not $forceNewTab -and $script:ActiveHostTab -and -not $script:ActiveHostTab.IsLocal) {
             if ($chkSsl)  { $chkSsl.IsChecked = [bool]$script:ActiveHostTab.UseSSL }
             if ($txtPort) { $txtPort.Text = if ($script:ActiveHostTab.Port -gt 0) { [string]$script:ActiveHostTab.Port } else { "" } }
         }
         $credHolder          = @{ Value = $Credential }
+        if ($Credential) { $txtCredStatus.Text = $Credential.UserName }
+        $winrmOptions.IsExpanded = [bool]($Credential -or $chkSsl.IsChecked -or $txtPort.Text)
         $connectAttemptState = @{ ActiveCancelToken = $null }
 
         $setConnectBanner = {
@@ -8311,8 +8506,28 @@ function Start-PSRPM {
             if ($rbRemote)      { $rbRemote.IsEnabled      = (-not $busy) }
             if ($rbLocal)       { $rbLocal.IsEnabled       = (-not $busy) }
             if ($chkOpenNewTab) { $chkOpenNewTab.IsEnabled = (-not $busy) }
-            if ($gridInputs)    { $gridInputs.IsEnabled    = ((-not $busy) -and (-not [bool]$rbLocal.IsChecked)) }
+            $cmbRecent.IsEnabled = ((-not $busy) -and $hostsStoreState.Store.Recent.Count -gt 0)
+            if ($gridInputs)    { $gridInputs.IsEnabled    = -not $busy }
+            $gridInputs.Visibility = if ($rbLocal.IsChecked) { "Collapsed" } else { "Visible" }
+            $groupPanel.IsEnabled = -not $busy
+        }.GetNewClosure()
+
+        $saveRememberRecentPreference = {
+            param($sender, $eventArgs)
+            $stateContainer.RememberRecentHosts = [bool]$sender.IsChecked
+            if ($Defaults) { return }
+            try {
+                $recentPrefs = Read-PSRPMPreferences
+                if ($recentPrefs.HadParseError) { throw "The preferences file could not be read." }
+                $recentPrefs.Preferences.RememberRecentHosts = $stateContainer.RememberRecentHosts
+                [void](Save-PSRPMPreferences -Preferences $recentPrefs.Preferences -Path $recentPrefs.Path)
+            } catch {
+                &$writeAuditLog "WARN" "Failed to save Remember Recent hosts preference: $($_.Exception.Message)"
+                &$setConnectBanner $true "Your Recent hosts choice applies for this session, but PSRPM could not save it to your preferences."
+            }
         }
+        $chkSaveRecent.add_Checked($saveRememberRecentPreference)
+        $chkSaveRecent.add_Unchecked($saveRememberRecentPreference)
 
         if ($btnCopyFix) {
             $btnCopyFix.add_Click({
@@ -8403,13 +8618,19 @@ function Start-PSRPM {
             &$setConnectBanner $true "Maximum of 10 host tabs reached. Close an existing tab or uncheck 'Open in a new Host Tab' to switch the current tab."
         }
 
-        $rbRemote.add_Checked({ $gridInputs.IsEnabled = $true; &$setConnectBanner $false "" })
-        $rbLocal.add_Checked({  $gridInputs.IsEnabled = $false; &$setConnectBanner $false "" })
+        $rbRemote.add_Checked({ &$setConnectBusy $false; &$setConnectBanner $false "" })
+        $rbLocal.add_Checked({ &$setConnectBusy $false; &$setConnectBanner $false "" })
+        &$setConnectBusy $false
         if ($txtComp) { $txtComp.add_TextChanged({ &$setConnectBanner $false "" }) }
         if ($txtPort) { $txtPort.add_TextChanged({ &$setConnectBanner $false "" }) }
         if ($chkOpenNewTab) {
-            $chkOpenNewTab.add_Checked({ &$setConnectBanner $false "" })
-            $chkOpenNewTab.add_Unchecked({ &$setConnectBanner $false "" })
+            $updateConnectAction = {
+                $btnSubmit.Content = if ($chkOpenNewTab.IsChecked) { "Open new tab" } else { "Use current tab" }
+                &$setConnectBanner $false ""
+            }
+            $chkOpenNewTab.add_Checked($updateConnectAction)
+            $chkOpenNewTab.add_Unchecked($updateConnectAction)
+            $btnSubmit.Content = if ($chkOpenNewTab.IsChecked) { "Open new tab" } else { "Use current tab" }
         }
 
         $btnPickCred.add_Click({
@@ -8422,26 +8643,28 @@ function Start-PSRPM {
             } catch {}
         })
 
-        $addExtraDormantTabs = {
-            param([string[]]$extraNames, $credVal, [int]$portVal, [bool]$sslVal, $tabsCol, $eng, $createTabFn, $refreshTabsFn, $logFn)
-            if (-not $extraNames -or $extraNames.Count -eq 0) { return }
-            $transLabel = if ($sslVal) { "WINRM-SSL" } else { "WINRM" }
+        $addDormantHostTabs = {
+            param([object[]]$targets, $credVal, $tabsCol, $eng, $createTabFn, $refreshTabsFn, $logFn)
+            if (-not $targets) { return }
             $payloadTargets = [System.Collections.Generic.List[Object]]::new()
-            foreach ($eh in $extraNames) {
+            foreach ($target in $targets) {
+                $localTab = [bool]$target.IsLocal
+                $computer = if ($localTab) { [string]$env:COMPUTERNAME } else { [string]$target.ComputerName }
+                $transLabel = if ($localTab) { "LOCAL" } elseif ($target.UseSSL) { "WINRM-SSL" } else { "WINRM" }
                 $dId = [guid]::NewGuid().ToString("N")
-                $dVm = & $createTabFn $dId $eh $eh $transLabel $false
-                $dVm.Port      = $portVal
-                $dVm.UseSSL    = $sslVal
-                $dVm.ConnState = "NotConnected"
+                $dVm = & $createTabFn $dId $computer $computer $transLabel $localTab
+                $dVm.Port      = [int]$target.Port
+                $dVm.UseSSL    = [bool]$target.UseSSL
+                $dVm.ConnState = if ($localTab) { "LocalMode" } else { "NotConnected" }
                 $tabsCol.Add($dVm)
                 $payloadTargets.Add(@{
                     TabId        = $dId
-                    ComputerName = $eh
-                    Target       = $eh
-                    IsLocal      = $false
-                    Credential   = $credVal
-                    Port         = $portVal
-                    UseSSL       = $sslVal
+                    ComputerName = $computer
+                    Target       = $computer
+                    IsLocal      = $localTab
+                    Credential   = if ($localTab) { $null } else { $credVal }
+                    Port         = $dVm.Port
+                    UseSSL       = $dVm.UseSSL
                 })
             }
             if ($refreshTabsFn) { & $refreshTabsFn }
@@ -8452,7 +8675,7 @@ function Start-PSRPM {
                 } $null
             }
             if ($logFn) {
-                &$logFn "INIT" "Added $($payloadTargets.Count) dormant host tab(s) as Not Connected (connects lazily when clicked)."
+                &$logFn "INIT" "Added $($payloadTargets.Count) inactive host tab(s). Remote connections start when selected."
             }
         }
 
@@ -8502,11 +8725,17 @@ function Start-PSRPM {
                 }
                 $compName = [string]$parsedTargets[0]
                 if ($parsedTargets.Count -gt 1) {
-                    $extraTargets = @($parsedTargets[1..($parsedTargets.Count - 1)])
+                    $extraTargets = @(foreach ($extraName in $parsedTargets[1..($parsedTargets.Count - 1)]) {
+                        @{ ComputerName = $extraName; IsLocal = $false; Port = $portNum; UseSSL = $useSslVal }
+                    })
                 }
             }
 
             $targetLabel = if ($useLocal) { "$env:COMPUTERNAME" } else { $compName }
+            $rememberRemoteHost = (-not $useLocal -and [bool]$chkSaveRecent.IsChecked)
+            # GetNewClosure captures variables in this handler's scope, not the dialog's parent scope.
+            $localSaveRecentHost = $saveRecentHost
+            $localHostsPath = $hostsPath
 
             &$setConnectBusy $true
             &$setConnectBanner $false $(if ($useLocal) { "Initializing Local-Only telemetry session for '$targetLabel'..." } else { "Connecting to '$targetLabel' via WinRM..." })
@@ -8536,7 +8765,7 @@ function Start-PSRPM {
                 $localActionSel    = $actionSelectHostTab
                 $localCreateTabVm  = $fnCreateHostTabVm
                 $localRefreshTabs  = $refreshAllHostTabVisuals
-                $localAddDormant   = $addExtraDormantTabs
+                $localAddDormant   = $addDormantHostTabs
                 $localExtraTargets = $extraTargets
                 $localCredVal      = $credHolder.Value
                 $localPortVal      = $portNum
@@ -8577,11 +8806,15 @@ function Start-PSRPM {
                             }
 
                             if ($localExtraTargets -and $localExtraTargets.Count -gt 0) {
-                                & $localAddDormant $localExtraTargets $localCredVal $localPortVal $localSslVal $localTabsCol $localEngine $localCreateTabVm $localRefreshTabs $localLog
+                                & $localAddDormant $localExtraTargets $localCredVal $localTabsCol $localEngine $localCreateTabVm $localRefreshTabs $localLog
                             }
 
-                            if (-not $res.IsLocal) {
-                                try { Add-PSRPMRecentHost -ComputerName $localComp -Port $localPortVal -UseSSL $localSslVal } catch {}
+                            if ($rememberRemoteHost -and -not $res.IsLocal) {
+                                try {
+                                    & $localSaveRecentHost -ComputerName $localComp -Port $localPortVal -UseSSL $localSslVal -Path $localHostsPath
+                                } catch {
+                                    &$localLog "ERROR" "Could not save '$localComp' to Recent hosts: $($_.Exception.Message)"
+                                }
                             }
                             &$localLog "CONNECT" "Connected to $($tabTitle) ($($res.Transport)) in $($res.ElapsedMs)ms."
                             $localConnWin.Close()
@@ -8614,7 +8847,7 @@ function Start-PSRPM {
                 $localTabsCol      = $hostTabsCollection
                 $localCreateTabVm  = $fnCreateHostTabVm
                 $localRefreshTabs  = $refreshAllHostTabVisuals
-                $localAddDormant   = $addExtraDormantTabs
+                $localAddDormant   = $addDormantHostTabs
                 $localExtraTargets = $extraTargets
                 $localCredVal      = $credHolder.Value
                 $localPortVal      = $portNum
@@ -8640,10 +8873,14 @@ function Start-PSRPM {
                             }
                             & $localSyncTargetUi $curTab
                             if ($localExtraTargets -and $localExtraTargets.Count -gt 0) {
-                                & $localAddDormant $localExtraTargets $localCredVal $localPortVal $localSslVal $localTabsCol $localEngine $localCreateTabVm $localRefreshTabs $localLog
+                                & $localAddDormant $localExtraTargets $localCredVal $localTabsCol $localEngine $localCreateTabVm $localRefreshTabs $localLog
                             }
-                            if (-not ($res.Message -and $res.Message.Contains('(LOCAL)'))) {
-                                try { Add-PSRPMRecentHost -ComputerName $localComp -Port $localPortVal -UseSSL $localSslVal } catch {}
+                            if ($rememberRemoteHost) {
+                                try {
+                                    & $localSaveRecentHost -ComputerName $localComp -Port $localPortVal -UseSSL $localSslVal -Path $localHostsPath
+                                } catch {
+                                    &$localLog "ERROR" "Could not save '$localComp' to Recent hosts: $($_.Exception.Message)"
+                                }
                             }
                             &$localLog "CONNECT" $res.Message
                             $localConnWin.Close()
@@ -12646,7 +12883,8 @@ function Start-RemoteProcessManager {
         [switch]$LocalOnly,
 
         [Parameter(Mandatory = $false)]
-        [switch]$Wait,
+        [Alias("Wait")]
+        [switch]$InProcess,
 
         [Parameter(Mandatory = $false)]
         [Alias("Background")]

@@ -1328,9 +1328,9 @@ $script:PSRPMActionScriptBlock = {
                 if ($offset -lt 0L) {
                     throw "Refused dump read: negative offset $offset."
                 }
-                $reqChunk = if ($TargetPid -gt 0) { [int]$TargetPid } else { 196608 }
+                $reqChunk = if ($TargetPid -gt 0) { [int]$TargetPid } else { 1MB }
                 if ($reqChunk -lt 4096) { $reqChunk = 4096 }
-                if ($reqChunk -gt 196608) { $reqChunk = 196608 }
+                if ($reqChunk -gt 1MB) { $reqChunk = 1MB }
 
                 $curIdent = [System.Security.Principal.WindowsIdentity]::GetCurrent()
                 try {

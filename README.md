@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2.0.2-0284c7.svg" alt="Version: 2.0.2" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2.1.0-0284c7.svg" alt="Version: 2.0.2" /></a>
   <a href="PSRPM/PSRPM.psd1"><img src="https://img.shields.io/badge/PowerShell-5.1%20Desktop-5391FE.svg" alt="Windows PowerShell 5.1" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT" /></a>
 </p>
@@ -40,7 +40,7 @@ psrpm -ComputerName "SRV-PROD-01" -Credential (Get-Credential)
 psrpm -ComputerName "SRV-PROD-01", "SRV-DB-02", "SRV-APP-03" -UseSSL
 
 # 4. Launch in Tokyo Night theme and block the calling terminal until the window closes
-psrpm -ComputerName "SRV-PROD-01" -Theme TokyoNight -Wait
+psrpm -ComputerName "SRV-PROD-01" -Theme TokyoNight -InProcess
 ```
 
 > **Prerequisites**: Windows desktop session (WPF) running Windows PowerShell 5.1 (`Desktop` edition) — targeted because PowerShell 5.1 is preinstalled on every Windows 10/11 and Windows Server endpoint with zero extra runtime deployment. Remote monitoring uses standard WinRM ports `5985` (HTTP) or `5986` (HTTPS).
@@ -58,7 +58,7 @@ Remote Windows triage usually forces an awkward compromise between heavy monitor
 
 **PSRPM solves all four at once** by running `ntdll!NtQuerySystemInformation`, native Service/IP Helper APIs, and opt-in Kernel ETW entirely in memory via `.NET Reflection.Emit` over your existing WinRM session—at **`< 0.25%` remote CPU** and **`~1.1 - 1.8 KB/s`** steady-state wire traffic.
 
-| Metric / Capability | Standard Task Manager | PowerShell (`Get-CimInstance` / `.NET Process`) | Sysinternals over SMB / RPC | **PSRPM (`v2.0.2`)** |
+| Metric / Capability | Standard Task Manager | PowerShell (`Get-CimInstance` / `.NET Process`) | Sysinternals over SMB / RPC | **PSRPM (`v2.1.0`)** |
 | :--- | :--- | :--- | :--- | :--- |
 | **Remote Collector Engine** | N/A (Local UI) | WMI / DCOM RPC (`WmiPrvSE.exe`) | Remote binary + service / RPC | **Single `ntdll!NtQuerySystemInformation(5)` syscall** |
 | **Remote CPU Overhead** | N/A | `12% - 25%` RPC spikes | Low once running | **`< 0.25%` CPU (`2 - 10 ms` per tick)** |
@@ -77,7 +77,7 @@ PSRPM `v2.0.0` is a major milestone turning PSRPM from a fast remote process vie
 - **Process Lifetime Tree (`Ctrl+Shift+L`) & Opt-In Process Timeline Column**: Reconstruct historical parent-child lineage across both running and exited processes (up to `10,000` records per host tab) with proportional Gantt lifetime bars, **Focus Subtree** rescaling, a ProcMon-style forensic detail strip, and CSV/JSON export—plus an opt-in inline `Process Timeline` column in the main grid.
 - **Full Service Administration**: Quick filter chips (`Stopped Auto (N)`, `Pending`), **Change Startup Type** (`Automatic`, `Automatic (Delayed)`, `Manual`, `Disabled`), lazy-loaded **Failure Recovery** configuration, and **Kill Hung Service Process...** with co-hosted `svchost.exe` blast-radius warnings.
 - **Process Throttling & Resource Control**: Interactive **CPU Affinity** picker (`All`, `First Half`, `Second Half`, `Even`, `Odd`, live hex mask), **I/O Priority** (`Normal`, `Low`, `Very Low`), and **Trim Working Set**—all supporting multi-select batch dispatch.
-- **Modeless Memory Dump Manager**: Create restricted-ACL Minidumps or Full Memory Dumps on remote hosts, copy Admin UNC paths, or stream-download directly over an isolated background WinRM `PSSession` (`192 KB` GZIP chunks) with end-to-end **SHA-256 verification** and optional delete-after-verify.
+- **Modeless Memory Dump Manager**: Create restricted-ACL Minidumps or Full Memory Dumps on remote hosts, copy Admin UNC paths, or stream-download directly over an isolated background WinRM `PSSession` (`1 MiB` GZIP chunks) with end-to-end **SHA-256 verification** and optional delete-after-verify.
 - **Multi-Host Fleet Productivity**: Non-secret **Recent Hosts** & **Saved Host Groups** (`hosts.json`, zero credentials on disk), async **WinRM Preflight Diagnostics** with one-click fix commands, and **One-Shot Fleet Check (`Ctrl+F5`)** across warm tabs without breaking `0 KB/s` standby.
 - **One-Click Triage Summary (`Ctrl+Alt+C`), Advanced Search & Per-Process Disk I/O**: Copy a ticket-ready Markdown host report from local memory (`0` WinRM calls); filter with `AND`, `a|b` `OR`, `!term` exclusions, and scoped prefixes (`user:`, `pid:`, `svc:`, `cmd:`, `path:`, etc.); and track zero-WMI per-process `I/O Total`, `Tree I/O`, `I/O Read`, `I/O Write`, and `Page Faults/s`.
 - **DPI-Snapped Filled Tree Geometry, Off-Thread Icons & New Brand Identity**: 1-physical-pixel bitmask-cached `StreamGeometry` tree lines, whole-pixel typography (`24 px` Standard / `16 px` Compact & Mini), `200%` zoom `Ideal` text clarity, background icon extraction (`0 ms` UI-thread stalls), and the new PSRPM hierarchy logo.
@@ -134,7 +134,7 @@ PSRPM pairs an on-demand TCPView-style socket viewer with an optional zero-cost-
 | :---: | :---: |
 | ![Services Manager Tab](docs/screenshots/10_services_manager_light.png) | ![Service Details & Dependencies Inspector](docs/screenshots/11_service_dependencies_inspector.png) |
 
-- **Restricted-ACL Memory Dumps & Modeless Dump Manager (`Process -> Memory Dump -> Manage / Download Dumps...`)**: Creates on-demand Minidumps and Full Memory Dumps in `%SystemRoot%\Temp\PSRPM_Dumps` (or `%LOCALAPPDATA%\PSRPM\Dumps`) with restricted DACLs (`SYSTEM`, `Administrators`, operator). Browse dumps, copy Admin UNC paths, stream-download over an isolated background WinRM `PSSession` (`192 KB` GZIP chunks + end-to-end SHA-256 verification + optional delete-after-verify), or clean up remote dumps without stalling live telemetry.
+- **Restricted-ACL Memory Dumps & Modeless Dump Manager (`Process -> Memory Dump -> Manage / Download Dumps...`)**: Creates on-demand Minidumps and Full Memory Dumps in `%SystemRoot%\Temp\PSRPM_Dumps` (or `%LOCALAPPDATA%\PSRPM\Dumps`) with restricted DACLs (`SYSTEM`, `Administrators`, operator). Browse dumps, copy Admin UNC paths, stream-download over an isolated background WinRM `PSSession` (`1 MiB` GZIP chunks + end-to-end SHA-256 verification + optional delete-after-verify), or clean up remote dumps without stalling live telemetry.
 
 ---
 
@@ -214,9 +214,9 @@ Start-PSRPM -LocalOnly -RefreshIntervalMs 500 -AlwaysOnTop -Theme Dark
 | `-Port` | `Int32` | `5985` / `5986` | Custom WinRM TCP port (`0` resolves default HTTP/HTTPS port). |
 | `-UseSSL` | `Switch` | `$false` | Connect using HTTPS WinRM transport. |
 | `-RefreshIntervalMs` | `Int32` | `1000` | Polling interval in milliseconds (`250` to `60000`). |
-| `-LocalOnly` (`-Local`) | `Switch` | Auto when zero-arg | Force execution directly in the local PowerShell process without WinRM or admin rights. |
-| `-Wait` | `Switch` | `$false` | Block the calling PowerShell terminal synchronously until the PSRPM window closes (default launches asynchronously in a background STA runspace). |
-| `-NoWait` (`-Background`) | `Switch` | Legacy alias | Retained for backwards compatibility (background non-blocking launch is now active by default whenever `-Wait` is omitted). |
+| `-LocalOnly` (`-Local`) | `Switch` | Auto when zero-arg | Monitor this computer without WinRM or admin rights. |
+| `-InProcess` (`-Wait`) | `Switch` | `$false` | Run in the calling PowerShell session until the window closes. By default, PSRPM opens in a separate STA PowerShell process. |
+| `-NoWait` (`-Background`) | `Switch` | Legacy alias | Retained for backwards compatibility (background non-blocking launch is now active by default whenever `-InProcess` is omitted). |
 | `-Theme` | `String` | `"Light"` | Initial theme: `Light`, `Dark`, `TokyoNight`, `TokyoNightLight`, `Classic`, or `HighContrast`. |
 | `-Dark` | `Switch` | `$false` | Shortcut switch to launch with the dark theme. |
 | `-AlwaysOnTop` (`-Topmost`) | `Switch` | `$false` | Pin PSRPM above standard desktop windows. |
@@ -294,7 +294,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Tests\Test-ReleaseReadines
 - **[`Tests/`](Tests/)** — 12-suite engine verification (`Test-PSRPMEngine.ps1`), 44-check extended QA (`Test-PSRPMExtendedQA.ps1`, `QA_Report.md`), GZIP benchmark (`Test-GzipPerformance.ps1`), and release readiness checker (`Test-ReleaseReadiness.ps1`).
 - **[`docs/`](docs/)** — **[Comprehensive Operator User Guide](docs/USER_GUIDE.md)**, **[Telemetry & Wire Protocol](docs/TELEMETRY_AND_PROTOCOL.md)**, **[Engineering Playbook](docs/ENGINEERING_PLAYBOOK.md)**, **[Visual Design System](DESIGN.md)**, **[Product Spec](PRODUCT.md)**, and **[Screenshot Tour](docs/screenshots/README.md)**.
 - **[`tools/`](tools/)** — Screenshot automation (`Capture-Screenshots.ps1`), theme sandbox (`Theme-Sandbox.ps1`, sample JSON palettes), workload simulator (`Simulate-Workload.ps1`), and release helper (`Set-ReleaseVersion.ps1`).
-- **[`CHANGELOG.md`](CHANGELOG.md)** — Full version history following Keep a Changelog & SemVer (`2.0.2`).
+- **[`CHANGELOG.md`](CHANGELOG.md)** — Full version history following Keep a Changelog & SemVer (`2.1.0`).
 - **[`LICENSE`](LICENSE)** — MIT License.
 
 ---

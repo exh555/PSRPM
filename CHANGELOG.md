@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-02
+
+### Added
+- Save and restore open host tabs as named groups, including duplicate hosts, local tabs, and individual WinRM settings.
+- Show the last successful saved connection time in Recent hosts and persist the Remember choice in user preferences.
+
+### Changed
+- Reorganized the Connect dialog around destination, saved groups, and tab placement. Existing groups can be selected and replaced.
+- Added the -InProcess switch and retained -Wait as an alias.
+- Increased verified memory dump download chunks from 192 KiB to 1 MiB.
+
+### Fixed
+- Open the PSRPM window in a separate STA PowerShell process by default to prevent the UI from stalling at startup while keeping the terminal available.
+- Fix clipboard ownership for Copy Cmd and other copy actions, and limit waits when Windows reports the clipboard is busy.
+- Refresh hover tooltips when WPF reuses a process grid cell.
+
 ## [2.0.2] - 2026-11-28
 
 ### Fixed

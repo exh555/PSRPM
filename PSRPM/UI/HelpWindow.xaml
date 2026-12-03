@@ -112,7 +112,6 @@
             <Setter Property="Margin" Value="2,0,2,0"/>
             <Setter Property="FontWeight" Value="Normal"/>
             <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
@@ -177,7 +176,7 @@
         <Border Grid.Row="0" Background="{DynamicResource BrushToolbarBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" CornerRadius="4" Padding="12,10" Margin="0,0,0,10">
             <DockPanel>
                 <Border DockPanel.Dock="Right" Background="{DynamicResource BrushBadgeBg}" CornerRadius="3" Padding="8,3" VerticalAlignment="Center">
-                    <TextBlock x:Name="TxtHeaderBadge" Text="v2.0.2" Foreground="{DynamicResource BrushBadgeFg}" FontSize="11" FontWeight="Bold"/>
+                    <TextBlock x:Name="TxtHeaderBadge" Text="v2.1.0" Foreground="{DynamicResource BrushBadgeFg}" FontSize="11" FontWeight="Bold"/>
                 </Border>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <!-- PSRPM App Logo -->
@@ -465,9 +464,9 @@
                         <!-- Local Only Guide -->
                         <GroupBox Header="2. Local Host Execution (Default Zero-Arg / -LocalOnly)" BorderBrush="{DynamicResource BrushBorderSubtle}" Padding="10" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="Launching PSRPM without parameters runs locally by default in an unlocked background STA window with zero WinRM setup or Administrator privileges (pass -Wait to block the terminal, or -ComputerName for remote WinRM targets):" TextWrapping="Wrap"/>
+                                <TextBlock Text="Launching PSRPM without parameters runs locally by default in an unlocked background STA window with zero WinRM setup or Administrator privileges (pass -InProcess to run in the current PowerShell process, or -ComputerName for remote WinRM targets):" TextWrapping="Wrap"/>
                                 <Border Background="{DynamicResource BrushToolbarBg}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="1" Padding="6" CornerRadius="3" Margin="0,6,0,0">
-                                    <TextBlock Text="Start-PSRPM&#x0a;# Block terminal or temporarily skip saved preferences:&#x0a;psrpm -LocalOnly -Wait&#x0a;psrpm -Defaults" FontFamily="Consolas" FontSize="11"/>
+                                    <TextBlock Text="Start-PSRPM&#x0a;# Run in this process or temporarily skip saved preferences:&#x0a;psrpm -LocalOnly -InProcess&#x0a;psrpm -Defaults" FontFamily="Consolas" FontSize="11"/>
                                 </Border>
                             </StackPanel>
                         </GroupBox>
@@ -532,7 +531,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="PowerShell Remote Process Manager" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource BrushTextPrimary}"/>
                                         <Border Background="{DynamicResource BrushToolbarBg}" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1" CornerRadius="2" Padding="4,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                            <TextBlock x:Name="TxtAboutVersion" Text="2.0.2" Foreground="{DynamicResource BrushAccent}" FontSize="11" FontWeight="Bold"/>
+                                            <TextBlock x:Name="TxtAboutVersion" Text="2.1.0" Foreground="{DynamicResource BrushAccent}" FontSize="11" FontWeight="Bold"/>
                                         </Border>
                                     </StackPanel>
                                     <TextBlock Text="100% Fileless Process, Socket &amp; Service Triage (Inspired by Process Explorer &amp; TCPView)" Foreground="{DynamicResource BrushTextSecondary}" FontSize="11" Margin="0,2,0,4"/>
@@ -590,7 +589,7 @@
         <!-- Bottom Action Bar with Close Button -->
         <Border Grid.Row="2" Padding="0,10,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="BtnHelpClose" Content="Close" Width="90" Height="28" IsCancel="True" FontWeight="SemiBold" Cursor="Hand" AutomationProperties.Name="Close Help Window"/>
+                <Button x:Name="BtnHelpClose" Content="Close" Width="90" Height="28" IsCancel="True" FontWeight="SemiBold" AutomationProperties.Name="Close Help Window"/>
             </StackPanel>
         </Border>
     </Grid>

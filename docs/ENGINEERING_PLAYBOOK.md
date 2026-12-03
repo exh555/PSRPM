@@ -192,7 +192,13 @@ The authoritative source of truth for the active release version is **`PSRPM/PSR
 5. **AppUserModelID / Assembly Suffix**: If P/Invoke signatures changed, bump dynamic type suffixes (e.g., `V2` -> `V3`) and update the `AppUserModelID` in `PSRPM.psm1`.
 6. **Automated Verification**: Run `Test-ModuleManifest`, `Tests/Test-PSRPMEngine.ps1` (12 suites), `Tests/Test-PSRPMExtendedQA.ps1 -WriteTrackedReport` (44 checks), and `Tests/Test-ReleaseReadiness.ps1` to verify zero errors.
 
-### C. Publishing to the PowerShell Gallery
+### C. GitHub Release Issue
+
+1. Before committing the release, open one GitHub issue titled `[Release vX.Y.Z]` followed by a short summary. Describe the fixes or features shipping in that version and the verification results available at submission. Reuse an existing issue for the same release if one exists.
+2. Reference the issue in the release commit and link it in the GitHub release notes.
+3. After verifying that the GitHub release is published, post a completion comment on the issue with the release URL, commit SHA, shipped changes, and verification results. Close the issue with the `completed` reason and verify its state. If the issue was closed by a commit reference, post the completion comment and verify the state.
+
+### D. Publishing to the PowerShell Gallery
 Automated CI/CD via GitHub Actions (`.github/workflows/publish.yml`) automatically executes tests and gates publication on every push to `main`:
 - **Automated PSGallery Gate**: The pipeline queries PowerShell Gallery and only publishes when `ModuleVersion` represents a new **Minor** (`X.Y.0`) or **Major** (`X.0.0`) release relative to the gallery version.
 - **Patch Releases**: Patch-level increments (`X.Y.Z` where `Z > 0`, such as `1.1.1`) run the full verification test suite but are automatically skipped for PSGallery publication, keeping patch-level maintenance internal to GitHub/Git.

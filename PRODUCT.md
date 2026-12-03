@@ -25,7 +25,7 @@ Traditional remote administration on Windows forced operators into severe trade-
 | :--- | :--- | :--- |
 | **Windows Systems & Domain Admins** | Multi-server triage, hung service diagnostics, runaway resource troubleshooting. | Multi-Host Tabbed Session Bar, Service Process mapping, Windows Service control (Start/Stop/Restart), CPU Priority adjustment. |
 | **Incident Responders & Threat Hunters** | Live incident response, anomalous process tree detection, unauthorized persistence verification. | Parent-child Tree-Grid, Authenticode signature verification, PEB CurrentDirectory/Environment inspection, TCP/IP socket tables, Two-Phase Atomic `KillTree`. |
-| **Desktop Support & Fleet Engineers** | End-user workstation troubleshooting without interrupting user sessions or screen sharing. | WinRM remoting (`-ComputerName`), `-LocalOnly` zero-privilege mode, default non-blocking background terminal execution (`-Wait` to block), Packaged/WebView2 semantic grouping. |
+| **Desktop Support & Fleet Engineers** | End-user workstation troubleshooting without interrupting user sessions or screen sharing. | WinRM remoting (`-ComputerName`), `-LocalOnly` zero-privilege mode, default non-blocking background terminal execution (`-InProcess` to block), Packaged/WebView2 semantic grouping. |
 | **DevOps & Windows SREs** | Diagnosing production microservices, CI/CD runner bottlenecks, memory leakage verification. | 5-Tab System Information graphs, 360-sample (6-minute) circular ring buffers, GZIP wire telemetry monitoring, CSV/JSON forensic snapshots. |
 
 ---
@@ -36,7 +36,7 @@ Every capability in PSRPM is governed by four strict architectural non-negotiabl
 
 ```mermaid
 flowchart TD
-    P1["1. Seamless Connectivity<br/>* Persistent WinRM PSSession (-ComputerName)<br/>* Zero-privilege local mode (-LocalOnly)<br/>* Unlocked background runspaces (default; -Wait to block)"]
+    P1["1. Seamless Connectivity<br/>* Persistent WinRM PSSession (-ComputerName)<br/>* Zero-privilege local mode (-LocalOnly)<br/>* Separate PowerShell process (default; -InProcess to run in the current process)"]
     P2["2. Ultra-Low Overhead<br/>* < 0.25% Remote CPU (2-8ms NtQuerySystemInformation)<br/>* ~1.1-1.8 KB/s Steady-State GZIP Wire<br/>* < 20 KB Ring Buffer RAM per Host"]
     P3["3. Process Explorer UX<br/>* Single-surface Hierarchical Tree-Grid<br/>* Semantic Row Colors & Column Tints<br/>* 7-Tab Inspector & 5-Tab System Graphs<br/>* Multi-Host Warm Standby Tabs"]
     P4["4. 100% Fileless Architecture<br/>* Zero Add-Type -TypeDefinition / csc.exe<br/>* Zero disk writes to %TEMP%<br/>* Pure In-Memory Reflection.Emit & PS 5.1 Classes"]
@@ -111,7 +111,7 @@ flowchart TD
 - **Two-Phase Atomic `KillTree`**: Suspends the entire tree top-down via `ntdll!NtSuspendProcess`, validates `CreationTime` against PID reuse, and terminates bottom-up.
 - **Process Operations & Throttling**: Suspend/Resume, Kill Process, Priority Class adjustments, interactive **CPU Affinity**, **I/O Priority** (`Normal`/`Low`/`Very Low`), and **Trim Working Set**.
 - **Full Service Administration**: Start, Stop, Restart, Change Startup Type (including `Auto (Delayed)`), lazy-loaded **Failure Recovery** rules, `Stopped Auto (N)` / `Pending` quick chips, and **Kill Hung Service Process...** with co-hosted `svchost.exe` blast-radius warning.
-- **Modeless Memory Dump Manager**: Generate restricted-ACL Minidumps or Full Dumps, copy Admin UNC paths, or stream-download over an isolated WinRM `PSSession` (`192 KB` GZIP chunks) with SHA-256 verification and optional delete-after-verify.
+- **Modeless Memory Dump Manager**: Generate restricted-ACL Minidumps or Full Dumps, copy Admin UNC paths, or stream-download over an isolated WinRM `PSSession` (`1 MiB` GZIP chunks) with SHA-256 verification and optional delete-after-verify.
 - **Forensic Snapshots & Triage Summary**: Copy a ticket-ready Markdown Triage Summary (`Ctrl+Alt+C`, `0` WinRM roundtrips) or export structured CSV / Forensic JSON (including `CaptureStartUtc` and `ExitedProcesses`).
 
 ---
@@ -130,9 +130,9 @@ psrpm -ComputerName "10.20.30.40" -Credential $cred -Port 5986 -UseSSL
 # 3. Zero-Privilege Local Execution (No WinRM or Admin required)
 psrpm -LocalOnly
 
-# 4. Synchronous Blocking Execution (default launches asynchronously in a background STA runspace)
-psrpm -LocalOnly -Wait
-psrpm -ComputerName "SRV-PROD-01" -Wait
+# 4. Synchronous Blocking Execution (default launches asynchronously in a separate STA PowerShell process)
+psrpm -LocalOnly -InProcess
+psrpm -ComputerName "SRV-PROD-01" -InProcess
 ```
 
 ### Parameter Matrix
@@ -143,8 +143,8 @@ psrpm -ComputerName "SRV-PROD-01" -Wait
 | `-Port` | `Int32` | `5985` / `5986` | Custom WinRM port. |
 | `-UseSSL` | `Switch` | `$false` | Enforce HTTPS encryption for WinRM remoting. |
 | `-RefreshIntervalMs` | `Int32` | `1000` | Polling rate in milliseconds (`250` to `60000`). |
-| `-LocalOnly` (`-Local`) | `Switch` | Auto when zero-arg | Run directly in-process without WinRM remoting. |
-| `-Wait` | `Switch` | `$false` | Block the calling terminal synchronously until closed (default launches asynchronously in a background STA runspace). |
+| `-LocalOnly` (`-Local`) | `Switch` | Auto when zero-arg | Monitor this computer without WinRM. |
+| `-InProcess` (`-Wait`) | `Switch` | `$false` | Run in the calling PowerShell process until the window closes. The default opens a separate STA PowerShell process. |
 | `-NoWait` (`-Background`) | `Switch` | Legacy alias | Retained for backwards compatibility (background non-blocking launch is now active by default). |
 | `-Theme` | `String` | `"Light"` | Initial theme: `Light`, `Dark`, `TokyoNight`, `TokyoNightLight`, `Classic`, or `HighContrast`. |
 | `-Dark` | `Switch` | `$false` | Shortcut switch to launch with the dark theme. |

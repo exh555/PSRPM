@@ -2627,7 +2627,7 @@ $script:PSRPMCollectorScriptBlock = {
     if ($ReturnRawObject) {
         $outObj = @{
             ver         = 1
-            colVer      = "2.0.2"
+            colVer      = "2.1.0"
             seq         = $script:SeqNumber
             full        = $isFullNum
             timelineNow = $timelineNowFt
@@ -2669,7 +2669,7 @@ $script:PSRPMCollectorScriptBlock = {
     $svcDeadJson = if ($deadSvcNames.Count -gt 0) { $jss.Serialize($deadSvcNames) } else { '[]' }
 
     $sb = [System.Text.StringBuilder]::new(8192)
-    [void]$sb.Append('{"ver":1,"colVer":"2.0.2","seq":').Append($script:SeqNumber)
+    [void]$sb.Append('{"ver":1,"colVer":"2.1.0","seq":').Append($script:SeqNumber)
     [void]$sb.Append(',"full":').Append($isFullNum)
     [void]$sb.Append(',"timelineNow":').Append($timelineNowFt.ToString($inv))
     [void]$sb.Append(',"colMs":').Append($colMs)

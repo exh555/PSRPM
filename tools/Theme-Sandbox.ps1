@@ -870,7 +870,7 @@ $sandboxBarXaml = @'
             <Button x:Name="BtnSbDlgCols" DockPanel.Dock="Left" Content="Columns" Style="{DynamicResource ToolbarButtonStyle}" Padding="6,2" Margin="0,0,3,0" FontSize="10.5"/>
             <Button x:Name="BtnSbDlgHelp" DockPanel.Dock="Left" Content="Help" Style="{DynamicResource ToolbarButtonStyle}" Padding="6,2" Margin="0,0,8,0" FontSize="10.5"/>
 
-            <Button x:Name="BtnSbContrast" DockPanel.Dock="Right" Padding="8,2" Cursor="Hand" BorderThickness="1" ToolTip="Open WCAG 2.1 AA Contrast Auditor &amp; Full Token Palette Inspector">
+            <Button x:Name="BtnSbContrast" DockPanel.Dock="Right" Padding="8,2" BorderThickness="1" ToolTip="Open WCAG 2.1 AA Contrast Auditor &amp; Full Token Palette Inspector">
                 <TextBlock x:Name="TxtSbContrast" Text="WCAG AA: Checking..." FontSize="10.5" FontWeight="Bold"/>
             </Button>
         </DockPanel>
@@ -1497,7 +1497,6 @@ function Rebuild-ThemePills {
             $btn.Padding = [System.Windows.Thickness]::new(7, 2, 7, 2)
             $btn.Margin = [System.Windows.Thickness]::new(0, 0, 3, 0)
             $btn.FontSize = 10.5
-            $btn.Cursor = [System.Windows.Input.Cursors]::Hand
             $btn.BorderThickness = [System.Windows.Thickness]::new(1)
             $btn.add_Click({
                 param($sender, $e)
